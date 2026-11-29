@@ -54,7 +54,7 @@ export default function IntelligentComparator({ initialBasket = [] }: Intelligen
   const [fileName, setFileName] = useState("");
 
   useEffect(() => {
-    setBasket(initialBasket.map((item) => item.name).join("\\n"));
+    setBasket(initialBasket.map((item) => item.name).join("\n"));
     setBasketQuantities(Object.fromEntries(initialBasket.map((item, index) => [index, item.quantity])));
     if (initialBasket.length) setMode("basket");
   }, [initialBasket]);
@@ -214,7 +214,7 @@ export default function IntelligentComparator({ initialBasket = [] }: Intelligen
             ) : (
               <label className={styles.field}>
                 <span>Productos de tu lista</span>
-                <textarea value={basket} onChange={(event) => { setBasket(event.target.value); setSelectedBasket({}); setSearched(false); }} placeholder={"Leche entera 1 litro\nArroz 1 kg\nAceite de girasol"} rows={5} maxLength={2500} required />
+                <textarea value={basket} onChange={(event) => { setBasket(event.target.value); setBasketQuantities({}); setSelectedBasket({}); setSearched(false); }} placeholder={"Leche entera 1 litro\nArroz 1 kg\nAceite de girasol"} rows={5} maxLength={2500} required />
                 <small>{basketLines.length} productos · Uno por línea · Máximo 30. Después elegís el producto exacto para cada uno.</small>
               </label>
             )}
@@ -300,7 +300,7 @@ export default function IntelligentComparator({ initialBasket = [] }: Intelligen
             </div>
             <div className={styles.basketItems}>
               {basketMatches.map((item, index) => <article className={styles.basketItem} key={index + "-" + item.query}>
-                <div className={styles.basketItemHeading}><span>{String(index + 1).padStart(2, "0")}</span><strong>{item.query}</strong></div>
+                <div className={styles.basketItemHeading}><span>{String(index + 1).padStart(2, "0")}</span><strong>{item.query} · Cantidad: {basketQuantities[index] ?? 1}</strong></div>
                 {item.matches.length ? <label className={styles.field}>
                   <span>Producto para comparar</span>
                   <select value={selectedBasket[index] ?? ""} onChange={(event) => setSelectedBasket((current) => ({ ...current, [index]: event.target.value }))}>
