@@ -126,8 +126,10 @@ Todo Modo Ahorro y la canasta básica/familiar son exclusivos de FINANCE PLUS. F
 
 ### Fuentes candidatas para la beta
 
-1. **SEPA / Precios Claros:** primera prioridad para productos de consumo masivo. La base pública informa precios minoristas y mayoristas con actualización diaria y licencia CC BY 4.0. Atribuir siempre a SEPA y conservar fecha, comercio y sucursal cuando estén disponibles. La declaración del comercio no constituye verificación independiente del precio en góndola.
-2. **Mercado Libre:** publicaciones de marketplace mediante sus APIs oficiales, sujeto a validación de permisos, límites, atribución y términos de uso vigentes. Mostrar como publicación de marketplace, no como precio de sucursal.
+**Acceso por plan:** la comparación básica de precios debe estar disponible en todos los planes, incluido Free. No debe quedar bloqueada por el entitlement general de Modo Ahorro/FINANCE PLUS; su punto de entrada y permisos se implementarán por separado. Las funciones avanzadas de análisis e historial pueden diferenciar Premium.
+
+1. **SEPA / Precios Claros:** primera prioridad para productos de consumo masivo. La base pública informa precios minoristas y mayoristas diarios. Los términos del portal consultados indican Creative Commons Atribución 2.5 Argentina; validar el recurso de datos y sus condiciones específicas antes de cualquier uso comercial, almacenamiento o redistribución. Atribuir siempre a SEPA y conservar fecha, comercio y sucursal cuando estén disponibles. La declaración del comercio no constituye verificación independiente del precio en góndola.
+2. **Marketplaces:** publicaciones solo mediante feeds o APIs cuyos términos permitan expresamente su uso en comparaciones comerciales transversales. La API de Mercado Libre queda en evaluación legal: sus términos de desarrollador restringen usos competitivos, por lo que no se integrará al comparador sin autorización escrita o permiso contractual explícito. Mostrar como publicación de marketplace, no como precio de sucursal.
 3. **Tiendanube y feeds directos:** integrar únicamente tiendas que autoricen expresamente el acceso a su catálogo.
 4. **Open Food Facts:** enriquecer identificación de alimentos por código de barras y atributos del producto; no utilizarlo como fuente de precios.
 5. **Aportes de comunidad:** etapa posterior, separados visualmente de datos comerciales y oficiales. Nunca convertir un aporte en precio verificado solo por cantidad de reportes.
