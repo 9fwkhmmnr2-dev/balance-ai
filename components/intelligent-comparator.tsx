@@ -139,7 +139,7 @@ export default function IntelligentComparator() {
               <span className={styles.providerType}>SUPERMERCADOS · DATOS PROPIOS</span>
               <h3>La Canasta</h3>
               <p>Muestra CSV real revisada (28/11/2026): 24.030 registros de cinco cadenas. Se recupera el EAN de Coto desde sus metadatos internos; la cobertura por localidad y la semántica de unidades siguen sin validarse.</p>
-              <span className={styles.providerStatus}>Muestra validada · importador local implementado</span>
+              <span className={styles.providerStatus}>Muestra validada · validador local implementado</span>
             </article>
             <article className={styles.provider}>
               <span className={styles.providerType}>SUPERMERCADOS · FUENTE OFICIAL</span>
