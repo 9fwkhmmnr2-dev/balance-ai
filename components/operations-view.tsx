@@ -107,7 +107,7 @@ export function OperationsContent({
     }
     void loadGoals();
     return () => { active = false; };
-  }, []);
+  }, [currency]);
 
   const selectedScenario = scenarios.find((item) => item.id === selectedScenarioId) ?? scenarios[0] ?? null;
   const selectedGoal = selectedScenario
