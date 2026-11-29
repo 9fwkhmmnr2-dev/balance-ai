@@ -11,12 +11,12 @@ type Member = { id: number; label: string; ageBand: AgeBand };
 type ListItem = { id: number; name: string; quantity: number; unit: string; checked: boolean; ean?: string };
 const ageBands: AgeBand[] = ["0-5", "6-12", "13-17", "18-64", "65+"];
 const categoryOptions = [
-  { name: "Alimentos", icon: "🥑", description: "Frescos y despensa" },
-  { name: "Bebidas", icon: "🥛", description: "Agua y bebidas" },
-  { name: "Limpieza", icon: "🧽", description: "Hogar y ropa" },
-  { name: "Higiene", icon: "🧴", description: "Cuidado personal" },
-  { name: "Mascotas", icon: "🐾", description: "Alimento y cuidado" },
-  { name: "Otros", icon: "＋", description: "Otras necesidades" },
+  { name: "Alimentos", description: "Frescos y despensa" },
+  { name: "Bebidas", description: "Agua y bebidas" },
+  { name: "Limpieza", description: "Hogar y ropa" },
+  { name: "Higiene", description: "Cuidado personal" },
+  { name: "Mascotas", description: "Alimento y cuidado" },
+  { name: "Otros", description: "Otras necesidades" },
 ];
 const countries = [
   { code: "AR", name: "Argentina", postal: "Código postal", region: "Provincia", city: "Localidad" },
@@ -160,7 +160,7 @@ export default function PlanAhorro() {
 
             <fieldset className={styles.fieldset}>
               <legend>¿Qué categorías suelen comprar?</legend>
-              <div className={styles.categoryGrid}>{categoryOptions.map((category) => <button key={category.name} type="button" aria-pressed={categories.includes(category.name)} className={categories.includes(category.name) ? styles.categoryCardActive : styles.categoryCard} onClick={() => toggleValue(category.name, categories, setCategories)}><span className={styles.categoryIcon}>{category.icon}</span><strong>{category.name}</strong><small>{category.description}</small><span className={styles.categoryCheck}>{categories.includes(category.name) ? "✓" : "+"}</span></button>)}</div>
+              <div className={styles.categoryGrid}>{categoryOptions.map((category) => <button key={category.name} type="button" aria-pressed={categories.includes(category.name)} className={categories.includes(category.name) ? styles.categoryCardActive : styles.categoryCard} onClick={() => toggleValue(category.name, categories, setCategories)}><strong>{category.name}</strong><small>{category.description}</small><span className={styles.categoryCheck}>{categories.includes(category.name) ? "✓" : "+"}</span></button>)}</div>
             </fieldset>
             <label className={styles.fullField}>Productos que compran habitualmente<textarea value={usualProducts} onChange={(event) => setUsualProducts(event.target.value)} placeholder="Ej. leche, arroz, detergente, papel higiénico…" rows={3} /></label>
             <label className={styles.fullField}>Productos que prefieren evitar o no compran<textarea value={avoid} onChange={(event) => setAvoid(event.target.value)} placeholder="Opcional" rows={2} /></label>
