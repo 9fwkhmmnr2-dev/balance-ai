@@ -21,8 +21,8 @@ const features = [
   ["Lector de imágenes y PDF con contexto escrito", false, true],
   ["Cierre mensual inteligente con VERA", false, true],
   ["VERA: Modo Ahorro — lista y presupuesto inteligente", false, true],
-  ["Comparador de comercios y descuentos verificados", false, "En desarrollo"],
-  ["Optimización de compras entre varios comercios", false, "En desarrollo"],
+  ["Comparador básico de productos y listas", true, true],
+  ["Optimización avanzada de canastas y análisis con VERA", false, "En desarrollo"],
   ["Notificaciones personalizadas y alertas avanzadas", false, "En desarrollo"],
   ["Análisis de archivos XLSX, CSV y DOCX", false, "En desarrollo"],
 ] as const;
@@ -78,7 +78,7 @@ export default function FinancePlusView() {
             <div><span className={styles.eyebrow}>NUEVO MÓDULO PLUS</span><h2>VERA: Modo Ahorro</h2></div>
             <span className={styles.goldPill}>EXCLUSIVO PLUS</span>
           </div>
-          <p className={styles.note}>Prepará tu lista, definí un presupuesto y organizá tus compras. El comparador de precios y promociones se activará cuando existan fuentes verificadas.</p>
+          <p className={styles.note}>Prepará tu lista, definí un presupuesto y organizá tus compras. El Comparador inteligente tiene una sección independiente y estará disponible en todos los planes cuando se conecten fuentes autorizadas.</p>
           <a className={styles.buyButton} href="/finance-plus/ahorro" style={{display:"block",textAlign:"center",textDecoration:"none"}}>Abrir Modo Ahorro →</a>
         </section>
 
