@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import styles from "./plan-ahorro.module.css";
 import PlanAhorroMarket from "./plan-ahorro-market";
 
@@ -12,6 +12,10 @@ type ShoppingItem = {
   checked: boolean;
   ean?: string;
   referencePrice?: string;
+  estimateStatus?: "loading" | "estimated" | "unavailable" | "manual";
+  estimateAttempted?: boolean;
+  estimateDate?: string | null;
+  estimateSource?: string;
   selected?: boolean;
 };
 type PricedItem = {
@@ -98,6 +102,66 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
   const [error, setError] = useState("");
   const [quantityDrafts, setQuantityDrafts] = useState<Record<number, string>>({});
 
+  useEffect(() => {
+    const pending = items.filter((item) => !item.estimateAttempted && !item.referencePrice);
+    if (!pending.length) return;
+
+    if (country !== "AR" || currency !== "ARS") {
+      const ids = new Set(pending.map((item) => item.id));
+      setItems((current) => current.map((item) => ids.has(item.id)
+        ? { ...item, estimateAttempted: true, estimateStatus: "unavailable" }
+        : item));
+      return;
+    }
+
+    const ids = new Set(pending.map((item) => item.id));
+    setItems((current) => current.map((item) => ids.has(item.id)
+      ? { ...item, estimateAttempted: true, estimateStatus: "loading" }
+      : item));
+
+    for (const item of pending) {
+      const params = new URLSearchParams({ q: item.name, region: region.trim() || "NACIONAL" });
+      void fetch("/api/comparator/argentina/estimate?" + params.toString(), { cache: "no-store" })
+        .then(async (response) => {
+          const data = await response.json() as {
+            found?: boolean;
+            price?: number;
+            product?: string;
+            date?: string | null;
+            source?: string;
+            ean?: string;
+            message?: string;
+          };
+          if (!response.ok || !data.found || typeof data.price !== "number") {
+            setItems((current) => current.map((entry) => entry.id === item.id
+              ? { ...entry, estimateStatus: "unavailable" }
+              : entry));
+            return;
+          }
+          setItems((current) => current.map((entry) => entry.id === item.id && !entry.referencePrice
+            ? {
+                ...entry,
+                referencePrice: String(data.price),
+                ean: data.ean || entry.ean,
+                estimateStatus: "estimated",
+                estimateDate: data.date,
+                estimateSource: data.source || "SEPA",
+              }
+            : entry));
+          setPriceDrafts((current) => {
+            const currentItem = items.find((entry) => entry.id === item.id);
+            if (!currentItem?.selected || current[item.id]?.price) return current;
+            return { ...current, [item.id]: { store: "", price: String(data.price), sourceUrl: "" } };
+          });
+        })
+        .catch(() => {
+          setItems((current) => current.map((entry) => entry.id === item.id
+            ? { ...entry, estimateStatus: "unavailable" }
+            : entry));
+        });
+    }
+  }, [items, country, currency, region]);
+
   const budgetValue = parseAmount(budget);
   const monthlyFactor = monthlyMultiplier(frequency);
   const filteredSuggestions = useMemo(() => {
@@ -141,7 +205,7 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
   function addMarketProduct(product: { name: string; price: number; business: string; sourceUrl?: string; ean?: string }) {
     const existing = items.find((item) => item.name.toLocaleLowerCase("es") === product.name.toLocaleLowerCase("es"));
     const id = existing?.id ?? Date.now() + items.length;
-    if (!existing) setItems((current) => [...current, { id, name: product.name, quantity: 1, unit: "unidad", checked: false, selected: true, ean: product.ean }]);
+    if (!existing) setItems((current) => [...current, { id, name: product.name, quantity: 1, unit: "unidad", checked: false, selected: true, ean: product.ean, referencePrice: String(product.price), estimateStatus: "estimated", estimateAttempted: true, estimateSource: "Precio automático del mercado" }]);
     else updateItem(id, { selected: true });
     setPriceDrafts((current) => ({ ...current, [id]: { store: product.business, price: String(product.price), sourceUrl: product.sourceUrl ?? "" } }));
     if (existing && product.ean) updateItem(id, { ean: product.ean });
@@ -246,7 +310,8 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
               <input aria-label={"Cantidad de " + item.name} type="number" min="1" max="999" value={quantityDrafts[item.id] ?? String(item.quantity)} onChange={(event) => setQuantityDrafts((current) => ({ ...current, [item.id]: event.target.value }))} onBlur={() => { const value = Number(quantityDrafts[item.id]); if (Number.isInteger(value) && value >= 1 && value <= 999) updateItem(item.id, { quantity: value }); setQuantityDrafts((current) => { const next = { ...current }; delete next[item.id]; return next; }); }} />
               <select aria-label={"Unidad de " + item.name} value={item.unit} onChange={(event) => updateItem(item.id, { unit: event.target.value })}><option>unidad</option><option>kg</option><option>g</option><option>litro</option><option>ml</option><option>paquete</option><option>docena</option></select>
               <button type="button" className={item.selected ? styles.selectedButton : styles.textButton} onClick={() => toggleBasketSelection(item)}>{item.selected ? "En canasta ✓" : "Sumar a canasta"}</button>
-              <input aria-label={"Precio de referencia de " + item.name} inputMode="decimal" placeholder="Precio ref." value={item.referencePrice ?? ""} onChange={(event) => { const value = event.target.value; updateItem(item.id, { referencePrice: value }); if (item.selected) setPriceDrafts((current) => ({ ...current, [item.id]: { ...(current[item.id] ?? { store: "", price: "", sourceUrl: "" }), price: value } })); }} />
+              <input aria-label={"Precio estimado o de referencia de " + item.name} inputMode="decimal" placeholder="Precio estimado" value={item.referencePrice ?? ""} onChange={(event) => { const value = event.target.value; updateItem(item.id, { referencePrice: value, estimateStatus: "manual", estimateAttempted: true }); if (item.selected) setPriceDrafts((current) => ({ ...current, [item.id]: { ...(current[item.id] ?? { store: "", price: "", sourceUrl: "" }), price: value } })); }} />
+              <small className={styles.priceReferenceStatus}>{item.estimateStatus === "loading" ? "Buscando referencia SEPA…" : item.estimateStatus === "estimated" ? "Estimación SEPA" + (item.estimateDate ? " · " + item.estimateDate : "") : item.estimateStatus === "unavailable" ? "Sin precio automático; podés ingresarlo." : item.estimateStatus === "manual" ? "Precio editable" : "Precio por unidad"}</small>
               <button type="button" className={styles.textButton} onClick={() => setItems((current) => current.filter((entry) => entry.id !== item.id))}>Quitar</button>
             </div>
           </li>)}
