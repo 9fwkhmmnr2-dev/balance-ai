@@ -65,6 +65,37 @@ La lista debe persistir en la cuenta y sincronizarse entre dispositivos antes de
 - Cada línea de la lista admite un código EAN opcional para identificar exactamente el producto y habilitar la consulta automática de precios.
 - No se deben inventar códigos de barras ni asumir que dos productos con nombres similares son idénticos.
 
+## 3.2 Buscador, lista y canastas
+
+La experiencia principal pasa a un buscador único de productos. Los resultados y productos personalizados se agregan a la lista de compras; no se mantiene un catálogo de sugerencias separado como flujo principal.
+
+La lista de compras contiene únicamente necesidad y cantidades:
+- nombre, cantidad y unidad;
+- estado comprado/no comprado, con alternancia reversible;
+- EAN opcional;
+- selección explícita de productos para preparar una canasta.
+
+Una canasta es una simulación independiente que conserva una fotografía de los precios elegidos:
+- producto, cantidad, unidad, comercio/marketplace, precio unitario, subtotal y enlace opcional;
+- moneda, nombre y fecha de captura;
+- los importes guardados no se actualizan cuando cambian los precios publicados.
+
+Free puede conservar hasta 2 canastas; Plus no tiene límite de canastas guardadas. El límite de Free debe validarse también en servidor/DB, no solamente en la interfaz.
+
+## 3.3 Presupuesto y proyección
+
+El presupuesto se interpreta por período de compra, según la frecuencia seleccionada. Para proyectar a meses se utiliza una aproximación de 4,33 períodos semanales, 2,17 quincenales y 1 mensual. La frecuencia "según necesidad" se muestra como estimación de un período mensual y debe advertirse como supuesto.
+
+Mostrar por separado:
+- presupuesto del período;
+- gasto de la canasta;
+- diferencia disponible o exceso;
+- proyección acumulada de 1 a 12 meses.
+
+La diferencia positiva es potencial, no ahorro confirmado. El ahorro confirmado requiere registrar o verificar el precio real pagado. El dinero reservado para una meta continúa siendo una métrica separada.
+
+Las recomendaciones automáticas de menor total solo se presentan cuando las canastas contienen exactamente los mismos productos, cantidades, unidades y moneda. VERA con análisis contextual (calidad, envío, preferencias, sustituciones) queda pendiente de integración real.
+
 ## 4. Comparador integrado
 
 El comparador deja de ser una sección independiente y forma parte de Plan ahorro.
@@ -128,8 +159,9 @@ Puede analizar y preparar propuestas automáticamente. Toda modificación de lis
 
 ## 8. Estado de implementación
 
-- **Implementado en rama:** ruta `/plan-ahorro`, navegación unificada, redirecciones de rutas anteriores, formulario inicial, ambas modalidades de integrantes, preguntas avanzadas opcionales, selector de país con campos de ubicación adaptados, categorías en tarjetas, sugerencias visuales de productos, lista editable en memoria con EAN opcional, endpoint de consulta automática por EAN para Argentina e integración visual del comparador. La carga manual queda como alternativa opcional.
-- **Pendiente:** persistencia segura en Supabase, migraciones/RLS, generación real de lista con VERA, catálogo visual completo de productos con búsqueda por nombre y EAN, integración automática de fuentes para otros países, comparación de listas con resumen de totales por comercio, catálogo de monedas para proyecciones, análisis de ahorro y AGENT.
+- **Implementado en rama:** ruta `/plan-ahorro`, navegación unificada, redirecciones de rutas anteriores, configuración del hogar, buscador de productos con sugerencias y alta manual, lista separada de canastas, marcado reversible de productos comprados, selección de artículos para simular, captura manual de comercio/precio/enlace y fotografía de precios por canasta, límite visual de 2 canastas Free, proyección de diferencia por frecuencia y meses, y recomendación automática del menor total cuando las canastas son comparables.
+- **Pendiente:** persistencia real por cuenta en Supabase (modelo, migración, RLS y validación server-side del límite Free), pruebas de build, conectar las cotizaciones automáticas al flujo de canastas, catálogo real de productos, VERA contextual, datos de marketplaces autorizados y verificación de ahorro pagado.
+- **Importante:** las canastas creadas por la nueva interfaz todavía viven en el estado de la pantalla y se pierden al recargar. No se modificó la base de datos ni se desplegó producción.
 - **No desplegado:** no hay cambios de producción ni modificaciones aplicadas a Supabase.
 - No presentar las funciones pendientes como activas.
 
