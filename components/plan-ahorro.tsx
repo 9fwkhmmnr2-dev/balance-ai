@@ -3,7 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import CurrencyPicker from "./currency-picker";
 import { supabase } from "@/lib/supabase";
-import IntelligentComparator from "./intelligent-comparator";
+import PlanAhorroWorkspace from "./plan-ahorro-workspace";
 import styles from "./plan-ahorro.module.css";
 
 type AgeBand = "0-5" | "6-12" | "13-17" | "18-64" | "65+";
@@ -69,8 +69,6 @@ export default function PlanAhorro() {
   const [substitutes, setSubstitutes] = useState("Sí, si son equivalentes y más económicos");
   const [replenishment, setReplenishment] = useState("");
   const [items, setItems] = useState<ListItem[]>([]);
-  const [newProduct, setNewProduct] = useState("");
-  const [newQuantity, setNewQuantity] = useState("1");
 
   useEffect(() => {
     let active = true;
@@ -97,7 +95,6 @@ export default function PlanAhorro() {
 
   const selectedCountry = countries.find((entry) => entry.code === country) ?? countries[0];
   const householdSize = members.length + ageBands.reduce((sum, band) => sum + counts[band], 0);
-  const completedCount = items.filter((item) => item.checked).length;
 
   function toggleValue(value: string, current: string[], setter: (next: string[]) => void) {
     setter(current.includes(value) ? current.filter((item) => item !== value) : [...current, value]);
@@ -122,26 +119,6 @@ export default function PlanAhorro() {
     }));
     setItems(initial);
     setConfigured(true);
-  }
-
-  function addProduct(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const name = newProduct.trim();
-    const quantity = Number(newQuantity);
-    if (!name || !Number.isInteger(quantity) || quantity < 1 || quantity > 999) return;
-    setItems((current) => [...current, { id: Date.now(), name, quantity, unit: "unidad", checked: false }]);
-    setNewProduct("");
-    setNewQuantity("1");
-  }
-
-  function addSuggestedProduct(name: string) {
-    setItems((current) => current.some((item) => item.name.toLowerCase() === name.toLowerCase())
-      ? current
-      : [...current, { id: Date.now() + current.length, name, quantity: 1, unit: "unidad", checked: false }]);
-  }
-
-  function updateItem(id: number, patch: Partial<ListItem>) {
-    setItems((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
   }
 
   if (!planLoaded) return <div className={styles.page}><p className={styles.loading}>Preparando Plan ahorro…</p></div>;
@@ -208,7 +185,7 @@ export default function PlanAhorro() {
               {!isPlus && <p className={styles.helper}>Si más adelante pasás a Plus, estas respuestas podrán utilizarse para análisis avanzados y VERA AGENT, sin volver a completar el cuestionario.</p>}
             </section>
             <button className={styles.primaryButton} type="submit" disabled={!householdSize || !categories.length}>Preparar mi lista de compras</button>
-            <p className={styles.disclaimer}>Se generará un borrador con los productos habituales que indiques. Podrás revisarlo y editarlo antes de usarlo. Esta primera interfaz todavía no guarda la configuración en tu cuenta.</p>
+            <p className={styles.disclaimer}>Se generará una propuesta editable a partir de los productos que indiques.</p>
           </form>
         ) : (
           <>
@@ -217,18 +194,14 @@ export default function PlanAhorro() {
               <p className={styles.helper}>{householdSize} integrantes · Compras {frequency.toLowerCase()} · {categories.join(", ")} · {[selectedCountry.name, region, city, postalCode].filter(Boolean).join(" · ") || "Zona sin especificar"}</p>
               <p className={styles.helper}>Presupuesto: {budget ? budget + " " + currency : "Sin definir"} · Preferencias avanzadas: {brands || "No especificadas"}</p>
             </section>
-            <section className={styles.panel}>
-              <div className={styles.panelHeading}><div><p className={styles.eyebrow}>LISTA PERSONALIZADA</p><h2>Tu lista de compras</h2></div><span className={styles.counter}>{completedCount}/{items.length} comprados</span></div>
-              <p className={styles.helper}>Elegí productos sugeridos por categoría o agregá uno propio. Todo queda en una tarjeta editable.</p>
-              <div className={styles.suggestionGroups}>{categories.map((category) => <section className={styles.suggestionGroup} key={category}><h3>{category}</h3><div className={styles.suggestionChips}>{(productSuggestions[category] ?? []).map((name) => <button type="button" key={name} className={styles.suggestionChip} onClick={() => addSuggestedProduct(name)} disabled={items.some((item) => item.name.toLowerCase() === name.toLowerCase())}>{items.some((item) => item.name.toLowerCase() === name.toLowerCase()) ? "✓ " : "+ "}{name}</button>)}</div></section>)}</div>
-              <form className={styles.addRow} onSubmit={addProduct}><input value={newProduct} onChange={(event) => setNewProduct(event.target.value)} placeholder="Agregar producto" maxLength={100} required /><input aria-label="Cantidad" type="number" min="1" max="999" value={newQuantity} onChange={(event) => setNewQuantity(event.target.value)} /><button className={styles.secondaryButton} type="submit">Agregar</button></form>
-              {items.length ? <ul className={styles.shoppingList}>{items.map((item) => <li key={item.id} className={item.checked ? styles.checkedItem : ""}><label><input type="checkbox" checked={item.checked} onChange={(event) => updateItem(item.id, { checked: event.target.checked })} /><input aria-label={"Producto " + item.name} value={item.name} onChange={(event) => updateItem(item.id, { name: event.target.value })} /></label><div className={styles.shoppingItemControls}><input aria-label={"Cantidad de " + item.name} type="number" min="1" max="999" value={item.quantity} onChange={(event) => updateItem(item.id, { quantity: Math.max(1, Number(event.target.value) || 1) })} /><button type="button" className={styles.textButton} onClick={() => setItems((current) => current.filter((entry) => entry.id !== item.id))}>Quitar</button><input aria-label={"Código de barras de " + item.name} inputMode="numeric" maxLength={14} placeholder="EAN opcional" value={item.ean ?? ""} onChange={(event) => updateItem(item.id, { ean: event.target.value.replace(/\D/g, "").slice(0,14) })} /></div></li>)}</ul> : <div className={styles.empty}>Todavía no agregaste productos. Podés escribirlos arriba.</div>}
-            </section>
-            <section className={styles.panel}>
-              <div className={styles.panelHeading}><div><p className={styles.eyebrow}>COMPARACIÓN DE PRECIOS</p><h2>Comparador integrado</h2></div><span className={styles.counter}>Beta manual</span></div>
-              <p className={styles.helper}>La beta actual permite importar un archivo de precios y comparar coincidencias por EAN. Todavía no consulta automáticamente proveedores externos.</p>
-              <IntelligentComparator initialBasket={items.map((item) => ({ name: item.name, quantity: item.quantity, ean: item.ean }))} country={country} region={region || city || postalCode || "NACIONAL"} />
-            </section>
+            <PlanAhorroWorkspace
+              initialItems={items}
+              categories={categories}
+              budget={budget}
+              currency={currency}
+              frequency={frequency}
+              isPlus={isPlus}
+            />
             {isPlus && <section className={styles.panel}><p className={styles.eyebrow}>FINANCE PLUS</p><h2>VERA AGENT</h2><p className={styles.helper}>La automatización avanzada, el seguimiento periódico y las alertas se habilitarán cuando estén conectados la persistencia, los proveedores autorizados y el motor de VERA AGENT. Por ahora no se simulan como activos.</p></section>}
           </>
         )}
