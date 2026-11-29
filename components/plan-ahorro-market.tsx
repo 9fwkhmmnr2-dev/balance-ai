@@ -52,7 +52,7 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
   const [search, setSearch] = useState("");
   const [catalogQuery, setCatalogQuery] = useState("");
   const [selectedCatalogName, setSelectedCatalogName] = useState("");
-  const [catalogResults, setCatalogResults] = useState<Array<{ ean: string; name: string; brand?: string | null; category?: string | null; quantity?: number | null; unit?: string | null }>>([]);
+  const [catalogResults, setCatalogResults] = useState<Array<{ ean: string; name: string; brand?: string | null; category?: string | null; quantity?: number | null; unit?: string | null; source?: "SEPA" | "Open Food Facts" }>>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState("");
   const [category, setCategory] = useState("Todas");
@@ -99,7 +99,7 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
       setCatalogLoading(true); setCatalogError("");
       try {
         const response = await fetch("/api/comparator/argentina/basket/search?q=" + encodeURIComponent(value), { cache: "no-store", signal: controller.signal });
-        const data = await response.json() as { error?: string; results?: Array<{ ean: string; name: string; brand?: string | null; category?: string | null; quantity?: number | null; unit?: string | null }> };
+        const data = await response.json() as { error?: string; results?: Array<{ ean: string; name: string; brand?: string | null; category?: string | null; quantity?: number | null; unit?: string | null; source?: "SEPA" | "Open Food Facts" }> };
         if (!response.ok) throw new Error(data.error || "No se pudo buscar el catálogo.");
         setCatalogResults(data.results ?? []);
         setCatalogError(data.results?.length ? "" : "No encontramos coincidencias. Probá otro nombre o agregá el producto manualmente.");
@@ -107,7 +107,7 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
         if (error instanceof DOMException && error.name === "AbortError") return;
         setCatalogResults([]); setCatalogError(error instanceof Error ? error.message : "No se pudo consultar el catálogo.");
       } finally { if (!controller.signal.aborted) setCatalogLoading(false); }
-    }, 280);
+    }, 2500);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [catalogQuery, country, selectedCatalogName]);
 
@@ -149,7 +149,7 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
       {catalogError && <p className={styles.marketIntegrationNote} role="status">{catalogError}</p>}
       {catalogResults.length > 0 && <div className={styles.searchResults} role="listbox" aria-label="Productos encontrados">
         {catalogResults.map((item) => <button type="button" key={item.ean} role="option" aria-selected="false" onClick={() => { setSelectedCatalogName(item.name); setCatalogQuery(item.name); setCatalogResults([]); setSearch(item.name); void searchAutomaticPrices(item.ean, item.name); }}>
-          <span>{item.name}{item.brand ? " · " + item.brand : ""}</span><small>{item.category || "Producto"}{item.quantity && item.unit ? " · " + item.quantity + " " + item.unit : ""}</small><b>Ver precios</b>
+          <span>{item.name}{item.brand ? " · " + item.brand : ""}</span><small>{item.category || (item.source === "Open Food Facts" ? "Catálogo Open Food Facts" : "Producto")}{item.quantity && item.unit ? " · " + item.quantity + " " + item.unit : ""}</small><b>Ver precios</b>
         </button>)}
       </div>}
       {country !== "AR" && <p className={styles.marketIntegrationNote}>La fuente SEPA corresponde a Argentina. Para este país, Mercado mantiene disponibles las publicaciones manuales; se podrán sumar fuentes locales verificadas.</p>}
