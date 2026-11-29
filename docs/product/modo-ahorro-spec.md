@@ -11,10 +11,8 @@ Ayudar a gastar menos en compras planificadas comparando productos equivalentes 
 ## 2. Funciones
 
 1. **Acceso Plus:** todo el espacio Modo Ahorro, incluidas calculadora, Operación de Ahorro, listas y presupuestos, es exclusivo de FINANCE PLUS. Free solo puede ver una presentación informativa sin usar las herramientas.
-2. **Operación de Ahorro (Plus):** planes prediseñados y personalizados a partir de un importe y plazo elegidos. FINANCE: ALGORITMO solo puede recomendar aportes después de evaluar ingresos, gastos esenciales, compromisos, reservas y objetivos autorizados. Permitir reducir, pausar o cancelar sin penalizaciones.
-3. **Listas de compras:** crear listas por texto o imagen, cantidades, presentaciones y marcas preferidas.
-4. **Presupuesto de compra:** definir límite y detectar qué productos elevan el total; sugerir alternativas sin presionar a comprar.
-5. **Comparación de comercios:** comparar mismo producto/presentación en supermercados, farmacias y comercios admitidos.
+2. **Presupuesto y lista de compras (Plus):** una única tarjeta combina el límite de gasto y la lista de productos. Permitir cargar cantidades y precios unitarios de referencia, agregar o quitar productos y actualizar automáticamente el total estimado y el saldo restante.
+3. **Comparación de comercios:** comparar el mismo producto/presentación en supermercados, farmacias y comercios admitidos.
 6. **Descuentos y promociones:** cupones, bancos, tarjetas y promociones con fuente, vigencia, requisitos, restricciones y condiciones.
 7. **Alternativas económicas:** marcas, variantes y tamaños comparables; normalizar precio por kg, litro o unidad y explicar diferencias.
 8. **Optimización de canasta:** comparar compra en un solo comercio frente a varios; considerar entrega, mínimo de compra, distancia, transporte y otros costes.
@@ -94,7 +92,9 @@ Todo Modo Ahorro y la canasta básica/familiar son exclusivos de FINANCE PLUS. F
 ## 10. Estado técnico conocido
 
 - Existe una primera interfaz en `components/vera-savings-mode.tsx`, CSS asociado y ruta `/finance-plus/ahorro`.
-- La interfaz Plus incluye lista, cantidades, presupuesto y cálculos con precios de referencia ingresados por el usuario.
+- La interfaz Plus incluye calculadora multidivisa y una tarjeta unificada de lista, cantidades, presupuesto y saldo restante, con precios de referencia ingresados por el usuario.
+- El saldo restante se calcula como presupuesto menos total de los productos con precio cargado. Si falta el precio de uno o más productos, se etiqueta como saldo parcial y se informa cuántos precios faltan.
+- No se debe mostrar un saldo final como definitivo cuando hay productos sin precio; los importes de lista y presupuesto se expresan en ARS.
 - La UI inicial no equivale a cotizaciones en vivo.
 - Comparador, descuentos y optimización avanzada fueron marcados como próximos.
 - Persistencia, endpoints, integración de comercios y precios autorizados no están completos.
@@ -103,7 +103,9 @@ Todo Modo Ahorro y la canasta básica/familiar son exclusivos de FINANCE PLUS. F
 ## 11. Primera entrega prevista
 
 - Free: vista previa informativa, sin acceso funcional al Modo Ahorro ni a canastas.
-- Plus: calculadora, Operación de Ahorro y herramientas de planificación/compras; las comparaciones y ofertas reales permanecen desactivadas hasta integrar fuentes autorizadas.
+- Plus: calculadora multidivisa y una tarjeta unificada de Presupuesto y lista de compras. La tarjeta muestra presupuesto definido, total estimado de los productos con precio cargado y saldo restante o exceso. La cifra se identifica como parcial cuando hay productos sin precio.
+- La Operación personalizada y el simulador de aportes/plazos pertenecen al módulo Planificación, no a Modo Ahorro.
+- Las comparaciones y ofertas reales permanecen desactivadas hasta integrar fuentes autorizadas.
 - Las notificaciones de seguimiento requieren preferencias/permisos y una fuente de datos persistente; no se simulan como activas en esta primera interfaz.
 - La primera interfaz no persiste aún el plan ni la lista en Supabase; no debe presentarse como seguimiento automático.
 
