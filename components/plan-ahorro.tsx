@@ -8,19 +8,6 @@ import styles from "./plan-ahorro.module.css";
 type AgeBand = "0-5" | "6-12" | "13-17" | "18-64" | "65+";
 type Member = { id: number; label: string; ageBand: AgeBand };
 type ListItem = { id: number; name: string; quantity: number; unit: string; checked: boolean };
-type Household = {
-  members: Member[];
-  counts: Record<AgeBand, number>;
-  frequency: string;
-  budget: string;
-  currency: string;
-  categories: string[];
-  usualProducts: string;
-  avoid: string;
-  area: string;
-  advanced: { brands: string; stores: string; priorities: string[]; substitutes: string; replenishment: string };
-};
-
 const ageBands: AgeBand[] = ["0-5", "6-12", "13-17", "18-64", "65+"];
 const categoryOptions = ["Alimentos", "Bebidas", "Limpieza", "Higiene", "Mascotas", "Otros"];
 const priorityOptions = ["Precio", "Calidad", "Marca", "Comodidad"];
