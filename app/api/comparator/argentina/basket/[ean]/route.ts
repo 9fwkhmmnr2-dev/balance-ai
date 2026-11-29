@@ -20,7 +20,7 @@ type BasketDataset = {
 
 export async function GET(_request: Request, { params }: { params: Promise<{ ean: string }> }) {
   const { ean } = await params;
-  if (!/^\\d{8,14}$/.test(ean)) {
+  if (!/^\d{8,14}$/.test(ean)) {
     return NextResponse.json({ error: "Ingresá un código EAN válido." }, { status: 400 });
   }
 
