@@ -43,7 +43,7 @@ function projection(scenario: Scenario | null, refs: ReferenceValues, months: nu
   const scenarioBalance = balance + baselineMonthly * months + oneTime + recurring * months;
   const monthlyAvailable = baselineMonthly + recurring;
   const goalContributionAdjustment = scenario?.type === "goal_contribution" && scenario.frequency === "monthly"
-    ? scenario.amount : recurring;
+    ? scenario.amount : scenario?.type === "income" ? 0 : recurring;
   const monthlyGoalCapacity = Math.max(0, Math.min(
     Math.max(0, goalContribution + goalContributionAdjustment),
     Math.max(0, monthlyAvailable),
