@@ -3,7 +3,6 @@
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import styles from "./vera-savings-mode.module.css";
-import { calculateSavingsProjection } from "@/lib/finance-algorithm/savings";
 
 type SavingsCurrency = "ARS" | "USD" | "EUR" | "BRL";
 type ExchangeRates = { date: string; source: string; rates: Partial<Record<SavingsCurrency, number>> };
@@ -131,8 +130,8 @@ export default function VeraSavingsMode() {
       <main className={styles.main}>
         <section className={styles.hero}>
           <p className={styles.eyebrow}>FINANCE.TRACK · MODO AHORRO</p>
-          <h1>Convertí una intención en <span>un plan posible.</span></h1>
-          <p>Calculá cuánto podrías acumular y elegí un ritmo de ahorro que tenga sentido para tu situación. Las proyecciones no incluyen intereses ni garantizan resultados.</p>
+          <h1>Organizá tus compras y cuidá <span>tu presupuesto.</span></h1>
+          <p>Armá una lista, cargá los precios que conocés y comprobá cuánto saldo te quedaría antes de realizar la compra.</p>
         </section>
 
         <section className={styles.calculator}>
@@ -180,23 +179,26 @@ export default function VeraSavingsMode() {
           </section>
         ) : (
           <>
-            <section className={styles.operationCard}>
-              <span className={styles.eyebrow}>02 / FINANCE PLUS · OPERACIÓN DE AHORRO</span>
-              <h2>Tu operación personalizada</h2>
-              <p>Usamos el importe que elegiste para mostrar un punto de partida. Antes de recomendar un ritmo, FINANCE: ALGORITMO deberá contrastarlo con tus ingresos, gastos esenciales, compromisos y reservas disponibles.</p>
-              {validMonthlySaving ? (
-                <div className={styles.operationResult}>
-                  <div><span>En 6 meses</span><strong>{money(calculateSavingsProjection(monthlyValue, 6) ?? 0, savingCurrency)}</strong></div>
-                  <div><span>En 12 meses</span><strong>{money(calculateSavingsProjection(monthlyValue, 12) ?? 0, savingCurrency)}</strong></div>
-                </div>
-              ) : <p className={styles.disclaimer}>Ingresá un importe válido para ver el escenario.</p>}
-              <p className={styles.disclaimer}>Esta primera vista es una simulación aritmética. Todavía no verifica capacidad de ahorro ni crea una reserva de dinero.</p>
-            </section>
-
             <section className={styles.workspace}>
               <div className={styles.sectionTitle}>
-                <div><span className={styles.eyebrow}>03 / PLANIFICACIÓN</span><h2>Tu lista de compras</h2></div>
+                <div><span className={styles.eyebrow}>02 / PLANIFICACIÓN DE COMPRAS</span><h2>Presupuesto y lista de compras</h2></div>
                 <span className={styles.count}>{items.length} {items.length === 1 ? "producto" : "productos"}</span>
+              </div>
+              <div className={styles.budgetPanel}>
+                <label className={styles.budgetInput}>¿Cuánto querés destinar a esta compra?
+                  <div><span>$</span><input type="number" min="0" step="0.01" inputMode="decimal" value={budget} onChange={(event) => setBudget(event.target.value)} placeholder="Ej. 50000" /></div>
+                </label>
+                <div className={styles.budgetStats}>
+                  <div><span>Presupuesto definido</span><strong>{hasBudget ? money(budgetValue, "ARS") : "Sin definir"}</strong></div>
+                  <div><span>Total estimado con precios cargados</span><strong>{money(total, "ARS")}</strong></div>
+                  <div className={styles.balanceResult}>
+                    <span>{!hasBudget ? "Saldo restante" : difference !== null && difference >= 0 ? "Te quedaría" : "Exceso sobre el presupuesto"}</span>
+                    <strong className={difference !== null && difference < 0 ? styles.over : styles.remaining}>{hasBudget ? money(Math.abs(difference ?? 0), "ARS") : "—"}</strong>
+                  </div>
+                </div>
+                {hasBudget && items.length > pricedItems && <p className={styles.disclaimer}>Este saldo es parcial: {items.length - pricedItems} producto(s) todavía no tienen precio. El resultado final puede cambiar.</p>}
+                {hasBudget && items.length > 0 && pricedItems === items.length && <p className={styles.disclaimer}>Saldo calculado con todos los precios que cargaste. Es una estimación, no una cotización de comercios.</p>}
+                {!hasBudget && <p className={styles.disclaimer}>Definí un presupuesto para calcular automáticamente cuánto te quedaría.</p>}
               </div>
               <form className={styles.addForm} onSubmit={addItem}>
                 <label className={styles.fieldWide}>Producto
@@ -228,21 +230,8 @@ export default function VeraSavingsMode() {
             </section>
 
             <section className={styles.summaryGrid}>
-              <article className={styles.budgetCard}>
-                <span className={styles.eyebrow}>04 / CONTROL</span>
-                <h2>Tu presupuesto</h2>
-                <label className={styles.budgetInput}>¿Cuánto querés destinar a esta compra?
-                  <div><span>$</span><input type="number" min="0" step="0.01" inputMode="decimal" value={budget} onChange={(event) => setBudget(event.target.value)} placeholder="Ej. 50000" /></div>
-                </label>
-                <div className={styles.budgetStats}>
-                  <div><span>Total estimado con precios cargados</span><strong>{money(total, "ARS")}</strong></div>
-                  {hasBudget && <div><span>{difference !== null && difference >= 0 ? "Presupuesto disponible" : "Exceso sobre el presupuesto"}</span><strong className={difference !== null && difference < 0 ? styles.over : styles.remaining}>{money(Math.abs(difference ?? 0), "ARS")}</strong></div>}
-                </div>
-                {items.length > pricedItems && <p className={styles.disclaimer}>{items.length - pricedItems} producto(s) no tienen precio de referencia; el total no representa el costo completo de la compra.</p>}
-                <p className={styles.disclaimer}>Los precios ingresados son referencias tuyas, no cotizaciones actuales ni ofertas verificadas. Moneda: ARS.</p>
-              </article>
               <article className={styles.nextCard}>
-                <span className={styles.eyebrow}>05 / VERA:AHORRO · PRÓXIMA INTEGRACIÓN</span>
+                <span className={styles.eyebrow}>03 / VERA:AHORRO · PRÓXIMA INTEGRACIÓN</span>
                 <h2>Comparador inteligente</h2>
                 <ul>
                   <li>Precios de supermercados informados en SEPA, con fecha y comercio de origen</li>
