@@ -1,7 +1,7 @@
 # FINANCE.TRACK: Modo Ahorro — Especificación completa de producto
 
 **Plan:** FINANCE PLUS.
-**Estado:** interfaz inicial parcialmente implementada. El módulo está bloqueado para Free. Operación de Ahorro Plus aún es una proyección de referencia, no una evaluación de capacidad ni un plan persistido. Comparación real, ofertas y optimización avanzada dependen de fuentes autorizadas y backend.
+**Estado:** interfaz inicial parcialmente implementada. El módulo está bloqueado para Free. La calculadora y la lista/presupuesto funcionan con datos ingresados por el usuario; el comparador real sigue pendiente. Comparación real, ofertas y optimización avanzada dependen de fuentes autorizadas y backend.
 **Rama:** `feature/finance-plus-unification`.
 
 ## 1. Promesa
@@ -10,7 +10,7 @@ Ayudar a gastar menos en compras planificadas comparando productos equivalentes 
 
 ## 2. Funciones
 
-1. **Acceso Plus:** todo el espacio Modo Ahorro, incluidas calculadora, Operación de Ahorro, listas y presupuestos, es exclusivo de FINANCE PLUS. Free solo puede ver una presentación informativa sin usar las herramientas.
+1. **Acceso Plus:** todo el espacio Modo Ahorro, incluidas calculadora, presupuesto y lista de compras, es exclusivo de FINANCE PLUS. Free solo puede ver una presentación informativa sin usar las herramientas.
 2. **Presupuesto y lista de compras (Plus):** una única tarjeta combina el límite de gasto y la lista de productos. Permitir cargar cantidades y precios unitarios de referencia, agregar o quitar productos y actualizar automáticamente el total estimado y el saldo restante.
 3. **Comparación de comercios:** comparar el mismo producto/presentación en supermercados, farmacias y comercios admitidos.
 6. **Descuentos y promociones:** cupones, bancos, tarjetas y promociones con fuente, vigencia, requisitos, restricciones y condiciones.
@@ -177,5 +177,5 @@ No usar una etiqueta genérica “verificado” si no hubo una comprobación ind
 - Se informa fecha y procedencia de la cotización. Si el BCRA no entrega todas las cotizaciones requeridas, no se inventan valores: se mantiene la proyección en moneda original y se informa que la conversión no está disponible.
 - La referencia del BCRA no debe describirse como precio minorista de compra/venta ni como cotización garantizada para una operación.
 - Advertencia visible obligatoria: las proyecciones son matemáticas y no contemplan inflación, devaluación, variaciones futuras del tipo de cambio, cambios de precios, impuestos, comisiones, intereses, retiros ni otros acontecimientos económicos; el poder adquisitivo futuro puede diferir.
-- Los importes de lista de compras y presupuesto permanecen expresados en ARS en esta etapa; la multidivisa aplica a la calculadora y a la Operación de Ahorro.
+- Los importes de lista de compras y presupuesto permanecen expresados en ARS en esta etapa; la multidivisa aplica únicamente a la calculadora.
 - No se guarda ni persiste una meta multidivisa en esta primera entrega.
