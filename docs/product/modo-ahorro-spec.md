@@ -1,7 +1,7 @@
 # FINANCE.TRACK: Modo Ahorro — Especificación completa de producto
 
 **Plan:** FINANCE PLUS.
-**Estado:** interfaz inicial parcialmente implementada. El módulo está bloqueado para Free. La calculadora y la lista/presupuesto funcionan con datos ingresados por el usuario; el comparador real sigue pendiente. Comparación real, ofertas y optimización avanzada dependen de fuentes autorizadas y backend.
+**Estado:** interfaz inicial parcialmente implementada. Modo Ahorro (calculadora y presupuesto/lista) es Plus. El Comparador inteligente es una sección independiente en `/comparador`, disponible para todos los planes, incluido Free; su interfaz inicial está en preparación y todavía no consulta precios reales.
 **Rama:** `feature/finance-plus-unification`.
 
 ## 1. Promesa
@@ -10,9 +10,9 @@ Ayudar a gastar menos en compras planificadas comparando productos equivalentes 
 
 ## 2. Funciones
 
-1. **Acceso Plus:** todo el espacio Modo Ahorro, incluidas calculadora, presupuesto y lista de compras, es exclusivo de FINANCE PLUS. Free solo puede ver una presentación informativa sin usar las herramientas.
+1. **Acceso Plus:** calculadora, presupuesto y lista de compras de Modo Ahorro son exclusivos de FINANCE PLUS.
 2. **Presupuesto y lista de compras (Plus):** una única tarjeta combina el límite de gasto y la lista de productos. Permitir cargar cantidades y precios unitarios de referencia, agregar o quitar productos y actualizar automáticamente el total estimado y el saldo restante.
-3. **Comparación de comercios:** comparar el mismo producto/presentación en supermercados, farmacias y comercios admitidos.
+3. **Comparador inteligente (todos los planes):** sección independiente en `/comparador` para comparar productos y listas entre supermercados y marketplaces autorizados.
 6. **Descuentos y promociones:** cupones, bancos, tarjetas y promociones con fuente, vigencia, requisitos, restricciones y condiciones.
 7. **Alternativas económicas:** marcas, variantes y tamaños comparables; normalizar precio por kg, litro o unidad y explicar diferencias.
 8. **Optimización de canasta:** comparar compra en un solo comercio frente a varios; considerar entrega, mínimo de compra, distancia, transporte y otros costes.
