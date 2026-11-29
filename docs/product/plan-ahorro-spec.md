@@ -57,6 +57,14 @@ La tarjeta debe permitir:
 
 La lista debe persistir en la cuenta y sincronizarse entre dispositivos antes de considerarse funcionalmente terminada. La primera interfaz actual aún no persiste datos.
 
+## 3.1 Selección visual de productos
+
+- Las categorías se presentan como tarjetas seleccionables.
+- Cada categoría ofrece sugerencias visuales de productos habituales y el usuario puede agregarlas con un toque.
+- Se mantiene la opción de escribir un producto personalizado.
+- Cada línea de la lista admite un código EAN opcional para identificar exactamente el producto y habilitar la consulta automática de precios.
+- No se deben inventar códigos de barras ni asumir que dos productos con nombres similares son idénticos.
+
 ## 4. Comparador integrado
 
 El comparador deja de ser una sección independiente y forma parte de Plan ahorro.
@@ -72,6 +80,10 @@ Plus:
 - optimización entre comercios y alternativas;
 - historial ampliado y seguimiento de precios;
 - alertas y recomendaciones personalizadas.
+
+La primera integración automática implementada en la rama consulta por EAN la API pública Superprecios Claros, que procesa datos SEPA diarios. Devuelve precio efectivo/lista, comercio, región y fecha. El servicio informa que actualiza diariamente y expone archivos JSON por EAN/región; no es una API oficial del Estado. La consulta se limita inicialmente a Argentina y necesita EAN válido. La fuente manual CSV/GZ queda como alternativa avanzada opcional, no como requisito del flujo principal.
+
+La selección de país y ubicación ya está incorporada en la configuración inicial. Para países sin proveedor verificado, la interfaz informa que la consulta automática aún no está disponible y no mezcla precios de otros mercados.
 
 La optimización debe incluir costos conocidos de envío, mínimos y traslado. Si esos costos no están disponibles, se muestran como desconocidos y no se afirma que una opción sea la más barata en costo total.
 
@@ -116,8 +128,8 @@ Puede analizar y preparar propuestas automáticamente. Toda modificación de lis
 
 ## 8. Estado de implementación
 
-- **Implementado en rama:** ruta `/plan-ahorro`, navegación unificada, redirecciones de rutas anteriores, formulario inicial, ambas modalidades de integrantes, preguntas avanzadas opcionales, lista editable en memoria e integración visual de la beta del comparador.
-- **Pendiente:** persistencia segura en Supabase, migraciones/RLS, generación real de lista con VERA, conexión de lista con comparador, catálogo de monedas para proyecciones, conectores automáticos de precios, análisis de ahorro y AGENT.
+- **Implementado en rama:** ruta `/plan-ahorro`, navegación unificada, redirecciones de rutas anteriores, formulario inicial, ambas modalidades de integrantes, preguntas avanzadas opcionales, selector de país con campos de ubicación adaptados, categorías en tarjetas, sugerencias visuales de productos, lista editable en memoria con EAN opcional, endpoint de consulta automática por EAN para Argentina e integración visual del comparador. La carga manual queda como alternativa opcional.
+- **Pendiente:** persistencia segura en Supabase, migraciones/RLS, generación real de lista con VERA, catálogo visual completo de productos con búsqueda por nombre y EAN, integración automática de fuentes para otros países, comparación de listas con resumen de totales por comercio, catálogo de monedas para proyecciones, análisis de ahorro y AGENT.
 - **No desplegado:** no hay cambios de producción ni modificaciones aplicadas a Supabase.
 - No presentar las funciones pendientes como activas.
 
