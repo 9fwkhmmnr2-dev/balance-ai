@@ -68,3 +68,66 @@
 .operations-notice{background:#302B22;color:#E5D4AE}
 .operations-form-actions .operations-primary{background:#C8A96B;color:#17191D}
 .operations-form-actions .operations-primary:hover{background:#D8C49A}
+
+
+/* Simulador de operaciones · FINANCE.TRACK */
+.sim-reference-panel,.sim-builder,.sim-detail-panel,.sim-copilot{background:#202329;border:1px solid #343941;border-radius:14px;padding:20px;margin:0 0 18px;color:#F4F5F6}
+.sim-reference-panel .operations-section-heading,.sim-builder .operations-section-heading,.sim-results .operations-section-heading{margin-bottom:16px}
+.sim-reference-panel .operations-section-heading span,.sim-builder .operations-section-heading span,.sim-results .operations-section-heading span{font-size:10px;color:#9299A4}
+.sim-reference-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.sim-reference-field{display:grid;gap:7px;font-size:11px;font-weight:700;color:#D8DCE2}
+.sim-reference-field input{width:100%;min-width:0;min-height:42px;padding:9px 11px;border:1px solid #3A4049;border-radius:8px;background:#17191D;color:#F4F5F6;font-size:13px}
+.sim-reference-field input:focus{outline:2px solid rgba(200,169,107,.35);border-color:#C8A96B}
+.sim-help,.sim-form-hint{margin-top:12px;font-size:10px;line-height:1.55;color:#9299A4}
+.sim-form{gap:13px}
+.sim-form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+.sim-form-grid>label{display:grid;gap:7px;font-size:11px;font-weight:800;color:#D8DCE2}
+.sim-form-grid input,.sim-form-grid select{width:100%;min-width:0;min-height:43px;padding:10px 11px;border:1px solid #3A4049;border-radius:8px;background:#17191D;color:#F4F5F6;color-scheme:dark;font-size:13px}
+.sim-form-grid input:focus,.sim-form-grid select:focus{outline:2px solid rgba(200,169,107,.25);border-color:#C8A96B}
+.sim-form-grid input::placeholder{color:#858D98}
+.sim-form .operations-form-actions{margin-top:0;padding-top:13px}
+.sim-results{margin-top:22px}
+.sim-scenario-list{display:grid;gap:10px;margin-bottom:14px}
+.sim-scenario-card{border:1px solid #343941;border-radius:11px;background:#202329;overflow:hidden}
+.sim-scenario-card.selected{border-color:#C8A96B;box-shadow:0 0 0 1px rgba(200,169,107,.18)}
+.sim-scenario-select{width:100%;display:flex;align-items:center;gap:12px;padding:14px;background:transparent;border:0;color:#F4F5F6;text-align:left}
+.sim-scenario-index{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:9px;background:#302B22;color:#D8C49A;font-weight:800;font-size:12px}
+.sim-scenario-name{display:grid;gap:4px;flex:1;min-width:0}
+.sim-scenario-name strong{font-size:13px;overflow-wrap:anywhere}
+.sim-scenario-name small{font-size:10px;color:#9299A4}
+.sim-scenario-select>strong{font-size:13px;white-space:nowrap}
+.sim-scenario-footer{display:flex;align-items:center;gap:13px;padding:9px 14px;border-top:1px solid #343941;font-size:10px;color:#9299A4}
+.sim-scenario-footer button{margin-left:auto;border:0;background:transparent;color:#D8C49A;font-size:10px;font-weight:700}
+.sim-positive{color:#86C99A!important}.sim-negative{color:#E6A08F!important}
+.sim-detail-panel{margin-top:12px}
+.sim-kpi-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.sim-kpi-grid article{display:grid;gap:7px;padding:14px;border:1px solid #373C44;border-radius:10px;background:#17191D;min-width:0}
+.sim-kpi-grid article span{font-size:10px;color:#A0A7B1}
+.sim-kpi-grid article strong{font-size:clamp(15px,2vw,21px);overflow-wrap:anywhere}
+.sim-kpi-grid article small{font-size:9px;line-height:1.4;color:#858D98}
+.sim-bar-comparison{display:grid;gap:9px;margin-top:18px}
+.sim-bar-comparison>div:not(.sim-bar-track){display:flex;justify-content:space-between;gap:10px;font-size:11px;color:#B9C0C9}
+.sim-bar-comparison strong{color:#F4F5F6}
+.sim-bar-track{height:9px;border-radius:20px;background:#343941;overflow:hidden}
+.sim-bar-track span{display:block;height:100%;border-radius:20px;background:#8C929B}
+.sim-bar-track.scenario span{background:linear-gradient(90deg,#A88B55,#E0CCA0)}
+.sim-goal-impact{margin-top:18px;padding:15px;border-radius:10px;background:#17191D;border:1px solid #373C44;display:grid;gap:8px}
+.sim-goal-impact>strong{font-size:13px}
+.sim-goal-comparison{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:11px;color:#D8DCE2}
+.sim-goal-impact>small{font-size:9px;line-height:1.5;color:#9299A4}
+.sim-copilot{padding:24px}
+.sim-copilot-heading{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;margin-bottom:20px}
+.sim-copilot-heading h1{font-family:Manrope,sans-serif;font-size:clamp(25px,4vw,34px);letter-spacing:-1px;margin-bottom:7px}
+.sim-copilot-heading p:not(.operations-eyebrow){max-width:600px;font-size:13px;line-height:1.55;color:#B9C0C9}
+.sim-copilot-mark{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:14px;background:#302B22;color:#D8C49A;font-size:25px}
+.sim-copilot-context{display:grid;gap:6px;padding:14px;margin-bottom:18px;border:1px solid #373C44;border-radius:10px;background:#17191D}
+.sim-copilot-context strong{font-size:12px;color:#F4F5F6}
+.sim-copilot-context span{font-size:11px;color:#D8C49A}
+.sim-copilot-context small{font-size:10px;line-height:1.5;color:#9299A4}
+.sim-copilot .operations-form label{font-size:12px}
+.sim-copilot .operations-form textarea{min-height:92px;resize:vertical}
+.sim-copilot-reply{margin-top:20px;padding:18px;border:1px solid #4A4437;border-radius:11px;background:#17191D;color:#E8EAF0}
+.sim-copilot-reply>div{font-size:13px;line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
+.planning-panel[hidden]{display:none!important}
+@media(max-width:850px){.sim-reference-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sim-form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.sim-reference-panel,.sim-builder,.sim-detail-panel,.sim-copilot{padding:15px}.sim-reference-grid,.sim-form-grid{grid-template-columns:1fr}.sim-kpi-grid{grid-template-columns:1fr}.sim-kpi-grid article{grid-template-columns:1fr}.sim-goal-comparison{grid-template-columns:1fr}.sim-scenario-select{gap:9px;padding:11px}.sim-scenario-select>strong{font-size:11px}.sim-copilot{padding:17px}.sim-copilot-mark{width:39px;height:39px}.sim-scenario-footer{gap:9px}}
