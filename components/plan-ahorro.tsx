@@ -188,7 +188,7 @@ export default function PlanAhorro() {
             <section className={styles.panel}>
               <div className={styles.panelHeading}><div><p className={styles.eyebrow}>COMPARACIÓN DE PRECIOS</p><h2>Comparador integrado</h2></div><span className={styles.counter}>Beta manual</span></div>
               <p className={styles.helper}>La beta actual permite importar un archivo de precios y comparar coincidencias por EAN. Todavía no consulta automáticamente proveedores externos.</p>
-              <IntelligentComparator />
+              <IntelligentComparator initialBasket={items.map((item) => item.name).join("\n")} />
             </section>
             {isPlus && <section className={styles.panel}><p className={styles.eyebrow}>FINANCE PLUS</p><h2>VERA AGENT</h2><p className={styles.helper}>La automatización avanzada, el seguimiento periódico y las alertas se habilitarán cuando estén conectados la persistencia, los proveedores autorizados y el motor de VERA AGENT. Por ahora no se simulan como activos.</p></section>}
           </>
