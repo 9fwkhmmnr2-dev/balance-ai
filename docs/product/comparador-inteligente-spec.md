@@ -42,7 +42,7 @@ Aceptar localidad o código postal escrito por el usuario. No solicitar GPS ni d
 
 ### 3.1 SEPA / Precios Claros — fuente prioritaria para supermercados
 
-**Estado: candidata prioritaria; acceso automatizado aún no validado.**
+**Estado: fuente pública identificada; disponibilidad actual de archivos y acceso automatizado pendientes de validación.**
 
 Hechos confirmados en fuentes oficiales:
 - Argentina.gob.ar enlaza una base de datos abiertos de precios SEPA y describe aproximadamente 12 millones de precios diarios.
@@ -52,11 +52,26 @@ Hechos confirmados en fuentes oficiales:
 - El portal permite ingresar dirección manualmente, pero el comparador de FINANCE.TRACK debe priorizar localidad/CP y no usar ubicación automática.
 
 **Pendiente antes de integrar:**
-1. Obtener el recurso de datos desde el catálogo oficial y confirmar URL de descarga/API vigente.
-2. Inspeccionar archivos, esquema, codificación, separadores, tamaños y frecuencia real.
-3. Confirmar que la licencia y condiciones del dataset cubren el uso comercial, almacenamiento, transformación, redistribución de extractos y atribución dentro de FINANCE.TRACK.
-4. Medir cobertura geográfica y campos disponibles para sucursal, localidad, CP, EAN, presentación y promociones.
-5. Diseñar ingestión incremental y almacenamiento fuera de tablas transaccionales si el volumen lo exige.
+1. Resolver el recurso mediante el catálogo oficial CKAN (sin hardcodear URLs de ZIP) y verificar su `last_modified`, tamaño y URL real.
+2. Descargar una muestra autorizada y medir el tamaño completo. La publicación oficial de 2024 estimaba unos 4 GB diarios; por eso no se debe descargar ni procesar el paquete completo dentro de una petición web o una función serverless común.
+3. La ficha del dataset muestra CC BY 4.0, pero confirmar el recurso concreto y las obligaciones de atribución antes del uso comercial, almacenamiento, transformación o redistribución.
+4. Validar que los recursos se actualicen realmente: el catálogo consultado el 29/11/2026 aún mostraba recursos fechados 21–27/07/2026 y actividad de actualización de hace aproximadamente cuatro meses. La ficha declara frecuencia diaria, pero el listado visible no demuestra que la entrega diaria siga operativa.
+5. El enlace ZIP y el PDF de metadata devolvieron 403 al navegador de consulta. Esto no demuestra por sí solo que el recurso esté bloqueado para todos los clientes, pero sí impide afirmar que ya tenemos descarga automatizada funcional.
+6. Inspeccionar archivos, esquema, codificación, separadores, tamaños y frecuencia real.
+7. Medir cobertura geográfica y campos disponibles para sucursal, localidad, CP, EAN, presentación y promociones.
+8. Diseñar ingestión incremental y almacenamiento fuera de tablas transaccionales si el volumen lo exige.
+
+
+### 3.1.1 Esquema SEPA conocido por la especificación técnica
+
+El anexo técnico oficial define tres CSV dentro de cada paquete ZIP:
+- `comercio.csv`: identificadores, razón social, nombre comercial, URL y versión/fecha del paquete.
+- `sucursales.csv`: identificador, tipo, dirección, localidad, código postal, provincia y coordenadas; una tienda online también puede figurar como sucursal web.
+- `productos.csv`: comercio, bandera y sucursal; `id_producto`; `productos_ean` para distinguir EAN/GTIN real de código interno; descripción, marca, presentación, unidad, precio de lista, precio de referencia y hasta dos promociones con leyendas/condiciones.
+
+Formato documentado: UTF-8, delimitador pipe (`|`), encabezados y CSV dentro del ZIP. No asumir que `id_producto` es siempre un código de barras: solo usarlo como EAN/GTIN cuando `productos_ean = 1`. El precio de referencia del propio SEPA puede aprovecharse, pero debe conservarse la unidad de referencia informada y validarse antes de compararlo.
+
+La especificación técnica disponible es de 2020 y debe cotejarse con la metadata/recurso actual antes de construir el parser.
 
 No consumir el HTML de Precios Claros como si fuera una API pública ni automatizar el sitio mediante scraping.
 
@@ -77,7 +92,23 @@ Por lo tanto:
 
 Servicios comunitarios o APIs que reempaquetan datos SEPA pueden acelerar pruebas, pero no son fuente oficial. Antes de usarlos hay que validar licencia del código y los datos, procedencia, fecha, estabilidad, límites, costos, continuidad y derecho de uso comercial. No serán dependencia crítica de producción en esta fase.
 
-## 4. Arquitectura lógica
+## 4. Experiencia visual y navegación
+
+La sección independiente vive en `/comparador`, protegida por los controles de autenticación y onboarding ya existentes. Se agrega al menú principal como **Comparador** y se enlaza desde Modo Ahorro. No depende del entitlement Plus: el comparador básico debe estar disponible en Free.
+
+Diseño inicial:
+- Cabecera FINANCE.TRACK con título **Compará mejor. Comprá con información.**
+- Dos modos: **Un producto** y **Mi lista**.
+- Zona manual (localidad o código postal), sin GPS.
+- Selectores explícitos de fuentes: supermercados y marketplaces.
+- Área de resultados sin importes ficticios mientras no existan conectores operativos.
+- Dos grupos separados: **Coincidencias exactas** y **Alternativas similares**.
+- Tarjetas de fuente y estado para explicar qué proveedores están validados.
+- Cada resultado futuro mostrará producto/presentación, comercio/vendedor, precio, unidad normalizada, envío conocido, fuente, fecha y enlace.
+
+La interfaz actualmente es una maqueta funcional de navegación y entrada local: no consulta precios, no crea búsquedas remotas ni almacena listas. El mensaje de estado debe dejarlo claro.
+
+## 5. Arquitectura lógica
 
 `UI → API interna → orquestador de fuentes → adaptadores autorizados → normalizador → motor de equivalencia → motor de comparación → respuesta`
 
@@ -93,7 +124,7 @@ Módulos sugeridos:
 
 Los proveedores deben ser reemplazables. Ningún proveedor debe filtrar sus campos particulares hacia la interfaz sin normalización.
 
-## 5. Contrato normalizado de producto y precio
+## 6. Contrato normalizado de producto y precio
 
 Producto:
 - `canonical_id`
@@ -121,7 +152,7 @@ Observación de precio:
 
 No persistir más contenido externo del que permita la licencia del proveedor.
 
-## 6. Equivalencia y ranking
+## 7. Equivalencia y ranking
 
 Orden de confianza:
 1. EAN/GTIN exacto.
@@ -136,7 +167,7 @@ Comparar solo unidades compatibles (g/kg, ml/l, unidades). No mezclar unidades i
 
 Resultados exactos y similares se muestran en grupos separados. Las alternativas no reemplazan el resultado exacto sin una acción explícita del usuario.
 
-## 7. Reglas de costo total
+## 8. Reglas de costo total
 
 - Precio de producto y envío se muestran por separado.
 - Sumar envío solo si está disponible y corresponde al carrito/zona.
@@ -146,7 +177,7 @@ Resultados exactos y similares se muestran en grupos separados. Las alternativas
 - No declarar “más barato” un comercio si los costos relevantes son desconocidos o si compara distinta cobertura sin aclararlo.
 - Las promociones condicionadas no se aplican automáticamente: mostrar requisitos y permitir que el usuario indique si cumple la condición.
 
-## 8. Persistencia propuesta — no migrar todavía
+## 9. Persistencia propuesta — no migrar todavía
 
 Entidades candidatas:
 - `comparator_products`: catálogo normalizado.
@@ -164,7 +195,7 @@ Antes de crear tablas:
 - confirmar si cada proveedor permite persistencia e historial;
 - no almacenar datos personales innecesarios de ubicación.
 
-## 9. API interna propuesta — no implementar todavía
+## 10. API interna propuesta — no implementar todavía
 
 - `POST /api/comparator/search`: buscar producto.
 - `POST /api/comparator/compare`: comparar observaciones de un producto.
@@ -174,7 +205,7 @@ Antes de crear tablas:
 
 Todas las rutas deben aplicar autenticación y límites de uso del servidor. La función de comparación esencial no debe depender del entitlement Plus. Los límites de abuso deben ser justos y no convertir la función Free en una demo inutilizable.
 
-## 10. Seguridad, privacidad y calidad
+## 11. Seguridad, privacidad y calidad
 
 - Credenciales solo en servidor y nunca en el cliente.
 - Validar y limitar longitud de consultas, paginación y concurrencia.
@@ -187,7 +218,7 @@ Todas las rutas deben aplicar autenticación y límites de uso del servidor. La 
 - Registrar fecha y fuente; nunca etiquetar como actual un precio vencido.
 - Probar con datos sintéticos antes de usar datos comerciales reales.
 
-## 11. Etapas de entrega
+## 12. Etapas de entrega
 
 1. **Validación SEPA:** descarga real, esquema, licencia, cobertura, cadencia y prueba de parseo local con una muestra autorizada.
 2. **Catálogo y normalización:** modelo de producto y equivalencia, con datos sintéticos.
@@ -197,7 +228,7 @@ Todas las rutas deben aplicar autenticación y límites de uso del servidor. La 
 6. **Marketplaces:** solo después de validar permiso explícito de cada plataforma.
 7. **VERA e historial:** explicaciones y evolución cuando la persistencia esté autorizada.
 
-## 12. Criterios de aceptación
+## 13. Criterios de aceptación
 
 - No se mezclan exactos y similares.
 - Cada precio muestra fuente, fecha, moneda y presentación.
