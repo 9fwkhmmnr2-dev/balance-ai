@@ -42,8 +42,10 @@ function projection(scenario: Scenario | null, refs: ReferenceValues, months: nu
   const baselineBalance = balance + baselineMonthly * months;
   const scenarioBalance = balance + baselineMonthly * months + oneTime + recurring * months;
   const monthlyAvailable = baselineMonthly + recurring;
+  const goalContributionAdjustment = scenario?.type === "goal_contribution" && scenario.frequency === "monthly"
+    ? scenario.amount : recurring;
   const monthlyGoalCapacity = Math.max(0, Math.min(
-    Math.max(0, goalContribution + recurring),
+    Math.max(0, goalContribution + goalContributionAdjustment),
     Math.max(0, monthlyAvailable),
   ));
   const goalContributionExtra = scenario?.type === "goal_contribution" && scenario.frequency === "once" ? scenario.amount : 0;
@@ -245,7 +247,7 @@ export function OperationsContent({
                     {goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.title} · {money(goal.remaining_amount, goal.currency)} restantes</option>)}
                   </select></label>
                 </div>
-                <p className="sim-form-hint">Los aportes a objetivos se descuentan de la liquidez y se consideran avance de esa meta. Las compras, gastos y deudas reducen el saldo proyectado.</p>
+                <p className="sim-form-hint">Los aportes a objetivos reducen la liquidez disponible y aumentan el avance de esa meta. No se incluyen intereses, inflación, impuestos ni costos no informados.</p>
                 {formError && <p className="operations-notice" role="alert">{formError}</p>}
                 <div className="operations-form-actions"><button className="operations-primary" type="submit" disabled={scenarios.length >= 3}>Agregar escenario</button></div>
               </form>
