@@ -141,8 +141,7 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
       <p className={styles.helper}>Consultá precios automáticos disponibles y comparalos con publicaciones de comercios o usuarios.</p>
       <div className={styles.marketSearchRow}>
         <input aria-label="Buscar producto por nombre" value={catalogQuery} onChange={(event) => {
-          const value = event.target.value; setSelectedCatalogName(""); setCatalogQuery(value); setCatalogResults([]); setCatalogError(""); setPriceError(""); setNotice("");
-          if (!value.trim()) { setSearch(""); setProducts((current) => current.filter((item) => item.source === "manual")); }
+          const value = event.target.value; setSelectedCatalogName(""); setCatalogQuery(value); setCatalogResults([]); setCatalogError(""); setPriceError(""); setNotice(""); setSearch(""); setProducts((current) => current.filter((item) => item.source === "manual"));
         }} placeholder="Escribí el nombre del producto…" autoComplete="off" />
         <span className={styles.searchStatus} aria-live="polite">{catalogLoading ? "Buscando…" : catalogQuery.trim().length >= 2 ? "Resultados automáticos" : "Buscar por nombre"}</span>
         {catalogQuery && <button type="button" className={styles.clearSearchButton} onClick={() => { setSelectedCatalogName(""); setCatalogQuery(""); setCatalogResults([]); setCatalogError(""); setPriceError(""); setNotice(""); setSearch(""); setProducts((current) => current.filter((item) => item.source === "manual")); }}>Limpiar</button>}
