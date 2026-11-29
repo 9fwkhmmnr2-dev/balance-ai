@@ -29,14 +29,6 @@ const countries = [
   { code: "ES", name: "España", postal: "Código postal", region: "Comunidad autónoma", city: "Municipio" },
 ];
 const priorityOptions = ["Precio", "Calidad", "Marca", "Comodidad"];
-const productSuggestions: Record<string, string[]> = {
-  Alimentos: ["Leche", "Arroz", "Fideos", "Aceite", "Harina", "Huevos", "Pan", "Yogur", "Queso", "Frutas", "Verduras"],
-  Bebidas: ["Agua", "Jugo", "Gaseosa", "Café", "Té"],
-  Limpieza: ["Detergente", "Lavandina", "Jabón para ropa", "Suavizante", "Limpiador multiuso", "Esponjas"],
-  Higiene: ["Jabón", "Shampoo", "Pasta dental", "Papel higiénico", "Desodorante"],
-  Mascotas: ["Alimento para perro", "Alimento para gato", "Piedras sanitarias"],
-  Otros: ["Pilas", "Bolsas", "Servilletas"],
-};
 const emptyCounts = (): Record<AgeBand, number> => ({ "0-5": 0, "6-12": 0, "13-17": 0, "18-64": 0, "65+": 0 });
 
 function splitProducts(value: string): string[] {
