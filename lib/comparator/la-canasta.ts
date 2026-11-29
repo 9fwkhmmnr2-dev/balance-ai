@@ -119,7 +119,10 @@ export function parseLaCanastaCsv(text: string): ComparatorDataset {
     const record = records[index];
     if (record.length !== headers.length) throw new Error("La fila " + (index + 1) + " tiene una cantidad de columnas inesperada.");
     const sourceDate = get(record, "date").trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(sourceDate)) sourceDates.add(sourceDate);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(sourceDate)) {
+      throw new Error("La fila " + (index + 1) + " no contiene una fecha válida.");
+    }
+    sourceDates.add(sourceDate);
 
     const rawShop = get(record, "shop");
     if (normalizeText(rawShop) === "coto") {
@@ -129,7 +132,11 @@ export function parseLaCanastaCsv(text: string): ComparatorDataset {
     const shop = normalizeShop(rawShop);
     if (!shop) continue;
 
-    const available = get(record, "available").trim().toLowerCase() === "true";
+    const availableValue = get(record, "available").trim().toLowerCase();
+    if (availableValue !== "true" && availableValue !== "false") {
+      throw new Error("La fila " + (index + 1) + " tiene un valor de disponibilidad inválido.");
+    }
+    const available = availableValue === "true";
     const price = finiteNumber(get(record, "price"));
     if (!available || price === null || price <= 0) {
       excludedUnavailableOrInvalid += 1;
@@ -178,6 +185,9 @@ export function parseLaCanastaCsv(text: string): ComparatorDataset {
   }).filter((item) => Object.keys(item.prices).length > 0);
 
   const dates = [...sourceDates].sort();
+  if (dates.length !== 1) {
+    throw new Error("El archivo debe contener una sola fecha de precios. Descargá el CSV diario más reciente.");
+  }
   return {
     rows: parsedRows,
     products,
