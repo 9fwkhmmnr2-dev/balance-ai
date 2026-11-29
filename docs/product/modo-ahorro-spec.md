@@ -1,4 +1,6 @@
-# FINANCE.TRACK: Modo Ahorro — Especificación completa de producto
+# FINANCE.TRACK: Modo Ahorro — Especificación histórica
+
+> **Documento supersedido:** el módulo ahora se denomina **Plan ahorro** y reúne VERA:AHORRO y Comparador. La especificación vigente es `docs/product/plan-ahorro-spec.md`. Las reglas de este documento que indiquen que el modo o las listas son exclusivos de Plus ya no representan la decisión actual.
 
 **Plan:** FINANCE PLUS.
 **Estado:** interfaz inicial parcialmente implementada. Modo Ahorro (calculadora y presupuesto/lista) es Plus. El Comparador inteligente es una sección independiente en `/comparador`, disponible para todos los planes, incluido Free; su interfaz inicial está en preparación y todavía no consulta precios reales.
