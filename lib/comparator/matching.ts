@@ -44,7 +44,9 @@ export function classifyComparatorMatch(
     const sameVariant = left.normalizedVariant === right.normalizedVariant;
     const sameQuantity = left.quantity !== null && left.quantity === right.quantity;
 
-    if (sameName && sameVariant && sameQuantity) {
+    const conflictingEan = Boolean(left.ean && right.ean && left.ean !== right.ean);
+
+    if (!conflictingEan && sameName && sameVariant && sameQuantity) {
       return {
         type: "exact",
         confidence: "high",
