@@ -95,6 +95,7 @@ export default function IntelligentComparator() {
         csvText = await new Response(stream).text();
       } else csvText = await file.text();
 
+      if (csvText.length > 50 * 1024 * 1024) throw new Error("El archivo descomprimido supera el límite de 50 MB.");
       const parsed = parseLaCanastaCsv(csvText);
       if (!parsed.products.length) throw new Error("El archivo se leyó, pero no contiene productos con EAN válido para comparar.");
       setDataset(parsed);
@@ -127,7 +128,9 @@ export default function IntelligentComparator() {
       return;
     }
     if (mode === "basket" && basket.split(/\r?\n/).filter((line) => line.trim()).length > 30) {
+      setSearched(false);
       setNotice("La primera versión permite comparar hasta 30 productos por lista.");
+      return;
     }
   }
 
@@ -150,7 +153,7 @@ export default function IntelligentComparator() {
 
         <section className={styles.importCard} aria-labelledby="import-title">
           <div className={styles.cardHeading}>
-            <div><span className={styles.step}>01 / DATOS DE PRECIOS</span><h2 id="import-title">Cargá los precios del día</h2></div>
+            <div><span className={styles.step}>01 / DATOS DE PRECIOS</span><h2 id="import-title">Cargá un archivo de precios</h2></div>
             <span className={dataset ? styles.readyStatus : styles.status}>{dataset ? "Archivo procesado" : "Carga manual"}</span>
           </div>
           <p className={styles.importDescription}>Descargá el archivo comprimido de precios de La Canasta y cargalo acá. Se procesa localmente en tu dispositivo: no se sube a FINANCE.TRACK ni se guarda en tu cuenta.</p>
@@ -159,7 +162,7 @@ export default function IntelligentComparator() {
               <input type="file" accept=".gz,.csv,application/gzip,text/csv" onChange={loadFile} disabled={loading} />
               <span aria-hidden="true">↑</span>{loading ? "Procesando archivo…" : "Seleccionar CSV o GZ"}
             </label>
-            <a className={styles.sourceLink} href={sourceMethodUrl} target="_blank" rel="noreferrer">Ver descarga oficial de La Canasta ↗</a>
+            <a className={styles.sourceLink} href={sourceMethodUrl} target="_blank" rel="noreferrer">Abrir datos y metodología de La Canasta ↗</a>
           </div>
           {fileName && dataset && <p className={styles.fileName}>Archivo: {fileName}</p>}
           {dataset && (
@@ -175,7 +178,7 @@ export default function IntelligentComparator() {
               ? "Estos precios tienen " + ageDays + " días de antigüedad. Se muestran como referencia histórica, no como cotización actual."
               : "La fecha del archivo está dentro de los últimos dos días. Aun así, son precios online de la fecha indicada, no una garantía del precio en caja."}
           </p>}
-          <p className={styles.privacyNote}>Fuente: La Canasta · Atribución CC BY 4.0 declarada por su metodología. La fuente recoge precios online, principalmente del Gran Buenos Aires.</p>
+          <p className={styles.privacyNote}>Fuente: La Canasta · uso libre declarado por la fuente; atribución a La Canasta. La licencia CC BY 4.0 está explicitada para el archivo histórico. Precios online, principalmente del Gran Buenos Aires.</p>
           {notice && <p className={styles.notice} role="status">{notice}</p>}
         </section>
 
