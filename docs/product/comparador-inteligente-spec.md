@@ -78,7 +78,7 @@ No consumir el HTML de Precios Claros como si fuera una API pública ni automati
 
 ### 3.1.2 La Canasta — candidata prioritaria independiente
 
-**Estado: candidata prioritaria; auditoría inicial favorable, pero parser e integración todavía pendientes.**
+**Estado: muestra CSV inspeccionada y validador local implementado; integración en la aplicación todavía pendiente.**
 
 Comprobaciones públicas realizadas el 29/11/2026:
 - El sitio declara recolección diaria de más de 20.000 precios online en cinco cadenas: Carrefour, Jumbo, ChangoMás, Día y Coto. El índice utiliza 1.018 productos de 45 tipos básicos en cuatro cadenas; Coto se recolecta pero no entra al índice por problemas de precios viejos.
@@ -97,6 +97,14 @@ Comprobaciones públicas realizadas el 29/11/2026:
 6. Implementar controles específicos para precios faltantes, stock, anomalías y el campo Jumbo `list_price`.
 
 La Canasta puede ser una fuente de precios online complementaria independiente de SEPA. No debe confundirse su índice agregado con una cotización individual ni atribuirle cobertura por sucursal si el CSV no la contiene.
+
+**Resultado de inspección de muestra (29/11/2026):** se revisaron los archivos adjuntos con fecha 28/11/2026. El CSV contiene 24.030 filas de cinco cadenas; 17.540 figuran disponibles y con precio positivo, mientras que 6.490 figuran no disponibles. Se identificaron 2.522 precios no positivos, 23.636 EAN/GTIN válidos, 346 códigos que no pasan el dígito de control y 48 filas sin EAN. Hay 8 grupos de EAN repetidos dentro de una misma cadena; conservarlos sin deduplicación automática.
+
+**Hallazgo específico de Coto:** sus 4.226 filas no tienen EAN en la columna principal, pero todas incluyen `extra.product_main_ean`; el validador recupera esos códigos. También contienen mapas de precios por ID de tienda (138.470 entradas agregadas), pero no hay un catálogo verificado ID→localidad/CP, así que esos importes no se pueden presentar como precios locales. El precio principal coincide con el ID de `web_store` en esta muestra.
+
+El archivo no informa moneda, localidad ni CP en columnas dedicadas. Las unidades y `unit_multiplier` se conservan sin calcular precio unitario hasta validar su semántica. `list_price` de Jumbo no se utiliza. El índice trae 36 fechas, hasta el 28/11/2026, y sigue siendo un agregado, no una cotización individual.
+
+El validador local `scripts/validate-la-canasta.mjs` lee CSV/GZIP, revisa encabezados y estructura, recupera el EAN de Coto, valida GTIN, detecta duplicados, excluye filas no disponibles o con precio no positivo y puede generar JSONL. La prueba con los archivos adjuntos produjo 17.540 filas elegibles. No guarda los archivos fuente en Git, no llama servicios externos y no modifica Supabase. Ver `docs/product/la-canasta-import-validation.md`.
 
 ### 3.1.3 Cuánto Cuesta / buscaprecios.online — fuente derivada de SEPA
 
