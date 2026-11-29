@@ -76,7 +76,7 @@ export async function GET(request: Request) {
 
   // The reference basket is intentionally small. Open Food Facts expands name search to a much
   // broader catalog; SEPA is still queried separately before any price is treated as current.
-  try {
+  if (results.size < 12) try {
     const url = new URL(OFF_SOURCE);
     url.searchParams.set("search_terms", query);
     url.searchParams.set("search_simple", "1");
