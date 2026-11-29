@@ -154,7 +154,7 @@ export default function IntelligentComparator({ initialBasket = [], country = "A
     setSearched(true);
     setNotice("");
     if (!dataset) {
-      setNotice("Primero cargá el archivo de precios de La Canasta.");
+      setNotice("La búsqueda manual requiere importar un archivo de precios en la sección opcional.");
       return;
     }
     if (mode === "product" && !product.trim()) {
@@ -197,7 +197,7 @@ export default function IntelligentComparator({ initialBasket = [], country = "A
           {country === "AR" ? <>
             <p className={styles.importDescription}>Ingresá el código de barras del producto. Consultamos automáticamente precios publicados en SEPA a través de Superprecios Claros, con fecha y región de los datos.</p>
             <form className={styles.liveLookupForm} onSubmit={lookupLivePrice}>
-              <label className={styles.field}><span>Código de barras (EAN)</span><input inputMode="numeric" value={liveEan} onChange={(event) => setLiveEan(event.target.value.replace(/\\D/g, "").slice(0,14))} placeholder="Ej. 7790139101169" maxLength={14} required /></label>
+              <label className={styles.field}><span>Código de barras (EAN)</span><input inputMode="numeric" value={liveEan} onChange={(event) => setLiveEan(event.target.value.replace(/\D/g, "").slice(0,14))} placeholder="Ej. 7790139101169" maxLength={14} required /></label>
               <button className={styles.submit} type="submit" disabled={liveLoading}>{liveLoading ? "Consultando precios…" : "Buscar precios"}</button>
             </form>
             {liveError && <p className={styles.warning} role="status">{liveError}</p>}
@@ -240,7 +240,6 @@ export default function IntelligentComparator({ initialBasket = [], country = "A
           <p className={styles.privacyNote}>Fuente: La Canasta · uso libre declarado por la fuente; atribución a La Canasta. La licencia CC BY 4.0 está explicitada para el archivo histórico. Precios online, principalmente del Gran Buenos Aires.</p>
           {notice && <p className={styles.notice} role="status">{notice}</p>}
         </section>
-        </details>
 
         <section className={styles.searchCard} aria-labelledby="search-title">
           <div className={styles.cardHeading}>
@@ -373,7 +372,7 @@ export default function IntelligentComparator({ initialBasket = [], country = "A
         )}
 
         {!dataset && <section className={styles.emptyState}>
-          <div className={styles.emptyIcon} aria-hidden="true">⌕</div><h3>Primero cargá el archivo de precios</h3>
+          <div className={styles.emptyIcon} aria-hidden="true">⌕</div><h3>Cargá un archivo de precios</h3>
           <p>Sin datos no mostramos importes de ejemplo. La búsqueda se habilita después de procesar el CSV o GZ de La Canasta.</p>
         </section>}
 
@@ -387,10 +386,10 @@ export default function IntelligentComparator({ initialBasket = [], country = "A
           <div className={styles.sectionHeading}><div><span className={styles.step}>04 / TRANSPARENCIA</span><h2>Fuentes de información</h2></div></div>
           <div className={styles.providerGrid}>
             <article className={styles.provider}><span className={styles.providerType}>SUPERMERCADOS · DATOS ABIERTOS</span><h3>La Canasta</h3>
-              <p>Primera fuente habilitada en esta beta. El usuario carga el CSV/GZ diario; la comparación usa EAN válido y precios de cuatro cadenas.</p><span className={styles.providerStatus}>Activa · carga manual</span>
+              <p>Fuente automática disponible para consultas por EAN en Argentina, con fecha de publicación y región. Los archivos manuales quedan como alternativa.</p><span className={styles.providerStatus}>Activa · consulta automática por EAN</span>
             </article>
             <article className={styles.provider}><span className={styles.providerType}>SUPERMERCADOS · FUENTE OFICIAL</span><h3>SEPA · Precios Claros</h3>
-              <p>Fuente oficial identificada, pero su acceso automatizado y actualización deben validarse antes de habilitarla.</p><span className={styles.providerStatus}>Pendiente</span>
+              <p>Fuente oficial de origen de los datos argentinos. La integración utiliza una API pública que procesa sus publicaciones diarias.</p><span className={styles.providerStatus}>Origen de datos</span>
             </article>
             <article className={styles.provider}><span className={styles.providerType}>SUPERMERCADOS · PROCESAMIENTO SEPA</span><h3>Cuánto Cuesta</h3>
               <p>Datos agregados derivados de SEPA. No se consideran cotizaciones de sucursal ni una medición independiente.</p><span className={styles.providerStatus}>Solo contraste futuro</span>
@@ -400,7 +399,8 @@ export default function IntelligentComparator({ initialBasket = [], country = "A
             </article>
           </div>
         </section>
-        <p className={styles.disclaimer}>Los precios son referencias online de la fecha del archivo y pueden cambiar. La fuente no informa sucursal ni cobertura por localidad en este CSV. Antes de comprar, revisá el precio final, disponibilidad y condiciones en el comercio.</p>
+        <p className={styles.disclaimer}>Los precios son referencias publicadas en la fecha indicada y pueden cambiar. Revisá el precio final, disponibilidad y condiciones en el comercio.</p>
+        </details>
       </main>
     </div>
   );
