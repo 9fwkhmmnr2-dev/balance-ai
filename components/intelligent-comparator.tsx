@@ -1,28 +1,132 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import {
+  parseLaCanastaCsv,
+  searchExactProducts,
+  searchSimilarProducts,
+  type ComparatorDataset,
+  type ComparatorShop,
+  type ExactProduct,
+} from "@/lib/comparator/la-canasta";
 import styles from "./intelligent-comparator.module.css";
 
 type SearchMode = "product" | "basket";
+const shopOrder: ComparatorShop[] = ["Carrefour", "Jumbo", "ChangoMás", "Día"];
+const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", maximumFractionDigits: 2 });
+const sourceMethodUrl = "https://lacanastaindex.com/metodo.html";
+
+function argentinaToday() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function dateAgeDays(date: string) {
+  if (!date) return Number.POSITIVE_INFINITY;
+  const source = new Date(date + "T12:00:00Z").getTime();
+  const today = new Date(argentinaToday() + "T12:00:00Z").getTime();
+  return Math.floor((today - source) / 86_400_000);
+}
+
+function formatDate(date: string) {
+  if (!date) return "Fecha no informada";
+  const parts = date.split("-");
+  return parts[2] + "/" + parts[1] + "/" + parts[0];
+}
 
 export default function IntelligentComparator() {
   const [mode, setMode] = useState<SearchMode>("product");
   const [product, setProduct] = useState("");
   const [basket, setBasket] = useState("");
   const [location, setLocation] = useState("");
-  const [sources, setSources] = useState({ supermarkets: true, marketplaces: true });
+  const [dataset, setDataset] = useState<ComparatorDataset | null>(null);
+  const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState("");
+  const [searched, setSearched] = useState(false);
+  const [selectedBasket, setSelectedBasket] = useState<Record<number, string>>({});
+  const [fileName, setFileName] = useState("");
 
-  const itemCount = basket.split("\n").map((item) => item.trim()).filter(Boolean).length;
+  const productMatches = useMemo(() => dataset && searched && product.trim()
+    ? searchExactProducts(dataset.products, product, 12) : [], [dataset, searched, product]);
+  const similarMatches = useMemo(() => dataset && searched && product.trim()
+    ? searchSimilarProducts(dataset.rows, product, 8) : [], [dataset, searched, product]);
+  const basketLines = useMemo(() => basket.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 30), [basket]);
+  const basketMatches = useMemo(() => dataset
+    ? basketLines.map((line) => ({ query: line, matches: searchExactProducts(dataset.products, line, 8) }))
+    : [], [dataset, basketLines]);
+  const basketSelections = basketMatches.map((item, index) => item.matches.find((match) => match.ean === selectedBasket[index]) ?? null);
+  const selectedCount = basketSelections.filter(Boolean).length;
+  const basketTotals = shopOrder.map((shop) => {
+    let total = 0;
+    let covered = 0;
+    basketSelections.forEach((selection) => {
+      const row = selection?.prices[shop];
+      if (row) {
+        total += row.price;
+        covered += 1;
+      }
+    });
+    return { shop, total, covered };
+  });
+  const ageDays = dataset ? dateAgeDays(dataset.sourceDate) : Number.POSITIVE_INFINITY;
+  const stale = ageDays > 2;
+
+  async function loadFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setLoading(true);
+    setNotice("");
+    setSearched(false);
+    setSelectedBasket({});
+    try {
+      if (file.size > 25 * 1024 * 1024) throw new Error("El archivo supera el límite de 25 MB.");
+      let csvText: string;
+      if (file.name.toLowerCase().endsWith(".gz")) {
+        if (typeof DecompressionStream === "undefined") {
+          throw new Error("Este navegador no puede descomprimir GZ. Probá con un CSV sin comprimir.");
+        }
+        const stream = file.stream().pipeThrough(new DecompressionStream("gzip"));
+        csvText = await new Response(stream).text();
+      } else csvText = await file.text();
+
+      const parsed = parseLaCanastaCsv(csvText);
+      if (!parsed.products.length) throw new Error("El archivo se leyó, pero no contiene productos con EAN válido para comparar.");
+      setDataset(parsed);
+      setFileName(file.name);
+      setNotice("Archivo procesado en este dispositivo. " + parsed.eligibleRows.toLocaleString("es-AR") + " registros utilizables.");
+    } catch (error) {
+      setDataset(null);
+      setFileName("");
+      setNotice(error instanceof Error ? error.message : "No pudimos leer el archivo.");
+    } finally {
+      setLoading(false);
+      event.target.value = "";
+    }
+  }
 
   function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const hasQuery = mode === "product" ? product.trim().length > 0 : itemCount > 0;
-    if (!hasQuery || !location.trim() || (!sources.supermarkets && !sources.marketplaces)) {
-      setNotice("Completá la búsqueda, la zona y al menos una fuente.");
+    setSearched(true);
+    setNotice("");
+    if (!dataset) {
+      setNotice("Primero cargá el archivo de precios de La Canasta.");
       return;
     }
-    setNotice("La sección está en diseño. Todavía no consultamos precios ni comercios: primero debemos validar la actualización y el acceso a las fuentes.");
+    if (mode === "product" && !product.trim()) {
+      setNotice("Escribí el nombre o el código de barras del producto.");
+      return;
+    }
+    if (mode === "basket" && basketLines.length === 0) {
+      setNotice("Ingresá al menos un producto, uno por línea.");
+      return;
+    }
+    if (mode === "basket" && basket.split(/\r?\n/).filter((line) => line.trim()).length > 30) {
+      setNotice("La primera versión permite comparar hasta 30 productos por lista.");
+    }
   }
 
   return (
@@ -35,152 +139,186 @@ export default function IntelligentComparator() {
       <main className={styles.main}>
         <section className={styles.hero}>
           <div className={styles.heroMeta}>
-            <span className={styles.eyebrow}>COMPARADOR INTELIGENTE</span>
+            <span className={styles.eyebrow}>COMPARADOR INTELIGENTE · BETA</span>
             <span className={styles.freeTag}>Disponible en FINANCE FREE</span>
           </div>
           <h1>Compará mejor.<br /><span>Comprá con información.</span></h1>
-          <p>Encontrá precios de supermercados y marketplaces, compará productos equivalentes y entendé cuánto cuesta realmente tu compra.</p>
+          <p>Compará el mismo producto entre supermercados por código de barras, revisá alternativas por separado y estimá el subtotal de tu lista según la cobertura real.</p>
+        </section>
+
+        <section className={styles.importCard} aria-labelledby="import-title">
+          <div className={styles.cardHeading}>
+            <div><span className={styles.step}>01 / DATOS DE PRECIOS</span><h2 id="import-title">Cargá los precios del día</h2></div>
+            <span className={dataset ? styles.readyStatus : styles.status}>{dataset ? "Archivo procesado" : "Carga manual"}</span>
+          </div>
+          <p className={styles.importDescription}>Descargá el archivo comprimido de precios de La Canasta y cargalo acá. Se procesa localmente en tu dispositivo: no se sube a FINANCE.TRACK ni se guarda en tu cuenta.</p>
+          <div className={styles.uploadRow}>
+            <label className={styles.filePicker}>
+              <input type="file" accept=".gz,.csv,application/gzip,text/csv" onChange={loadFile} disabled={loading} />
+              <span aria-hidden="true">↑</span>{loading ? "Procesando archivo…" : "Seleccionar CSV o GZ"}
+            </label>
+            <a className={styles.sourceLink} href={sourceMethodUrl} target="_blank" rel="noreferrer">Ver descarga oficial de La Canasta ↗</a>
+          </div>
+          {fileName && dataset && <p className={styles.fileName}>Archivo: {fileName}</p>}
+          {dataset && (
+            <div className={styles.datasetSummary}>
+              <div><strong>{dataset.eligibleRows.toLocaleString("es-AR")}</strong><span>registros utilizables</span></div>
+              <div><strong>{dataset.products.length.toLocaleString("es-AR")}</strong><span>productos con EAN</span></div>
+              <div><strong>{dataset.excludedCoto.toLocaleString("es-AR")}</strong><span>registros Coto excluidos</span></div>
+              <div><strong>{formatDate(dataset.sourceDate)}</strong><span>fecha del archivo</span></div>
+            </div>
+          )}
+          {dataset && <p className={stale ? styles.warning : styles.freshNotice}>
+            {stale
+              ? "Estos precios tienen " + ageDays + " días de antigüedad. Se muestran como referencia histórica, no como cotización actual."
+              : "La fecha del archivo está dentro de los últimos dos días. Aun así, son precios online de la fecha indicada, no una garantía del precio en caja."}
+          </p>}
+          <p className={styles.privacyNote}>Fuente: La Canasta · Atribución CC BY 4.0 declarada por su metodología. La fuente recoge precios online, principalmente del Gran Buenos Aires.</p>
+          {notice && <p className={styles.notice} role="status">{notice}</p>}
         </section>
 
         <section className={styles.searchCard} aria-labelledby="search-title">
           <div className={styles.cardHeading}>
-            <div>
-              <span className={styles.step}>01 / NUEVA COMPARACIÓN</span>
-              <h2 id="search-title">¿Qué querés comparar?</h2>
-            </div>
-            <span className={styles.status}>Diseño en preparación</span>
+            <div><span className={styles.step}>02 / NUEVA COMPARACIÓN</span><h2 id="search-title">¿Qué querés comparar?</h2></div>
+            <span className={styles.status}>Supermercados</span>
           </div>
-
           <div className={styles.tabs} role="tablist" aria-label="Tipo de comparación">
-            <button type="button" role="tab" aria-selected={mode === "product"} className={mode === "product" ? styles.activeTab : styles.tab} onClick={() => { setMode("product"); setNotice(""); }}>
+            <button type="button" role="tab" aria-selected={mode === "product"} className={mode === "product" ? styles.activeTab : styles.tab} onClick={() => { setMode("product"); setNotice(""); setSearched(false); }}>
               <span aria-hidden="true">⌕</span> Un producto
             </button>
-            <button type="button" role="tab" aria-selected={mode === "basket"} className={mode === "basket" ? styles.activeTab : styles.tab} onClick={() => { setMode("basket"); setNotice(""); }}>
+            <button type="button" role="tab" aria-selected={mode === "basket"} className={mode === "basket" ? styles.activeTab : styles.tab} onClick={() => { setMode("basket"); setNotice(""); setSearched(false); }}>
               <span aria-hidden="true">▤</span> Mi lista
             </button>
           </div>
-
           <form onSubmit={submitSearch}>
             {mode === "product" ? (
               <label className={styles.field}>
-                <span>Producto</span>
-                <input value={product} onChange={(event) => setProduct(event.target.value)} placeholder="Ej. aceite de girasol 900 ml" maxLength={120} required />
-                <small>También podremos identificarlo mediante su código de barras (EAN).</small>
+                <span>Producto o código de barras (EAN)</span>
+                <input value={product} onChange={(event) => { setProduct(event.target.value); setSearched(false); }} placeholder="Ej. leche entera 1 litro" maxLength={120} required />
+                <small>La coincidencia exacta entre supermercados se determina por EAN válido, no solo por nombres parecidos.</small>
               </label>
             ) : (
               <label className={styles.field}>
                 <span>Productos de tu lista</span>
-                <textarea value={basket} onChange={(event) => setBasket(event.target.value)} placeholder={"Leche entera 1 litro\nArroz 1 kg\nAceite 900 ml"} rows={4} maxLength={2500} required />
-                <small>{itemCount} {itemCount === 1 ? "producto ingresado" : "productos ingresados"} · Un producto por línea.</small>
+                <textarea value={basket} onChange={(event) => { setBasket(event.target.value); setSearched(false); }} placeholder={"Leche entera 1 litro\nArroz 1 kg\nAceite de girasol"} rows={5} maxLength={2500} required />
+                <small>{basketLines.length} productos · Uno por línea · Máximo 30. Después elegís el producto exacto para cada uno.</small>
               </label>
             )}
-
             <label className={styles.field}>
-              <span>Tu zona</span>
-              <input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Localidad o código postal" maxLength={100} required />
-              <small>La ubicación se ingresa manualmente. No usamos GPS.</small>
+              <span>Tu zona (opcional)</span>
+              <input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Localidad o código postal" maxLength={100} />
+              <small>La Canasta no incluye sucursal, localidad ni CP en este archivo. Este dato no filtra los precios todavía.</small>
             </label>
-
-            <fieldset className={styles.sources}>
-              <legend>¿Dónde querés comparar?</legend>
-              <label className={styles.sourceOption}>
-                <input type="checkbox" checked={sources.supermarkets} onChange={(event) => setSources((current) => ({ ...current, supermarkets: event.target.checked }))} />
-                <span className={styles.sourceIcon} aria-hidden="true">▦</span>
-                <span><strong>Supermercados</strong><small>Precios por comercio y sucursal.</small></span>
-              </label>
-              <label className={styles.sourceOption}>
-                <input type="checkbox" checked={sources.marketplaces} onChange={(event) => setSources((current) => ({ ...current, marketplaces: event.target.checked }))} />
-                <span className={styles.sourceIcon} aria-hidden="true">◇</span>
-                <span><strong>Marketplaces</strong><small>Publicaciones online con condiciones claras.</small></span>
-              </label>
-            </fieldset>
-
-            <button className={styles.submit} type="submit">Preparar comparación <span aria-hidden="true">→</span></button>
-            {notice && <p className={styles.notice} role="status">{notice}</p>}
+            <div className={styles.sourceNotice}>
+              <strong>Fuente activa: La Canasta</strong>
+              <span>Carrefour, Jumbo, ChangoMás y Día. Coto se excluye porque su metodología advierte que algunos precios pueden estar desactualizados. Los marketplaces todavía no están habilitados.</span>
+            </div>
+            <button className={styles.submit} type="submit" disabled={loading}>Comparar precios <span aria-hidden="true">→</span></button>
           </form>
         </section>
 
-        <section className={styles.results} aria-labelledby="results-title">
-          <div className={styles.sectionHeading}>
-            <div><span className={styles.step}>02 / RESULTADOS</span><h2 id="results-title">Una comparación que podés entender</h2></div>
-            <span className={styles.pending}>Fuentes en validación</span>
-          </div>
+        {mode === "product" && searched && dataset && (
+          <section className={styles.results} aria-live="polite">
+            <div className={styles.sectionHeading}>
+              <div><span className={styles.step}>03 / RESULTADOS</span><h2>Coincidencias exactas</h2></div>
+              <span className={styles.pending}>{productMatches.length} productos</span>
+            </div>
+            {productMatches.length ? (
+              <div className={styles.resultList}>
+                {productMatches.map((item) => {
+                  const prices = shopOrder.map((shop) => item.prices[shop]).filter(Boolean);
+                  const cheapest = Math.min(...prices.map((row) => row!.price));
+                  return (
+                    <article className={styles.productCard} key={item.ean}>
+                      <div className={styles.productHeading}>
+                        <div><h3>{item.name}</h3><p>{item.brand || "Marca no informada"} · EAN {item.ean}</p></div>
+                        <span className={styles.exactBadge}>EAN exacto</span>
+                      </div>
+                      <div className={styles.priceGrid}>
+                        {shopOrder.map((shop) => {
+                          const row = item.prices[shop];
+                          return <div className={styles.priceCell} key={shop}>
+                            <span>{shop}</span>
+                            {row ? <strong className={row.price === cheapest ? styles.cheapest : ""}>{money.format(row.price)}</strong> : <em>Sin dato</em>}
+                          </div>;
+                        })}
+                      </div>
+                      {item.ambiguousShops.length > 0 && <p className={styles.warning}>No se muestra un precio para {item.ambiguousShops.join(", ")} porque la fuente tiene más de un registro con ese EAN en ese supermercado.</p>}
+                      <p className={styles.productFoot}>Precio publicado {formatDate(dataset.sourceDate)} · Envío no incluido ni informado.</p>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : <div className={styles.emptyState}><h3>No encontramos coincidencias exactas</h3><p>Probá con el nombre más completo o con el EAN. No vamos a mezclar productos distintos para fabricar una comparación.</p></div>}
+            <div className={styles.sectionHeadingAlt}><h2>Alternativas similares</h2><span>Sin equivalencia confirmada</span></div>
+            {similarMatches.length ? <div className={styles.similarList}>
+              {similarMatches.map((item) => <article className={styles.similarCard} key={item.shop + "-" + item.skuId}>
+                <div><strong>{item.name}</strong><span>{item.brand || "Marca no informada"} · {item.shop}</span></div>
+                <strong>{money.format(item.price)}</strong>
+                <small>Sin EAN válido: no se compara como producto idéntico.</small>
+              </article>)}
+            </div> : <p className={styles.noSimilar}>No hay alternativas sin EAN suficientes para esta búsqueda.</p>}
+          </section>
+        )}
 
-          <div className={styles.emptyState}>
-            <div className={styles.emptyIcon} aria-hidden="true">⌕</div>
-            <h3>Tus resultados van a aparecer acá</h3>
-            <p>Estamos validando las fuentes y la actualización de los precios. No mostraremos importes hasta poder indicar de dónde vienen y cuándo fueron publicados.</p>
-          </div>
+        {mode === "basket" && searched && dataset && (
+          <section className={styles.results} aria-live="polite">
+            <div className={styles.sectionHeading}>
+              <div><span className={styles.step}>03 / MI LISTA</span><h2>Elegí cada producto exacto</h2></div>
+              <span className={styles.pending}>{selectedCount}/{basketLines.length} seleccionados</span>
+            </div>
+            <div className={styles.basketItems}>
+              {basketMatches.map((item, index) => <article className={styles.basketItem} key={index + "-" + item.query}>
+                <div className={styles.basketItemHeading}><span>{String(index + 1).padStart(2, "0")}</span><strong>{item.query}</strong></div>
+                {item.matches.length ? <label className={styles.field}>
+                  <span>Producto para comparar</span>
+                  <select value={selectedBasket[index] ?? ""} onChange={(event) => setSelectedBasket((current) => ({ ...current, [index]: event.target.value }))}>
+                    <option value="">Elegir una coincidencia…</option>
+                    {item.matches.map((match) => <option key={match.ean} value={match.ean}>{match.name} · {match.brand || "Sin marca"} · {Object.keys(match.prices).length} súper · EAN {match.ean}</option>)}
+                  </select>
+                </label> : <p className={styles.noSimilar}>No encontramos un producto con EAN válido. Probá precisar marca o presentación.</p>}
+              </article>)}
+            </div>
+            <div className={styles.sectionHeadingAlt}><h2>Subtotal por supermercado</h2><span>Solo artículos seleccionados con precio disponible</span></div>
+            <div className={styles.totalGrid}>
+              {basketTotals.map((item) => <article className={styles.totalCard} key={item.shop}>
+                <span>{item.shop}</span><strong>{item.covered ? money.format(item.total) : "—"}</strong>
+                <small>{item.covered}/{selectedCount} artículos cubiertos{item.covered < selectedCount ? " · parcial" : ""}</small>
+              </article>)}
+            </div>
+            <p className={styles.privacyNote}>Los subtotales no incluyen envío, descuentos personales ni artículos sin precio. No se declara un supermercado ganador si la cobertura es distinta.</p>
+          </section>
+        )}
 
-          <div className={styles.resultGroups}>
-            <article className={styles.resultGroup}>
-              <div><span className={styles.groupMark}>01</span><h3>Coincidencias exactas</h3></div>
-              <p>Mismo código de barras o producto, marca, variante y presentación equivalentes.</p>
-            </article>
-            <article className={styles.resultGroup}>
-              <div><span className={styles.groupMark}>02</span><h3>Alternativas similares</h3></div>
-              <p>Otras marcas o presentaciones, siempre separadas y con sus diferencias explicadas.</p>
-            </article>
-          </div>
-        </section>
+        {!dataset && <section className={styles.emptyState}>
+          <div className={styles.emptyIcon} aria-hidden="true">⌕</div><h3>Primero cargá el archivo de precios</h3>
+          <p>Sin datos no mostramos importes de ejemplo. La búsqueda se habilita después de procesar el CSV o GZ de La Canasta.</p>
+        </section>}
 
         <section className={styles.method} aria-label="Criterios de comparación">
-          <div className={styles.methodItem}><span>01</span><strong>Precio por unidad</strong><p>Normalizamos kg, litros y unidades para comparar presentaciones distintas.</p></div>
-          <div className={styles.methodItem}><span>02</span><strong>Costo total</strong><p>Mostramos envío y promociones solo cuando la fuente informa sus condiciones.</p></div>
-          <div className={styles.methodItem}><span>03</span><strong>Fuente y fecha</strong><p>Cada resultado tendrá procedencia y antigüedad visibles.</p></div>
+          <div className={styles.methodItem}><span>01</span><strong>Producto idéntico</strong><p>Solo se comparan entre cadenas los códigos EAN/GTIN válidos. Los duplicados ambiguos se excluyen de ese comercio.</p></div>
+          <div className={styles.methodItem}><span>02</span><strong>Datos transparentes</strong><p>Mostramos la fecha de origen. No calculamos precio por kilo o litro hasta validar la unidad y presentación.</p></div>
+          <div className={styles.methodItem}><span>03</span><strong>Cobertura real</strong><p>Los totales de listas muestran cuántos artículos tienen precio en cada cadena; no completamos faltantes.</p></div>
         </section>
 
         <section className={styles.sourcesStatus}>
-          <div className={styles.sectionHeading}>
-            <div><span className={styles.step}>03 / TRANSPARENCIA</span><h2>Fuentes de información</h2></div>
-          </div>
+          <div className={styles.sectionHeading}><div><span className={styles.step}>04 / TRANSPARENCIA</span><h2>Fuentes de información</h2></div></div>
           <div className={styles.providerGrid}>
-            <article className={styles.provider}>
-              <span className={styles.providerType}>SUPERMERCADOS · DATOS PROPIOS</span>
-              <h3>La Canasta</h3>
-              <p>Muestra CSV real revisada (28/11/2026): 24.030 registros de cinco cadenas. Se recupera el EAN de Coto desde sus metadatos internos; la cobertura por localidad y la semántica de unidades siguen sin validarse.</p>
-              <span className={styles.providerStatus}>Muestra validada · validador local implementado</span>
+            <article className={styles.provider}><span className={styles.providerType}>SUPERMERCADOS · DATOS ABIERTOS</span><h3>La Canasta</h3>
+              <p>Primera fuente habilitada en esta beta. El usuario carga el CSV/GZ diario; la comparación usa EAN válido y precios de cuatro cadenas.</p><span className={styles.providerStatus}>Activa · carga manual</span>
             </article>
-            <article className={styles.provider}>
-              <span className={styles.providerType}>SUPERMERCADOS · FUENTE OFICIAL</span>
-              <h3>SEPA · Precios Claros</h3>
-              <p>Fuente oficial informada por comercios. El catálogo consultado muestra recursos antiguos y la descarga probada devolvió 403; no hay conector operativo.</p>
-              <span className={styles.providerStatus}>Acceso y actualización pendientes</span>
+            <article className={styles.provider}><span className={styles.providerType}>SUPERMERCADOS · FUENTE OFICIAL</span><h3>SEPA · Precios Claros</h3>
+              <p>Fuente oficial identificada, pero su acceso automatizado y actualización deben validarse antes de habilitarla.</p><span className={styles.providerStatus}>Pendiente</span>
             </article>
-            <article className={styles.provider}>
-              <span className={styles.providerType}>SUPERMERCADOS · PROCESAMIENTO SEPA</span>
-              <h3>Cuánto Cuesta</h3>
-              <p>Publica JSON y CSV abiertos con agregados por ciudad, cadena y producto. Sus datos derivan de SEPA; la última corrida visible es del 15/11/2026.</p>
-              <span className={styles.providerStatus}>Candidata para contraste · datos atrasados</span>
+            <article className={styles.provider}><span className={styles.providerType}>SUPERMERCADOS · PROCESAMIENTO SEPA</span><h3>Cuánto Cuesta</h3>
+              <p>Datos agregados derivados de SEPA. No se consideran cotizaciones de sucursal ni una medición independiente.</p><span className={styles.providerStatus}>Solo contraste futuro</span>
             </article>
-            <article className={styles.provider}>
-              <span className={styles.providerType}>SUPERMERCADOS · PROCESAMIENTO SEPA</span>
-              <h3>Superprecios Claros</h3>
-              <p>Proyecto independiente que procesa SEPA. Debemos comprobar disponibilidad, última actualización, licencia y trazabilidad antes de usarlo.</p>
-              <span className={styles.providerStatus}>Auditoría pendiente · derivada de SEPA</span>
-            </article>
-            <article className={styles.provider}>
-              <span className={styles.providerType}>SUPERMERCADOS · PROCESAMIENTO SEPA</span>
-              <h3>Ofertómetro</h3>
-              <p>Fuente secundaria basada en SEPA. No se contará como medición independiente y requiere verificar actualización, metodología y permisos.</p>
-              <span className={styles.providerStatus}>Auditoría pendiente · derivada de SEPA</span>
-            </article>
-            <article className={styles.provider}>
-              <span className={styles.providerType}>MARKETPLACE</span>
-              <h3>Mercado Libre</h3>
-              <p>Dispone de APIs oficiales, pero todavía debemos revisar si sus condiciones autorizan expresamente un comparador comercial transversal.</p>
-              <span className={styles.providerStatus}>No habilitada · revisión de permisos</span>
-            </article>
-            <article className={styles.provider}>
-              <span className={styles.providerType}>SUPERMERCADOS Y MARKETPLACES</span>
-              <h3>Catálogos y feeds oficiales</h3>
-              <p>Buscaremos feeds o APIs publicados por cada comercio con permiso expreso para consultar, comparar y mostrar precios.</p>
-              <span className={styles.providerStatus}>Búsqueda de proveedores abierta</span>
+            <article className={styles.provider}><span className={styles.providerType}>MARKETPLACES</span><h3>Integraciones comerciales</h3>
+              <p>Se habilitarán cuando cada proveedor autorice expresamente comparación transversal, almacenamiento y presentación de precios.</p><span className={styles.providerStatus}>No habilitadas</span>
             </article>
           </div>
         </section>
-
-        <p className={styles.disclaimer}>FINANCE.TRACK no garantiza el precio final de un comercio. Antes de comprar, revisá la publicación, la disponibilidad, el envío y las condiciones de cada oferta.</p>
+        <p className={styles.disclaimer}>Los precios son referencias online de la fecha del archivo y pueden cambiar. La fuente no informa sucursal ni cobertura por localidad en este CSV. Antes de comprar, revisá el precio final, disponibilidad y condiciones en el comercio.</p>
       </main>
     </div>
   );
