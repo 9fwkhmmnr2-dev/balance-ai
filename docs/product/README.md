@@ -6,6 +6,7 @@ Este índice reúne la documentación funcional y comercial de FINANCE.TRACK / V
 - [FINANCE PLUS — plan e implementación](../finance-plus-product-plan.md)
 - [Matriz FINANCE FREE vs. FINANCE PLUS](./free-vs-plus-matrix.md)
 - [VERA: Modo Ahorro](./modo-ahorro-spec.md)
+- [Comparador inteligente — especificación técnica](./comparador-inteligente-spec.md)
 - [FINANCE: ALGORITMO](./finance-algorithm-spec.md)
 - [Wall Street y proveedor de datos de mercado](./wall-street-integration.md)
 
