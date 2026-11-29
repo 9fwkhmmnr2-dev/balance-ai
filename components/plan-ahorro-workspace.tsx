@@ -11,6 +11,7 @@ type ShoppingItem = {
   unit: string;
   checked: boolean;
   ean?: string;
+  referencePrice?: string;
   selected?: boolean;
 };
 type PricedItem = {
@@ -151,7 +152,7 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
     const next = !item.selected;
     updateItem(item.id, { selected: next });
     if (next && !priceDrafts[item.id]) {
-      setPriceDrafts((current) => ({ ...current, [item.id]: { store: "", price: "", sourceUrl: "" } }));
+      setPriceDrafts((current) => ({ ...current, [item.id]: { store: "", price: item.referencePrice ?? "", sourceUrl: "" } }));
     }
   }
 
@@ -204,6 +205,11 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
   return (
     <>
       <PlanAhorroMarket categories={categories} currency={currency} postalCode={postalCode} country={country} region={region} onAddToBasket={addMarketProduct} />
+      {isPlus && <section className={styles.panel}>
+        <div className={styles.panelHeading}><div><p className={styles.eyebrow}>VERA AGENT · FINANCE PLUS</p><h2>Tu copiloto de compras</h2></div><span className={styles.counter}>PLUS</span></div>
+        <p className={styles.helper}>Pedile a VERA que analice tu planificación, revise precios de referencia y prepare recomendaciones. Las decisiones y cambios seguirán requiriendo tu aprobación.</p>
+        <a className={styles.agentButton} href="/vera">Abrir VERA Agent</a>
+      </section>}
       <section className={styles.panel}>
         <div className={styles.panelHeading}>
           <div><p className={styles.eyebrow}>PRODUCTOS</p><h2>Buscá y agregá a tu lista</h2></div>
@@ -214,7 +220,7 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
           <input aria-label="Buscar productos" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar leche, arroz, detergente…" />
           {query && <button type="button" onClick={() => setQuery("")} aria-label="Limpiar búsqueda">×</button>}
         </div>
-        {(query || filteredSuggestions.length > 0) && <div className={styles.searchResults}>
+        {query.trim() && <div className={styles.searchResults}>
           {filteredSuggestions.map((item) => <button type="button" key={item.category + item.name} onClick={() => addItem(item.name)}><span>{item.name}</span><small>{item.category}</small><b>+</b></button>)}
           {query.trim() && !filteredSuggestions.length && <p>No hay sugerencias. Podés agregar el producto manualmente.</p>}
         </div>}
@@ -240,8 +246,8 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
               <input aria-label={"Cantidad de " + item.name} type="number" min="1" max="999" value={quantityDrafts[item.id] ?? String(item.quantity)} onChange={(event) => setQuantityDrafts((current) => ({ ...current, [item.id]: event.target.value }))} onBlur={() => { const value = Number(quantityDrafts[item.id]); if (Number.isInteger(value) && value >= 1 && value <= 999) updateItem(item.id, { quantity: value }); setQuantityDrafts((current) => { const next = { ...current }; delete next[item.id]; return next; }); }} />
               <select aria-label={"Unidad de " + item.name} value={item.unit} onChange={(event) => updateItem(item.id, { unit: event.target.value })}><option>unidad</option><option>kg</option><option>g</option><option>litro</option><option>ml</option><option>paquete</option><option>docena</option></select>
               <button type="button" className={item.selected ? styles.selectedButton : styles.textButton} onClick={() => toggleBasketSelection(item)}>{item.selected ? "En canasta ✓" : "Sumar a canasta"}</button>
+              <input aria-label={"Precio de referencia de " + item.name} inputMode="decimal" placeholder="Precio ref." value={item.referencePrice ?? ""} onChange={(event) => updateItem(item.id, { referencePrice: event.target.value })} />
               <button type="button" className={styles.textButton} onClick={() => setItems((current) => current.filter((entry) => entry.id !== item.id))}>Quitar</button>
-              <input aria-label={"EAN de " + item.name} inputMode="numeric" maxLength={14} placeholder="EAN" value={item.ean ?? ""} onChange={(event) => updateItem(item.id, { ean: event.target.value.replace(/\D/g, "").slice(0, 14) })} />
             </div>
           </li>)}
         </ul> : <div className={styles.empty}>Buscá un producto arriba para empezar tu lista.</div>}
