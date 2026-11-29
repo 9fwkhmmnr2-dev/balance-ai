@@ -2,8 +2,12 @@ import { NextResponse } from "next/server";
 
 const BASE = "https://hysmarcos.github.io/superprecios-claros";
 const REGION_MAP: Record<string, string> = {
-  AMBA: "AMBA", "Buenos Aires": "AMBA", "CABA": "AMBA",
-  CENTRO: "CENTRO", CUYO: "CUYO", NEA: "NEA", NOA: "NOA", PATAGONIA: "PATAGONIA",
+  AMBA: "AMBA", "Buenos Aires": "AMBA", CABA: "AMBA", "Ciudad Autónoma de Buenos Aires": "AMBA",
+  CENTRO: "CENTRO", Córdoba: "CENTRO", "Santa Fe": "CENTRO", "Entre Ríos": "CENTRO",
+  CUYO: "CUYO", Mendoza: "CUYO", "San Juan": "CUYO", "San Luis": "CUYO",
+  NEA: "NEA", Chaco: "NEA", Corrientes: "NEA", Formosa: "NEA", Misiones: "NEA",
+  NOA: "NOA", Catamarca: "NOA", Jujuy: "NOA", Salta: "NOA", "Santiago del Estero": "NOA", Tucumán: "NOA",
+  PATAGONIA: "PATAGONIA", Chubut: "PATAGONIA", Neuquén: "PATAGONIA", "Río Negro": "PATAGONIA", "Santa Cruz": "PATAGONIA", "Tierra del Fuego": "PATAGONIA",
 };
 
 type ProviderPrice = {
