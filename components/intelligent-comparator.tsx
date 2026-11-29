@@ -136,16 +136,46 @@ export default function IntelligentComparator() {
           </div>
           <div className={styles.providerGrid}>
             <article className={styles.provider}>
-              <span className={styles.providerType}>SUPERMERCADOS</span>
-              <h3>SEPA · Precios Claros</h3>
-              <p>Dataset público prioritario. Estamos comprobando que los archivos más recientes estén disponibles y puedan procesarse de forma sostenible.</p>
-              <span className={styles.providerStatus}>Conector en validación</span>
+              <span className={styles.providerType}>SUPERMERCADOS · DATOS PROPIOS</span>
+              <h3>La Canasta</h3>
+              <p>Publica CSV de precios online recolectados diariamente, con códigos de barras y licencia CC BY 4.0 declarada. Cobertura y campos del archivo diario todavía deben probarse.</p>
+              <span className={styles.providerStatus}>Candidata prioritaria · muestra pendiente</span>
             </article>
             <article className={styles.provider}>
-              <span className={styles.providerType}>MARKETPLACES</span>
-              <h3>Fuentes con permiso comercial</h3>
-              <p>Integraremos únicamente APIs o feeds que permitan expresamente comparar y mostrar precios en FINANCE.TRACK.</p>
-              <span className={styles.providerStatus}>Proveedores en evaluación</span>
+              <span className={styles.providerType}>SUPERMERCADOS · FUENTE OFICIAL</span>
+              <h3>SEPA · Precios Claros</h3>
+              <p>Fuente oficial informada por comercios. El catálogo consultado muestra recursos antiguos y la descarga probada devolvió 403; no hay conector operativo.</p>
+              <span className={styles.providerStatus}>Acceso y actualización pendientes</span>
+            </article>
+            <article className={styles.provider}>
+              <span className={styles.providerType}>SUPERMERCADOS · PROCESAMIENTO SEPA</span>
+              <h3>Cuánto Cuesta</h3>
+              <p>Publica JSON y CSV abiertos con agregados por ciudad, cadena y producto. Sus datos derivan de SEPA; la última corrida visible es del 15/11/2026.</p>
+              <span className={styles.providerStatus}>Candidata para contraste · datos atrasados</span>
+            </article>
+            <article className={styles.provider}>
+              <span className={styles.providerType}>SUPERMERCADOS · PROCESAMIENTO SEPA</span>
+              <h3>Superprecios Claros</h3>
+              <p>Proyecto independiente que procesa SEPA. Debemos comprobar disponibilidad, última actualización, licencia y trazabilidad antes de usarlo.</p>
+              <span className={styles.providerStatus}>Auditoría pendiente · derivada de SEPA</span>
+            </article>
+            <article className={styles.provider}>
+              <span className={styles.providerType}>SUPERMERCADOS · PROCESAMIENTO SEPA</span>
+              <h3>Ofertómetro</h3>
+              <p>Fuente secundaria basada en SEPA. No se contará como medición independiente y requiere verificar actualización, metodología y permisos.</p>
+              <span className={styles.providerStatus}>Auditoría pendiente · derivada de SEPA</span>
+            </article>
+            <article className={styles.provider}>
+              <span className={styles.providerType}>MARKETPLACE</span>
+              <h3>Mercado Libre</h3>
+              <p>Dispone de APIs oficiales, pero todavía debemos revisar si sus condiciones autorizan expresamente un comparador comercial transversal.</p>
+              <span className={styles.providerStatus}>No habilitada · revisión de permisos</span>
+            </article>
+            <article className={styles.provider}>
+              <span className={styles.providerType}>SUPERMERCADOS Y MARKETPLACES</span>
+              <h3>Catálogos y feeds oficiales</h3>
+              <p>Buscaremos feeds o APIs publicados por cada comercio con permiso expreso para consultar, comparar y mostrar precios.</p>
+              <span className={styles.providerStatus}>Búsqueda de proveedores abierta</span>
             </article>
           </div>
         </section>
