@@ -16,6 +16,7 @@ type ShoppingItem = {
   estimateAttempted?: boolean;
   estimateDate?: string | null;
   estimateSource?: string;
+  estimateProduct?: string;
   selected?: boolean;
 };
 type PricedItem = {
@@ -146,6 +147,7 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
                 estimateStatus: "estimated",
                 estimateDate: data.date,
                 estimateSource: data.source || "SEPA",
+                estimateProduct: data.product || item.name,
               }
             : entry));
           setPriceDrafts((current) => {
@@ -311,7 +313,7 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
               <select aria-label={"Unidad de " + item.name} value={item.unit} onChange={(event) => updateItem(item.id, { unit: event.target.value })}><option>unidad</option><option>kg</option><option>g</option><option>litro</option><option>ml</option><option>paquete</option><option>docena</option></select>
               <button type="button" className={item.selected ? styles.selectedButton : styles.textButton} onClick={() => toggleBasketSelection(item)}>{item.selected ? "En canasta ✓" : "Sumar a canasta"}</button>
               <input aria-label={"Precio estimado o de referencia de " + item.name} inputMode="decimal" placeholder="Precio estimado" value={item.referencePrice ?? ""} onChange={(event) => { const value = event.target.value; updateItem(item.id, { referencePrice: value, estimateStatus: "manual", estimateAttempted: true }); if (item.selected) setPriceDrafts((current) => ({ ...current, [item.id]: { ...(current[item.id] ?? { store: "", price: "", sourceUrl: "" }), price: value } })); }} />
-              <small className={styles.priceReferenceStatus}>{item.estimateStatus === "loading" ? "Buscando referencia SEPA…" : item.estimateStatus === "estimated" ? "Estimación SEPA" + (item.estimateDate ? " · " + item.estimateDate : "") : item.estimateStatus === "unavailable" ? "Sin precio automático; podés ingresarlo." : item.estimateStatus === "manual" ? "Precio editable" : "Precio por unidad"}</small>
+              <small className={styles.priceReferenceStatus}>{item.estimateStatus === "loading" ? "Buscando referencia SEPA…" : item.estimateStatus === "estimated" ? (item.estimateProduct ? "Referencia: " + item.estimateProduct : "Estimación SEPA") + (item.estimateDate ? " · " + item.estimateDate : "") : item.estimateStatus === "unavailable" ? "Sin precio automático; podés ingresarlo." : item.estimateStatus === "manual" ? "Precio editable" : "Precio por unidad"}</small>
               <button type="button" className={styles.textButton} onClick={() => setItems((current) => current.filter((entry) => entry.id !== item.id))}>Quitar</button>
             </div>
           </li>)}
