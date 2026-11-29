@@ -39,8 +39,21 @@ type BasketSnapshot = {
   total: number;
 };
 type PriceDraft = { store: string; price: string; sourceUrl: string };
+type HouseholdContext = {
+  householdSize: number;
+  members: Array<{ label: string; ageBand: string }>;
+  counts: Record<string, number>;
+  memberMode: string;
+  avoid: string;
+  brands: string;
+  stores: string;
+  priorities: string[];
+  substitutes: string;
+  replenishment: string;
+};
 type Props = {
   initialItems: ShoppingItem[];
+  householdContext: HouseholdContext;
   categories: string[];
   budget: string;
   currency: string;
@@ -90,7 +103,7 @@ function sameBasketContents(a: BasketSnapshot, b: BasketSnapshot) {
   return a.currency === b.currency && key(a.items) === key(b.items);
 }
 
-export default function PlanAhorroWorkspace({ initialItems, categories, budget, currency, frequency, isPlus, postalCode, country, region }: Props) {
+export default function PlanAhorroWorkspace({ initialItems, householdContext, categories, budget, currency, frequency, isPlus, postalCode, country, region }: Props) {
   const [items, setItems] = useState<ShoppingItem[]>(initialItems);
   const [query, setQuery] = useState("");
   const [newItem, setNewItem] = useState("");
@@ -261,6 +274,45 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
     setError("");
   }
 
+  function openVeraWithSavingsContext() {
+    const context = {
+      version: 1,
+      source: "Plan ahorro",
+      capturedAt: new Date().toISOString(),
+      household: householdContext,
+      shoppingPlan: { categories, budget, currency, frequency, country, region, postalCode },
+      items: items.map(({ id, name, quantity, unit, checked, ean, referencePrice, estimateStatus, estimateDate, estimateSource, estimateProduct }) => ({
+        id, name, quantity, unit, checked, ean,
+        referencePrice: referencePrice || null,
+        estimateStatus: estimateStatus || "not_available",
+        estimateDate: estimateDate || null,
+        estimateSource: estimateSource || null,
+        estimateProduct: estimateProduct || null,
+      })),
+      baskets: baskets.map((basket) => ({
+        name: basket.name,
+        createdAt: basket.createdAt,
+        currency: basket.currency,
+        total: basket.total,
+        items: basket.items,
+      })),
+      projection: {
+        months,
+        latestBasketTotal: activeBasket?.total ?? null,
+        budgetPerPurchase: budgetValue,
+        frequency,
+        projectedDifference,
+        note: "La proyección es potencial y depende de que presupuesto y gasto se mantengan similares.",
+      },
+    };
+    try {
+      sessionStorage.setItem("finance-track:vera:initial-context", JSON.stringify(context));
+      window.location.assign("/vera");
+    } catch {
+      setError("No pude preparar el contexto temporal. Revisá el almacenamiento de esta pestaña e intentá nuevamente.");
+    }
+  }
+
   const comparableBaskets = baskets.length > 1 && baskets.every((basket) => sameBasketContents(baskets[0], basket));
   const recommendedBasket = comparableBaskets ? [...baskets].sort((a, b) => a.total - b.total)[0] : null;
   const activeBasket = baskets[0] ?? null;
@@ -272,9 +324,9 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
     <>
       <PlanAhorroMarket categories={categories} currency={currency} postalCode={postalCode} country={country} region={region} onAddToBasket={addMarketProduct} />
       {isPlus && <section className={styles.panel}>
-        <div className={styles.panelHeading}><div><p className={styles.eyebrow}>VERA AGENT · FINANCE PLUS</p><h2>Tu copiloto de compras</h2></div><span className={styles.counter}>PLUS</span></div>
-        <p className={styles.helper}>Pedile a VERA que analice tu planificación, revise precios de referencia y prepare recomendaciones. Las decisiones y cambios seguirán requiriendo tu aprobación.</p>
-        <a className={styles.agentButton} href="/vera">Abrir VERA Agent</a>
+        <div className={styles.panelHeading}><div><p className={styles.eyebrow}>VERA GOLD · MODO AHORRO</p><h2>Analizá este plan con VERA</h2></div><span className={styles.counter}>GOLD</span></div>
+        <p className={styles.helper}>Se enviará a VERA una copia temporal de la configuración del hogar, presupuesto, lista, referencias de precios y canastas de esta sesión. VERA podrá analizarla y preparar recomendaciones; no se modificará nada automáticamente.</p>
+        <button className={styles.agentButton} type="button" onClick={openVeraWithSavingsContext}>Analizar con VERA GOLD</button>
       </section>}
       <section className={styles.panel}>
         <div className={styles.panelHeading}>
