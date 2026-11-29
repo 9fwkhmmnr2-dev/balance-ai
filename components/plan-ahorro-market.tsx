@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import styles from "./plan-ahorro.module.css";
 
 type MarketProduct = {
@@ -54,6 +54,7 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
   const [selectedCatalogName, setSelectedCatalogName] = useState("");
   const [catalogResults, setCatalogResults] = useState<Array<{ ean: string; name: string; brand?: string | null; category?: string | null; quantity?: number | null; unit?: string | null; source?: "SEPA" | "Open Food Facts" }>>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
+  const lastCatalogRequestAt = useRef(0);
   const [catalogError, setCatalogError] = useState("");
   const [category, setCategory] = useState("Todas");
   const [draft, setDraft] = useState({ name: "", category: categories[0] ?? "Alimentos", business: "", postalCode, price: "", sourceUrl: "" });
@@ -95,7 +96,9 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
     const value = catalogQuery.trim();
     if (value.length < 2 || country !== "AR" || value.toLocaleLowerCase("es") === selectedCatalogName.toLocaleLowerCase("es")) { setCatalogResults([]); setCatalogError(""); setCatalogLoading(false); return; }
     const controller = new AbortController();
+    const wait = Math.max(2500, 6000 - (Date.now() - lastCatalogRequestAt.current));
     const timer = window.setTimeout(async () => {
+      lastCatalogRequestAt.current = Date.now();
       setCatalogLoading(true); setCatalogError("");
       try {
         const response = await fetch("/api/comparator/argentina/basket/search?q=" + encodeURIComponent(value), { cache: "no-store", signal: controller.signal });
@@ -107,7 +110,7 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
         if (error instanceof DOMException && error.name === "AbortError") return;
         setCatalogResults([]); setCatalogError(error instanceof Error ? error.message : "No se pudo consultar el catálogo.");
       } finally { if (!controller.signal.aborted) setCatalogLoading(false); }
-    }, 2500);
+    }, wait);
     return () => { window.clearTimeout(timer); controller.abort(); };
   }, [catalogQuery, country, selectedCatalogName]);
 
