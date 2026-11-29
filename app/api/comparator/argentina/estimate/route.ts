@@ -58,7 +58,7 @@ export async function GET(request: Request) {
     // Continue with the wider product catalog.
   }
 
-  try {
+  if (candidates.size === 0) try {
     const offUrl = new URL(OFF_SOURCE);
     offUrl.searchParams.set("search_terms", query);
     offUrl.searchParams.set("search_simple", "1");
@@ -86,7 +86,7 @@ export async function GET(request: Request) {
     // Use the reference basket matches when the external catalog is unavailable.
   }
 
-  const entries = [...candidates.entries()].slice(0, 5);
+  const entries = [...candidates.entries()].slice(0, candidates.size ? 1 : 3);
   for (const [ean, productName] of entries) {
     try {
       const response = await fetch(`${SEPA_BASE}/v1/sku/${ean}/${region}.json`, {
