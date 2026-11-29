@@ -207,16 +207,52 @@ export default function VeraView() {
 
   useEffect(() => {
     try {
-      const rawContext = sessionStorage.getItem("finance-track:vera:initial-context");
+      const storageKey = "finance-track:vera:initial-context";
+      const rawContext = sessionStorage.getItem(storageKey);
       if (!rawContext) return;
-      sessionStorage.removeItem("finance-track:vera:initial-context");
+      sessionStorage.removeItem(storageKey);
       const context = JSON.parse(rawContext) as Record<string, unknown>;
       if (context.source !== "Plan ahorro" || context.version !== 1) return;
-      const contextText = JSON.stringify(context, null, 2);
-      const boundedContext = contextText.length > 14000 ? contextText.slice(0, 14000) + "\\n[Contexto recortado por tamaño]" : contextText;
-      setDraft(
-        "VERA GOLD: quiero que analices mi Plan ahorro con el contexto real que te comparto. Evaluá el presupuesto, las cantidades, las referencias de precios y las canastas; señalá datos faltantes, oportunidades y riesgos. Prepará recomendaciones priorizadas y un seguimiento sugerido. Diferenciá precios estimados de precios manuales y ahorro potencial de ahorro confirmado. No supongas datos que no estén presentes ni modifiques nada.\n\nCONTEXTO TEMPORAL DE PLAN AHORRO:\n" + boundedContext
-      );
+
+      const household = context.household && typeof context.household === "object"
+        ? context.household as Record<string, unknown> : {};
+      const plan = context.shoppingPlan && typeof context.shoppingPlan === "object"
+        ? context.shoppingPlan as Record<string, unknown> : {};
+      const sourceItems = Array.isArray(context.items) ? context.items : [];
+      const sourceBaskets = Array.isArray(context.baskets) ? context.baskets : [];
+      const compact: Record<string, unknown> = {
+        capturedAt: context.capturedAt,
+        household: {
+          householdSize: household.householdSize,
+          members: Array.isArray(household.members) ? household.members.slice(0, 8) : [],
+          counts: household.counts,
+          preferences: {
+            avoid: household.avoid,
+            brands: household.brands,
+            stores: household.stores,
+            priorities: household.priorities,
+            substitutes: household.substitutes,
+            replenishment: household.replenishment,
+          },
+        },
+        shoppingPlan: plan,
+        items: sourceItems.slice(0, 16),
+        baskets: sourceBaskets.slice(0, 2),
+        projection: context.projection,
+        omittedItems: Math.max(0, sourceItems.length - 16),
+      };
+      let contextText = JSON.stringify(compact);
+      while (contextText.length > 2250 && (compact.items as unknown[]).length > 0) {
+        (compact.items as unknown[]).pop();
+        compact.omittedItems = Number(compact.omittedItems) + 1;
+        contextText = JSON.stringify(compact);
+      }
+      while (contextText.length > 2250 && (compact.baskets as unknown[]).length > 0) {
+        (compact.baskets as unknown[]).pop();
+        contextText = JSON.stringify(compact);
+      }
+      const prompt = "VERA GOLD: analizá mi Plan ahorro con estos datos reales. Evaluá presupuesto, cantidades, precios y canastas; identificá oportunidades, riesgos y datos faltantes. Prepará recomendaciones priorizadas y un seguimiento sugerido. Diferenciá precios estimados de manuales y ahorro potencial de confirmado. No inventes datos ni modifiques nada.\n\nCONTEXTO TEMPORAL:\n" + contextText;
+      setDraft(prompt.slice(0, 3000));
     } catch {
       sessionStorage.removeItem("finance-track:vera:initial-context");
     }
