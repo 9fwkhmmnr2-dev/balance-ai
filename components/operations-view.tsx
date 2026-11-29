@@ -97,7 +97,7 @@ export function OperationsContent({
         if (active) {
           const available = (payload.goals ?? []).filter((goal: Goal) => goal.status === "active" && goal.currency === currency);
           setGoals(available);
-          setGoalId((current) => current || available[0]?.id || "");
+          setGoalId((current) => available.some((goal: Goal) => goal.id === current) ? current : available[0]?.id || "");
         }
       } catch (error) {
         if (active) setGoalsMessage(error instanceof Error ? error.message : "No pudimos cargar los objetivos.");
