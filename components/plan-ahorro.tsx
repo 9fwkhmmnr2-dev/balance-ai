@@ -63,7 +63,6 @@ export default function PlanAhorro() {
   const [region, setRegion] = useState("");
   const [city, setCity] = useState("");
   const [postalCode, setPostalCode] = useState("");
-  const [area, setArea] = useState("");
   const [brands, setBrands] = useState("");
   const [stores, setStores] = useState("");
   const [priorities, setPriorities] = useState<string[]>(["Precio"]);
@@ -184,7 +183,7 @@ export default function PlanAhorro() {
               <label>Frecuencia de compra<select value={frequency} onChange={(event) => setFrequency(event.target.value)}><option>Semanal</option><option>Quincenal</option><option>Mensual</option><option>Según necesidad</option></select></label>
               <label>Presupuesto aproximado<input value={budget} onChange={(event) => setBudget(event.target.value)} inputMode="decimal" placeholder="Opcional" /></label>
               <label>Moneda del presupuesto<CurrencyPicker value={currency} onChange={setCurrency} label="Elegir moneda" allowFavorites={false} /></label>
-              <label>País<select value={country} onChange={(event) => { setCountry(event.target.value); setRegion(""); setCity(""); setPostalCode(""); setArea(""); }}><option value="">Elegir país</option>{countries.map((entry) => <option key={entry.code} value={entry.code}>{entry.name}</option>)}</select></label>
+              <label>País<select value={country} onChange={(event) => { setCountry(event.target.value); setRegion(""); setCity(""); setPostalCode(""); }}><option value="">Elegir país</option>{countries.map((entry) => <option key={entry.code} value={entry.code}>{entry.name}</option>)}</select></label>
               <label>{selectedCountry.region}<input value={region} onChange={(event) => setRegion(event.target.value)} placeholder={selectedCountry.region} maxLength={80} /></label>
               <label>{selectedCountry.city}<input value={city} onChange={(event) => setCity(event.target.value)} placeholder={selectedCountry.city} maxLength={100} /></label>
               <label>{selectedCountry.postal}<input value={postalCode} onChange={(event) => setPostalCode(event.target.value)} placeholder={selectedCountry.postal} maxLength={20} /></label>
