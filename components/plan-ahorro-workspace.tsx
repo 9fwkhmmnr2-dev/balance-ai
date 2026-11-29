@@ -10,6 +10,7 @@ type ShoppingItem = {
   unit: string;
   checked: boolean;
   ean?: string;
+  selected?: boolean;
 };
 type PricedItem = {
   id: number;
@@ -251,7 +252,7 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
 
       {baskets.length > 0 && <section className={styles.panel}>
         <div className={styles.panelHeading}><div><p className={styles.eyebrow}>CANASTAS GUARDADAS</p><h2>Compará tus simulaciones</h2></div><span className={styles.counter}>{baskets.length} {isPlus ? "guardadas" : "de 2"}</span></div>
-        {recommendedBasket && <div className={styles.recommendation}><strong>VERA · Alternativa de menor precio</strong><span>{recommendedBasket.name} · {money(recommendedBasket.total, currency)}</span><small>Los productos y cantidades coinciden en todas las canastas comparadas.</small></div>}
+        {recommendedBasket && <div className={styles.recommendation}><strong>Menor total entre canastas comparables</strong><span>{recommendedBasket.name} · {money(recommendedBasket.total, currency)}</span><small>Los productos y cantidades coinciden en todas las canastas comparadas.</small></div>}
         <div className={styles.savedBaskets}>
           {baskets.map((basket) => <article key={basket.id}>
             <div className={styles.savedBasketHeading}><div><strong>{basket.name}</strong><small>{new Date(basket.createdAt).toLocaleString("es-AR", { dateStyle: "medium", timeStyle: "short" })}</small></div><strong>{money(basket.total, basket.currency)}</strong></div>
