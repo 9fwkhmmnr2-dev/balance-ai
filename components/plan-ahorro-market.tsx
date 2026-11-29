@@ -9,21 +9,23 @@ type MarketProduct = {
   category: string;
   business: string;
   postalCode: string;
+  coverage?: string;
   price: number;
   currency: string;
   updatedAt: string;
   source: "manual" | "automatic";
   sourceUrl?: string;
+  ean?: string;
 };
 
 type Props = {
   categories: string[];
   currency: string;
   postalCode: string;
-  onAddToBasket: (product: { name: string; price: number; business: string; sourceUrl?: string }) => void;
+  country: string;
+  region: string;
+  onAddToBasket: (product: { name: string; price: number; business: string; sourceUrl?: string; ean?: string }) => void;
 };
-
-const seedProducts: MarketProduct[] = [];
 
 function formatMoney(value: number, currency: string) {
   try {
@@ -33,13 +35,29 @@ function formatMoney(value: number, currency: string) {
   }
 }
 
-export default function PlanAhorroMarket({ categories, currency, postalCode, onAddToBasket }: Props) {
-  const [products, setProducts] = useState<MarketProduct[]>(seedProducts);
+function inferCategory(name: string, categories: string[]) {
+  const value = name.toLocaleLowerCase("es");
+  const rules: Record<string, RegExp> = {
+    Alimentos: /arroz|fideo|pasta|leche|yogur|queso|carne|pollo|huevo|harina|aceite|pan|gallet|arveja|atun|atún|azucar|azúcar|sal|fruta|verdura|tomate|yerba|cereal|mayonesa|mermelada|vinagre/,
+    Bebidas: /agua|jugo|gaseosa|bebida|cafe|café|te |té |vino|cerveza/,
+    Limpieza: /detergente|lavandina|limpiador|jab[oó]n para ropa|suavizante|desinfectante|esponja/,
+    Higiene: /shampoo|champ[uú]|pasta dental|dent[ií]frico|desodorante|papel higi[eé]nico|toalla femenina|pañal/,
+    Mascotas: /perro|gato|mascota|alimento balanceado/,
+  };
+  return Object.entries(rules).find(([key, pattern]) => categories.includes(key) && pattern.test(value))?.[0] ?? (categories.includes("Otros") ? "Otros" : categories[0] ?? "Otros");
+}
+
+export default function PlanAhorroMarket({ categories, currency, postalCode, country, region, onAddToBasket }: Props) {
+  const [products, setProducts] = useState<MarketProduct[]>([]);
   const [search, setSearch] = useState("");
+  const [ean, setEan] = useState("");
   const [category, setCategory] = useState("Todas");
   const [draft, setDraft] = useState({ name: "", category: categories[0] ?? "Alimentos", business: "", postalCode, price: "", sourceUrl: "" });
   const [showPublish, setShowPublish] = useState(false);
   const [notice, setNotice] = useState("");
+  const [loadingPrices, setLoadingPrices] = useState(false);
+  const [priceError, setPriceError] = useState("");
+  const [providerDate, setProviderDate] = useState("");
 
   const visibleProducts = useMemo(() => products.filter((product) => {
     const matchesSearch = !search.trim() || (product.name + " " + product.business).toLocaleLowerCase("es").includes(search.trim().toLocaleLowerCase("es"));
@@ -47,6 +65,60 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, onA
     const matchesPostal = !postalCode.trim() || !product.postalCode.trim() || product.postalCode.trim().toLowerCase() === postalCode.trim().toLowerCase();
     return matchesSearch && matchesCategory && matchesPostal;
   }).sort((a, b) => a.price - b.price), [products, search, category, postalCode]);
+
+  async function searchAutomaticPrices(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const code = ean.replace(/\D/g, "");
+    if (country !== "AR") {
+      setPriceError("La consulta automática SEPA está disponible únicamente para Argentina. Podés seguir usando publicaciones manuales.");
+      return;
+    }
+    if (!/^\d{8,14}$/.test(code)) {
+      setPriceError("Ingresá un código de barras EAN válido (entre 8 y 14 dígitos).");
+      return;
+    }
+    setLoadingPrices(true);
+    setPriceError("");
+    setNotice("");
+    try {
+      const params = new URLSearchParams({ region: region.trim() || "NACIONAL" });
+      const response = await fetch(`/api/comparator/argentina/sku/${code}?${params.toString()}`, { cache: "no-store" });
+      const data = await response.json() as {
+        error?: string;
+        ean?: string;
+        product?: { nombre?: string; marca?: string };
+        region?: string;
+        date?: string;
+        source?: string;
+        prices?: Array<{ store: string; price: number; regularPrice?: number | null; promotion?: string | null }>;
+      };
+      if (!response.ok) throw new Error(data.error || "No se encontraron precios para ese código.");
+      if (!data.prices?.length) throw new Error("La fuente no devolvió precios válidos para ese producto.");
+      const productName = data.product?.nombre || `Producto EAN ${code}`;
+      const nextProducts: MarketProduct[] = data.prices.map((entry, index) => ({
+        id: `sepa-${code}-${entry.store}-${index}`,
+        name: productName,
+        category: inferCategory(productName, categories),
+        business: entry.store,
+        postalCode: "",
+        coverage: data.region || region || "NACIONAL",
+        price: entry.price,
+        currency: "ARS",
+        updatedAt: data.date || new Date().toISOString(),
+        source: "automatic",
+        sourceUrl: `https://hysmarcos.github.io/superprecios-claros/v1/sku/${code}/${data.region || "NACIONAL"}.json`,
+        ean: code,
+      }));
+      setProducts((current) => [...nextProducts, ...current.filter((item) => !item.id.startsWith(`sepa-${code}-`))]);
+      setProviderDate(data.date || "");
+      setSearch(productName);
+      setNotice(`Se encontraron ${nextProducts.length} precios por cadena. Los importes son referencias regionales de SEPA, no cotizaciones exactas por sucursal.`);
+    } catch (error) {
+      setPriceError(error instanceof Error ? error.message : "No se pudo consultar la fuente automática.");
+    } finally {
+      setLoadingPrices(false);
+    }
+  }
 
   function publishProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -75,15 +147,22 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, onA
         <div><p className={styles.eyebrow}>COMPARADOR</p><h2>Mercado de productos</h2></div>
         <button type="button" className={styles.secondaryButton} onClick={() => setShowPublish((value) => !value)}>{showPublish ? "Cerrar" : "Publicar precio"}</button>
       </div>
-      <p className={styles.helper}>Compará publicaciones por producto, comercio y código postal. Los precios manuales se identifican como publicaciones de usuarios.</p>
+      <p className={styles.helper}>Consultá precios automáticos disponibles y comparalos con publicaciones de comercios o usuarios.</p>
+      <form className={styles.marketSearchRow} onSubmit={searchAutomaticPrices}>
+        <input aria-label="Código de barras EAN" inputMode="numeric" maxLength={14} value={ean} onChange={(event) => setEan(event.target.value.replace(/\D/g, "").slice(0, 14))} placeholder="Código de barras (EAN)" />
+        <button className={styles.primaryButton} type="submit" disabled={loadingPrices || country !== "AR"}>{loadingPrices ? "Consultando…" : "Buscar precios SEPA"}</button>
+      </form>
+      {country !== "AR" && <p className={styles.marketIntegrationNote}>La fuente SEPA corresponde a Argentina. Para este país, Mercado mantiene disponibles las publicaciones manuales; se podrán sumar fuentes locales verificadas.</p>}
       <div className={styles.marketSearchRow}>
-        <input aria-label="Buscar en el mercado" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar producto o negocio…" />
+        <input aria-label="Filtrar resultados del mercado" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Filtrar producto o negocio…" />
         <select aria-label="Filtrar por categoría" value={category} onChange={(event) => setCategory(event.target.value)}>
           <option>Todas</option>
           {categories.map((entry) => <option key={entry}>{entry}</option>)}
         </select>
       </div>
-      {postalCode && <p className={styles.marketLocation}>Código postal de búsqueda: <strong>{postalCode}</strong></p>}
+      {postalCode && <p className={styles.marketLocation}>Código postal configurado: <strong>{postalCode}</strong>. SEPA informa referencias regionales, no precios exactos por código postal.</p>}
+      {priceError && <p className={styles.errorMessage} role="alert">{priceError}</p>}
+      {notice && <p className={styles.marketNotice} role="status">{notice}{providerDate ? ` Fecha de datos: ${providerDate}.` : ""}</p>}
       {showPublish && <form className={styles.marketPublishForm} onSubmit={publishProduct}>
         <h3>Publicar un precio</h3>
         <label>Nombre del producto<input required maxLength={120} value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} placeholder="Ej. Leche entera 1 litro" /></label>
@@ -96,19 +175,19 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, onA
         <label>Enlace del precio (opcional)<input type="url" value={draft.sourceUrl} onChange={(event) => setDraft((current) => ({ ...current, sourceUrl: event.target.value }))} placeholder="https://…" /></label>
         <button className={styles.primaryButton} type="submit">Publicar en el mercado</button>
       </form>}
-      {notice && <p className={styles.marketNotice} role="status">{notice}</p>}
       {visibleProducts.length ? <div className={styles.marketProductGrid}>
         {visibleProducts.map((product) => <article className={styles.marketProductCard} key={product.id}>
-          <div className={styles.marketProductMeta}><span>{product.category}</span><span>{product.source === "automatic" ? "Fuente automática" : "Carga manual"}</span></div>
+          <div className={styles.marketProductMeta}><span>{product.category}</span><span>{product.source === "automatic" ? "SEPA · automático" : "Carga manual"}</span></div>
           <h3>{product.name}</h3>
           <strong className={styles.marketPrice}>{formatMoney(product.price, product.currency)}</strong>
           <p>{product.business}</p>
-          <small>CP {product.postalCode} · Actualizado {new Date(product.updatedAt).toLocaleDateString("es-AR")}</small>
-          {product.sourceUrl && <a href={product.sourceUrl} target="_blank" rel="noreferrer">Ver publicación original</a>}
-          <button type="button" className={styles.primaryButton} onClick={() => onAddToBasket({ name: product.name, price: product.price, business: product.business, sourceUrl: product.sourceUrl })}>Agregar a canasta</button>
+          <small>{product.coverage ? `Cobertura regional: ${product.coverage}` : `CP ${product.postalCode}`} · Dato {new Date(product.updatedAt).toLocaleDateString("es-AR")}</small>
+          {product.ean && <small>EAN: {product.ean}</small>}
+          {product.sourceUrl && <a href={product.sourceUrl} target="_blank" rel="noreferrer">Ver fuente original</a>}
+          <button type="button" className={styles.primaryButton} onClick={() => onAddToBasket({ name: product.name, price: product.price, business: product.business, sourceUrl: product.sourceUrl, ean: product.ean })}>Agregar a canasta</button>
         </article>)}
-      </div> : <div className={styles.empty}>Todavía no hay precios publicados para esta búsqueda y código postal. Podés publicar uno manualmente.</div>}
-      <div className={styles.marketIntegrationNote}>Fuentes automáticas: se mostrarán cuando exista una integración disponible y verificable para el país y la zona seleccionados. No se generan precios estimados.</div>
+      </div> : <div className={styles.empty}>Buscá un producto por su código de barras para consultar precios automáticos o publicá un precio manual.</div>}
+      <div className={styles.marketIntegrationNote}>Fuente automática Argentina: SEPA procesado por Superprecios Claros. Los valores son referencias informadas por cadenas y agrupadas por región; pueden diferir del precio de una sucursal concreta. Las publicaciones manuales se identifican por separado.</div>
     </section>
   );
 }
