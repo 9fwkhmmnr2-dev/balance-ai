@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import {
   parseLaCanastaCsv,
   searchExactProducts,
@@ -38,7 +38,9 @@ function formatDate(date: string) {
   return parts[2] + "/" + parts[1] + "/" + parts[0];
 }
 
-export default function IntelligentComparator() {
+type IntelligentComparatorProps = { initialBasket?: string };
+
+export default function IntelligentComparator({ initialBasket = "" }: IntelligentComparatorProps) {
   const [mode, setMode] = useState<SearchMode>("product");
   const [product, setProduct] = useState("");
   const [basket, setBasket] = useState("");
@@ -49,6 +51,12 @@ export default function IntelligentComparator() {
   const [searched, setSearched] = useState(false);
   const [selectedBasket, setSelectedBasket] = useState<Record<number, string>>({});
   const [fileName, setFileName] = useState("");
+
+  useEffect(() => {
+    if (!initialBasket.trim()) return;
+    setBasket(initialBasket);
+    setMode("basket");
+  }, [initialBasket]);
 
   const candidateMatches = useMemo(() => dataset && searched && product.trim()
     ? searchExactProducts(dataset.products, product, 24) : [], [dataset, searched, product]);
