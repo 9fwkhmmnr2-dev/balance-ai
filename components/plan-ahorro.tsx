@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import CurrencyPicker from "./currency-picker";
+import { supabase } from "@/lib/supabase";
 import IntelligentComparator from "./intelligent-comparator";
 import styles from "./plan-ahorro.module.css";
 
@@ -45,11 +46,24 @@ export default function PlanAhorro() {
 
   useEffect(() => {
     let active = true;
-    void fetch("/api/vera/entitlement", { cache: "no-store" })
-      .then((response) => response.ok ? response.json() : null)
-      .then((data) => { if (active) setIsPlus(Boolean(data?.isPlus)); })
-      .catch(() => undefined)
-      .finally(() => { if (active) setPlanLoaded(true); });
+    void (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) return;
+        const response = await fetch("/api/vera/entitlement", {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: "no-store",
+        });
+        if (!response.ok) return;
+        const result = await response.json() as { isPlus?: boolean };
+        if (active) setIsPlus(Boolean(result.isPlus));
+      } catch {
+        // Keep the Free experience available if plan lookup is temporarily unavailable.
+      } finally {
+        if (active) setPlanLoaded(true);
+      }
+    })();
     return () => { active = false; };
   }, []);
 
