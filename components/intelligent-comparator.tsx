@@ -50,8 +50,10 @@ export default function IntelligentComparator() {
   const [selectedBasket, setSelectedBasket] = useState<Record<number, string>>({});
   const [fileName, setFileName] = useState("");
 
-  const productMatches = useMemo(() => dataset && searched && product.trim()
-    ? searchExactProducts(dataset.products, product, 12) : [], [dataset, searched, product]);
+  const candidateMatches = useMemo(() => dataset && searched && product.trim()
+    ? searchExactProducts(dataset.products, product, 24) : [], [dataset, searched, product]);
+  const productMatches = useMemo(() => candidateMatches.filter((item) => Object.keys(item.prices).length > 1), [candidateMatches]);
+  const singleStoreMatches = useMemo(() => candidateMatches.filter((item) => Object.keys(item.prices).length === 1), [candidateMatches]);
   const similarMatches = useMemo(() => dataset && searched && product.trim()
     ? searchSimilarProducts(dataset.rows, product, 8) : [], [dataset, searched, product]);
   const basketLines = useMemo(() => basket.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 30), [basket]);
@@ -220,7 +222,7 @@ export default function IntelligentComparator() {
         {mode === "product" && searched && dataset && (
           <section className={styles.results} aria-live="polite">
             <div className={styles.sectionHeading}>
-              <div><span className={styles.step}>03 / RESULTADOS</span><h2>Productos identificados por EAN</h2></div>
+              <div><span className={styles.step}>03 / RESULTADOS</span><h2>Coincidencias exactas entre supermercados</h2></div>
               <span className={styles.pending}>{productMatches.length} productos</span>
             </div>
             {productMatches.length ? (
@@ -232,7 +234,7 @@ export default function IntelligentComparator() {
                     <article className={styles.productCard} key={item.ean}>
                       <div className={styles.productHeading}>
                         <div><h3>{item.name}</h3><p>{item.brand || "Marca no informada"} · EAN {item.ean}</p></div>
-                        <span className={styles.exactBadge}>{Object.keys(item.prices).length > 1 ? "Coincidencia entre cadenas" : "EAN válido · 1 cadena"}</span>
+                        <span className={styles.exactBadge}>Mismo EAN · {Object.keys(item.prices).length} cadenas</span>
                       </div>
                       <div className={styles.priceGrid}>
                         {shopOrder.map((shop) => {
@@ -244,12 +246,29 @@ export default function IntelligentComparator() {
                         })}
                       </div>
                       {item.ambiguousShops.length > 0 && <p className={styles.warning}>No se muestra un precio para {item.ambiguousShops.join(", ")} porque la fuente tiene más de un registro con ese EAN en ese supermercado.</p>}
-                      <p className={styles.productFoot}>Precio publicado {formatDate(dataset.sourceDate)} · {Object.keys(item.prices).length} cadena(s) con dato · Envío no incluido ni informado.</p>
+                      <p className={styles.productFoot}>Precio publicado {formatDate(dataset.sourceDate)} · Mismo código de barras · Envío no incluido ni informado.</p>
                     </article>
                   );
                 })}
               </div>
             ) : <div className={styles.emptyState}><h3>No encontramos coincidencias exactas</h3><p>Probá con el nombre más completo o con el EAN. No vamos a mezclar productos distintos para fabricar una comparación.</p></div>}
+            {singleStoreMatches.length > 0 && <>
+              <div className={styles.sectionHeadingAlt}><h2>Otras opciones encontradas</h2><span>EAN válido, pero sin comparación entre cadenas</span></div>
+              <div className={styles.resultList}>
+                {singleStoreMatches.map((item) => {
+                  const shop = shopOrder.find((name) => item.prices[name]);
+                  const row = shop ? item.prices[shop] : undefined;
+                  return <article className={styles.productCard} key={item.ean}>
+                    <div className={styles.productHeading}>
+                      <div><h3>{item.name}</h3><p>{item.brand || "Marca no informada"} · EAN {item.ean}</p></div>
+                      <span className={styles.exactBadge}>Una cadena</span>
+                    </div>
+                    {row && <div className={styles.priceCell}><span>{shop}</span><strong>{money.format(row.price)}</strong></div>}
+                    <p className={styles.productFoot}>No hay otro precio del mismo EAN en la muestra para comparar.</p>
+                  </article>;
+                })}
+              </div>
+            </>}
             <div className={styles.sectionHeadingAlt}><h2>Alternativas similares</h2><span>Sin equivalencia confirmada</span></div>
             {similarMatches.length ? <div className={styles.similarList}>
               {similarMatches.map((item) => <article className={styles.similarCard} key={item.shop + "-" + item.skuId}>
