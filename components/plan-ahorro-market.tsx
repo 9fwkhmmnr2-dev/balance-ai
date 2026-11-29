@@ -215,7 +215,7 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
           <button type="button" className={styles.primaryButton} disabled={product.currency !== currency} onClick={() => onAddToBasket({ name: product.name, price: product.price, business: product.business, sourceUrl: product.sourceUrl, ean: product.ean })}>Agregar a canasta</button>
         </article>)}
       </div> : <div className={styles.empty}>Buscá un producto por su código de barras para consultar precios automáticos o publicá un precio manual.</div>}
-      <div className={styles.marketIntegrationNote}>Fuentes automáticas Argentina: SEPA procesado por Superprecios Claros y referencias de canasta de Cuánto Cuesta / buscaprecios.online. Los precios pueden ser regionales o nacionales y no garantizan el importe de una sucursal concreta.</div>
+      <div className={styles.marketIntegrationNote}>Fuentes: datos SEPA procesados por Superprecios Claros; referencias de canasta de Cuánto Cuesta / buscaprecios.online (licencia CC BY 4.0). Los precios pueden ser regionales o nacionales y no garantizan el importe de una sucursal concreta.</div>
     </section>
   );
 }
