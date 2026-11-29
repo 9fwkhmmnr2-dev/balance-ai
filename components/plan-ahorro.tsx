@@ -29,6 +29,14 @@ const countries = [
   { code: "ES", name: "España", postal: "Código postal", region: "Comunidad autónoma", city: "Municipio" },
 ];
 const priorityOptions = ["Precio", "Calidad", "Marca", "Comodidad"];
+const productSuggestions: Record<string, string[]> = {
+  Alimentos: ["Leche", "Arroz", "Fideos", "Aceite", "Harina", "Huevos", "Pan", "Yogur", "Queso", "Frutas", "Verduras"],
+  Bebidas: ["Agua", "Jugo", "Gaseosa", "Café", "Té"],
+  Limpieza: ["Detergente", "Lavandina", "Jabón para ropa", "Suavizante", "Limpiador multiuso", "Esponjas"],
+  Higiene: ["Jabón", "Shampoo", "Pasta dental", "Papel higiénico", "Desodorante"],
+  Mascotas: ["Alimento para perro", "Alimento para gato", "Piedras sanitarias"],
+  Otros: ["Pilas", "Bolsas", "Servilletas"],
+};
 const emptyCounts = (): Record<AgeBand, number> => ({ "0-5": 0, "6-12": 0, "13-17": 0, "18-64": 0, "65+": 0 });
 
 function splitProducts(value: string): string[] {
@@ -127,6 +135,12 @@ export default function PlanAhorro() {
     setNewQuantity("1");
   }
 
+  function addSuggestedProduct(name: string) {
+    setItems((current) => current.some((item) => item.name.toLowerCase() === name.toLowerCase())
+      ? current
+      : [...current, { id: Date.now() + current.length, name, quantity: 1, unit: "unidad", checked: false }]);
+  }
+
   function updateItem(id: number, patch: Partial<ListItem>) {
     setItems((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
   }
@@ -206,7 +220,8 @@ export default function PlanAhorro() {
             </section>
             <section className={styles.panel}>
               <div className={styles.panelHeading}><div><p className={styles.eyebrow}>LISTA PERSONALIZADA</p><h2>Tu lista de compras</h2></div><span className={styles.counter}>{completedCount}/{items.length} comprados</span></div>
-              <p className={styles.helper}>Esta lista es un borrador editable. Podés agregar, quitar o cambiar cantidades y marcar productos comprados.</p>
+              <p className={styles.helper}>Elegí productos sugeridos por categoría o agregá uno propio. Todo queda en una tarjeta editable.</p>
+              <div className={styles.suggestionGroups}>{categories.map((category) => <section className={styles.suggestionGroup} key={category}><h3>{category}</h3><div className={styles.suggestionChips}>{(productSuggestions[category] ?? []).map((name) => <button type="button" key={name} className={styles.suggestionChip} onClick={() => addSuggestedProduct(name)} disabled={items.some((item) => item.name.toLowerCase() === name.toLowerCase())}>{items.some((item) => item.name.toLowerCase() === name.toLowerCase()) ? "✓ " : "+ "}{name}</button>)}</div></section>)}</div>
               <form className={styles.addRow} onSubmit={addProduct}><input value={newProduct} onChange={(event) => setNewProduct(event.target.value)} placeholder="Agregar producto" maxLength={100} required /><input aria-label="Cantidad" type="number" min="1" max="999" value={newQuantity} onChange={(event) => setNewQuantity(event.target.value)} /><button className={styles.secondaryButton} type="submit">Agregar</button></form>
               {items.length ? <ul className={styles.shoppingList}>{items.map((item) => <li key={item.id} className={item.checked ? styles.checkedItem : ""}><label><input type="checkbox" checked={item.checked} onChange={(event) => updateItem(item.id, { checked: event.target.checked })} /><input aria-label={"Producto " + item.name} value={item.name} onChange={(event) => updateItem(item.id, { name: event.target.value })} /></label><div><input aria-label={"Cantidad de " + item.name} type="number" min="1" max="999" value={item.quantity} onChange={(event) => updateItem(item.id, { quantity: Math.max(1, Number(event.target.value) || 1) })} /><button type="button" className={styles.textButton} onClick={() => setItems((current) => current.filter((entry) => entry.id !== item.id))}>Quitar</button></div></li>)}</ul> : <div className={styles.empty}>Todavía no agregaste productos. Podés escribirlos arriba.</div>}
             </section>
