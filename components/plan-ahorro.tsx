@@ -10,7 +10,24 @@ type AgeBand = "0-5" | "6-12" | "13-17" | "18-64" | "65+";
 type Member = { id: number; label: string; ageBand: AgeBand };
 type ListItem = { id: number; name: string; quantity: number; unit: string; checked: boolean };
 const ageBands: AgeBand[] = ["0-5", "6-12", "13-17", "18-64", "65+"];
-const categoryOptions = ["Alimentos", "Bebidas", "Limpieza", "Higiene", "Mascotas", "Otros"];
+const categoryOptions = [
+  { name: "Alimentos", icon: "🥑", description: "Frescos y despensa" },
+  { name: "Bebidas", icon: "🥛", description: "Agua y bebidas" },
+  { name: "Limpieza", icon: "🧽", description: "Hogar y ropa" },
+  { name: "Higiene", icon: "🧴", description: "Cuidado personal" },
+  { name: "Mascotas", icon: "🐾", description: "Alimento y cuidado" },
+  { name: "Otros", icon: "＋", description: "Otras necesidades" },
+];
+const countries = [
+  { code: "AR", name: "Argentina", postal: "Código postal", region: "Provincia", city: "Localidad" },
+  { code: "CA", name: "Canadá", postal: "Código postal", region: "Provincia", city: "Ciudad" },
+  { code: "US", name: "Estados Unidos", postal: "ZIP code", region: "Estado", city: "Ciudad" },
+  { code: "BR", name: "Brasil", postal: "CEP", region: "Estado", city: "Cidade" },
+  { code: "UY", name: "Uruguay", postal: "Código postal", region: "Departamento", city: "Localidad" },
+  { code: "CL", name: "Chile", postal: "Código postal", region: "Región", city: "Comuna" },
+  { code: "MX", name: "México", postal: "Código postal", region: "Estado", city: "Ciudad" },
+  { code: "ES", name: "España", postal: "Código postal", region: "Comunidad autónoma", city: "Municipio" },
+];
 const priorityOptions = ["Precio", "Calidad", "Marca", "Comodidad"];
 const emptyCounts = (): Record<AgeBand, number> => ({ "0-5": 0, "6-12": 0, "13-17": 0, "18-64": 0, "65+": 0 });
 
@@ -34,6 +51,10 @@ export default function PlanAhorro() {
   const [categories, setCategories] = useState<string[]>(["Alimentos", "Limpieza", "Higiene"]);
   const [usualProducts, setUsualProducts] = useState("");
   const [avoid, setAvoid] = useState("");
+  const [country, setCountry] = useState("AR");
+  const [region, setRegion] = useState("");
+  const [city, setCity] = useState("");
+  const [postalCode, setPostalCode] = useState("");
   const [area, setArea] = useState("");
   const [brands, setBrands] = useState("");
   const [stores, setStores] = useState("");
@@ -67,6 +88,7 @@ export default function PlanAhorro() {
     return () => { active = false; };
   }, []);
 
+  const selectedCountry = countries.find((entry) => entry.code === country) ?? countries[0];
   const householdSize = members.length + ageBands.reduce((sum, band) => sum + counts[band], 0);
   const completedCount = items.filter((item) => item.checked).length;
 
@@ -148,12 +170,15 @@ export default function PlanAhorro() {
               <label>Frecuencia de compra<select value={frequency} onChange={(event) => setFrequency(event.target.value)}><option>Semanal</option><option>Quincenal</option><option>Mensual</option><option>Según necesidad</option></select></label>
               <label>Presupuesto aproximado<input value={budget} onChange={(event) => setBudget(event.target.value)} inputMode="decimal" placeholder="Opcional" /></label>
               <label>Moneda del presupuesto<CurrencyPicker value={currency} onChange={setCurrency} label="Elegir moneda" allowFavorites={false} /></label>
-              <label>Localidad o código postal<input value={area} onChange={(event) => setArea(event.target.value)} placeholder="Ej. localidad o CP" maxLength={100} /></label>
+              <label>País<select value={country} onChange={(event) => { setCountry(event.target.value); setRegion(""); setCity(""); setPostalCode(""); setArea(""); }}><option value="">Elegir país</option>{countries.map((entry) => <option key={entry.code} value={entry.code}>{entry.name}</option>)}</select></label>
+              <label>{selectedCountry.region}<input value={region} onChange={(event) => setRegion(event.target.value)} placeholder={selectedCountry.region} maxLength={80} /></label>
+              <label>{selectedCountry.city}<input value={city} onChange={(event) => setCity(event.target.value)} placeholder={selectedCountry.city} maxLength={100} /></label>
+              <label>{selectedCountry.postal}<input value={postalCode} onChange={(event) => setPostalCode(event.target.value)} placeholder={selectedCountry.postal} maxLength={20} /></label>
             </div>
 
             <fieldset className={styles.fieldset}>
               <legend>¿Qué categorías suelen comprar?</legend>
-              <div className={styles.checkGrid}>{categoryOptions.map((category) => <label key={category}><input type="checkbox" checked={categories.includes(category)} onChange={() => toggleValue(category, categories, setCategories)} />{category}</label>)}</div>
+              <div className={styles.categoryGrid}>{categoryOptions.map((category) => <button key={category.name} type="button" aria-pressed={categories.includes(category.name)} className={categories.includes(category.name) ? styles.categoryCardActive : styles.categoryCard} onClick={() => toggleValue(category.name, categories, setCategories)}><span className={styles.categoryIcon}>{category.icon}</span><strong>{category.name}</strong><small>{category.description}</small><span className={styles.categoryCheck}>{categories.includes(category.name) ? "✓" : "+"}</span></button>)}</div>
             </fieldset>
             <label className={styles.fullField}>Productos que compran habitualmente<textarea value={usualProducts} onChange={(event) => setUsualProducts(event.target.value)} placeholder="Ej. leche, arroz, detergente, papel higiénico…" rows={3} /></label>
             <label className={styles.fullField}>Productos que prefieren evitar o no compran<textarea value={avoid} onChange={(event) => setAvoid(event.target.value)} placeholder="Opcional" rows={2} /></label>
@@ -176,7 +201,7 @@ export default function PlanAhorro() {
           <>
             <section className={styles.panel}>
               <div className={styles.panelHeading}><div><p className={styles.eyebrow}>TU HOGAR</p><h2>Configuración de compras</h2></div><button type="button" className={styles.textButton} onClick={() => setConfigured(false)}>Editar respuestas</button></div>
-              <p className={styles.helper}>{householdSize} integrantes · Compras {frequency.toLowerCase()} · {categories.join(", ")} · {area || "Zona sin especificar"}</p>
+              <p className={styles.helper}>{householdSize} integrantes · Compras {frequency.toLowerCase()} · {categories.join(", ")} · {[selectedCountry.name, region, city, postalCode].filter(Boolean).join(" · ") || "Zona sin especificar"}</p>
               <p className={styles.helper}>Presupuesto: {budget ? budget + " " + currency : "Sin definir"} · Preferencias avanzadas: {brands || "No especificadas"}</p>
             </section>
             <section className={styles.panel}>
@@ -188,7 +213,7 @@ export default function PlanAhorro() {
             <section className={styles.panel}>
               <div className={styles.panelHeading}><div><p className={styles.eyebrow}>COMPARACIÓN DE PRECIOS</p><h2>Comparador integrado</h2></div><span className={styles.counter}>Beta manual</span></div>
               <p className={styles.helper}>La beta actual permite importar un archivo de precios y comparar coincidencias por EAN. Todavía no consulta automáticamente proveedores externos.</p>
-              <IntelligentComparator initialBasket={items.map((item) => ({ name: item.name, quantity: item.quantity }))} />
+              <IntelligentComparator initialBasket={items.map((item) => ({ name: item.name, quantity: item.quantity }))} country={country} region={region || city || postalCode || "NACIONAL"} />
             </section>
             {isPlus && <section className={styles.panel}><p className={styles.eyebrow}>FINANCE PLUS</p><h2>VERA AGENT</h2><p className={styles.helper}>La automatización avanzada, el seguimiento periódico y las alertas se habilitarán cuando estén conectados la persistencia, los proveedores autorizados y el motor de VERA AGENT. Por ahora no se simulan como activos.</p></section>}
           </>
