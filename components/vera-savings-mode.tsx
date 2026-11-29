@@ -232,16 +232,11 @@ export default function VeraSavingsMode() {
 
             <section className={styles.summaryGrid}>
               <article className={styles.nextCard}>
-                <span className={styles.eyebrow}>03 / VERA:AHORRO · PRÓXIMA INTEGRACIÓN</span>
+                <span className={styles.eyebrow}>03 / COMPARACIÓN DE PRECIOS</span>
                 <h2>Comparador inteligente</h2>
-                <ul>
-                  <li>Precios de supermercados informados en SEPA, con fecha y comercio de origen</li>
-                  <li>Publicaciones de marketplaces, identificadas como tales</li>
-                  <li>Productos equivalentes, presentación y precio por unidad</li>
-                  <li>Comparación por localidad o código postal ingresado manualmente</li>
-                  <li>Promociones y condiciones, solo cuando la fuente permita verificarlas</li>
-                </ul>
-                <div className={styles.sourceNote}>La beta todavía no muestra cotizaciones en vivo. Cada resultado deberá incluir su fuente, fecha de actualización y nivel de confianza. Un precio informado por un comercio no equivale a una verificación independiente en góndola.</div>
+                <p>Compará productos y listas entre supermercados y marketplaces. Las coincidencias exactas y las alternativas similares aparecerán por separado, con fuente y fecha.</p>
+                <a href="/comparador" className={styles.primaryLink}>Abrir Comparador inteligente →</a>
+                <div className={styles.sourceNote}>La interfaz está en preparación y todavía no consulta precios en vivo. La comparación básica será gratuita; los resultados solo aparecerán cuando la fuente y su vigencia puedan identificarse.</div>
               </article>
             </section>
           </>
