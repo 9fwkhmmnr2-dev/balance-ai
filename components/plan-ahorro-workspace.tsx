@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import styles from "./plan-ahorro.module.css";
+import PlanAhorroMarket from "./plan-ahorro-market";
 
 type ShoppingItem = {
   id: number;
@@ -39,6 +40,7 @@ type Props = {
   currency: string;
   frequency: string;
   isPlus: boolean;
+  postalCode: string;
 };
 
 const suggestions: Record<string, string[]> = {
@@ -80,7 +82,7 @@ function sameBasketContents(a: BasketSnapshot, b: BasketSnapshot) {
   return a.currency === b.currency && key(a.items) === key(b.items);
 }
 
-export default function PlanAhorroWorkspace({ initialItems, categories, budget, currency, frequency, isPlus }: Props) {
+export default function PlanAhorroWorkspace({ initialItems, categories, budget, currency, frequency, isPlus, postalCode }: Props) {
   const [items, setItems] = useState<ShoppingItem[]>(initialItems);
   const [query, setQuery] = useState("");
   const [newItem, setNewItem] = useState("");
@@ -91,6 +93,7 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
   const [months, setMonths] = useState(1);
   const [basketOpen, setBasketOpen] = useState(false);
   const [error, setError] = useState("");
+  const [quantityDrafts, setQuantityDrafts] = useState<Record<number, string>>({});
 
   const budgetValue = parseAmount(budget);
   const monthlyFactor = monthlyMultiplier(frequency);
@@ -130,6 +133,15 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
 
   function updateItem(id: number, patch: Partial<ShoppingItem>) {
     setItems((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
+  }
+
+  function addMarketProduct(product: { name: string; price: number; business: string; sourceUrl?: string }) {
+    const existing = items.find((item) => item.name.toLocaleLowerCase("es") === product.name.toLocaleLowerCase("es"));
+    const id = existing?.id ?? Date.now() + items.length;
+    if (!existing) setItems((current) => [...current, { id, name: product.name, quantity: 1, unit: "unidad", checked: false, selected: true }]);
+    else updateItem(id, { selected: true });
+    setPriceDrafts((current) => ({ ...current, [id]: { store: product.business, price: String(product.price), sourceUrl: product.sourceUrl ?? "" } }));
+    setBasketOpen(true);
   }
 
   function toggleBasketSelection(item: ShoppingItem) {
@@ -188,6 +200,7 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
 
   return (
     <>
+      <PlanAhorroMarket categories={categories} currency={currency} postalCode={postalCode} onAddToBasket={addMarketProduct} />
       <section className={styles.panel}>
         <div className={styles.panelHeading}>
           <div><p className={styles.eyebrow}>PRODUCTOS</p><h2>Buscá y agregá a tu lista</h2></div>
@@ -221,7 +234,7 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
               <input aria-label={"Producto " + item.name} value={item.name} onChange={(event) => updateItem(item.id, { name: event.target.value })} />
             </div>
             <div className={styles.shoppingItemControls}>
-              <input aria-label={"Cantidad de " + item.name} type="number" min="1" max="999" value={item.quantity} onChange={(event) => updateItem(item.id, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
+              <input aria-label={"Cantidad de " + item.name} type="number" min="1" max="999" value={quantityDrafts[item.id] ?? String(item.quantity)} onChange={(event) => setQuantityDrafts((current) => ({ ...current, [item.id]: event.target.value }))} onBlur={() => { const value = Number(quantityDrafts[item.id]); if (Number.isInteger(value) && value >= 1 && value <= 999) updateItem(item.id, { quantity: value }); setQuantityDrafts((current) => { const next = { ...current }; delete next[item.id]; return next; }); }} />
               <select aria-label={"Unidad de " + item.name} value={item.unit} onChange={(event) => updateItem(item.id, { unit: event.target.value })}><option>unidad</option><option>kg</option><option>g</option><option>litro</option><option>ml</option><option>paquete</option><option>docena</option></select>
               <button type="button" className={item.selected ? styles.selectedButton : styles.textButton} onClick={() => toggleBasketSelection(item)}>{item.selected ? "En canasta ✓" : "Sumar a canasta"}</button>
               <button type="button" className={styles.textButton} onClick={() => setItems((current) => current.filter((entry) => entry.id !== item.id))}>Quitar</button>
