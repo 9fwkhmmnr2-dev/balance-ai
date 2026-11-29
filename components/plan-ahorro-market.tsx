@@ -51,6 +51,7 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
   const [products, setProducts] = useState<MarketProduct[]>([]);
   const [search, setSearch] = useState("");
   const [catalogQuery, setCatalogQuery] = useState("");
+  const [selectedCatalogName, setSelectedCatalogName] = useState("");
   const [catalogResults, setCatalogResults] = useState<Array<{ ean: string; name: string; brand?: string | null; category?: string | null; quantity?: number | null; unit?: string | null }>>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [catalogError, setCatalogError] = useState("");
@@ -92,7 +93,7 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
 
   useEffect(() => {
     const value = catalogQuery.trim();
-    if (value.length < 2 || country !== "AR") { setCatalogResults([]); setCatalogError(""); setCatalogLoading(false); return; }
+    if (value.length < 2 || country !== "AR" || value.toLocaleLowerCase("es") === selectedCatalogName.toLocaleLowerCase("es")) { setCatalogResults([]); setCatalogError(""); setCatalogLoading(false); return; }
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       setCatalogLoading(true); setCatalogError("");
@@ -108,7 +109,7 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
       } finally { if (!controller.signal.aborted) setCatalogLoading(false); }
     }, 280);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [catalogQuery, country]);
+  }, [catalogQuery, country, selectedCatalogName]);
 
   function publishProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -140,15 +141,15 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
       <p className={styles.helper}>Consultá precios automáticos disponibles y comparalos con publicaciones de comercios o usuarios.</p>
       <div className={styles.marketSearchRow}>
         <input aria-label="Buscar producto por nombre" value={catalogQuery} onChange={(event) => {
-          const value = event.target.value; setCatalogQuery(value); setCatalogResults([]); setCatalogError(""); setPriceError(""); setNotice("");
+          const value = event.target.value; setSelectedCatalogName(""); setCatalogQuery(value); setCatalogResults([]); setCatalogError(""); setPriceError(""); setNotice("");
           if (!value.trim()) { setSearch(""); setProducts((current) => current.filter((item) => item.source === "manual")); }
         }} placeholder="Escribí el nombre del producto…" autoComplete="off" />
         <span className={styles.searchStatus} aria-live="polite">{catalogLoading ? "Buscando…" : catalogQuery.trim().length >= 2 ? "Resultados automáticos" : "Buscar por nombre"}</span>
-        {catalogQuery && <button type="button" className={styles.clearSearchButton} onClick={() => { setCatalogQuery(""); setCatalogResults([]); setCatalogError(""); setPriceError(""); setNotice(""); setSearch(""); setProducts((current) => current.filter((item) => item.source === "manual")); }}>Limpiar</button>}
+        {catalogQuery && <button type="button" className={styles.clearSearchButton} onClick={() => { setSelectedCatalogName(""); setCatalogQuery(""); setCatalogResults([]); setCatalogError(""); setPriceError(""); setNotice(""); setSearch(""); setProducts((current) => current.filter((item) => item.source === "manual")); }}>Limpiar</button>}
       </div>
       {catalogError && <p className={styles.marketIntegrationNote} role="status">{catalogError}</p>}
       {catalogResults.length > 0 && <div className={styles.searchResults} role="listbox" aria-label="Productos encontrados">
-        {catalogResults.map((item) => <button type="button" key={item.ean} role="option" aria-selected="false" onClick={() => { setCatalogQuery(item.name); setCatalogResults([]); setSearch(item.name); void searchAutomaticPrices(item.ean, item.name); }}>
+        {catalogResults.map((item) => <button type="button" key={item.ean} role="option" aria-selected="false" onClick={() => { setSelectedCatalogName(item.name); setCatalogQuery(item.name); setCatalogResults([]); setSearch(item.name); void searchAutomaticPrices(item.ean, item.name); }}>
           <span>{item.name}{item.brand ? " · " + item.brand : ""}</span><small>{item.category || "Producto"}{item.quantity && item.unit ? " · " + item.quantity + " " + item.unit : ""}</small><b>Ver precios</b>
         </button>)}
       </div>}
