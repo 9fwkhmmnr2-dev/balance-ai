@@ -200,7 +200,7 @@ export default function IntelligentComparator() {
             ) : (
               <label className={styles.field}>
                 <span>Productos de tu lista</span>
-                <textarea value={basket} onChange={(event) => { setBasket(event.target.value); setSearched(false); }} placeholder={"Leche entera 1 litro\nArroz 1 kg\nAceite de girasol"} rows={5} maxLength={2500} required />
+                <textarea value={basket} onChange={(event) => { setBasket(event.target.value); setSelectedBasket({}); setSearched(false); }} placeholder={"Leche entera 1 litro\nArroz 1 kg\nAceite de girasol"} rows={5} maxLength={2500} required />
                 <small>{basketLines.length} productos · Uno por línea · Máximo 30. Después elegís el producto exacto para cada uno.</small>
               </label>
             )}
@@ -220,7 +220,7 @@ export default function IntelligentComparator() {
         {mode === "product" && searched && dataset && (
           <section className={styles.results} aria-live="polite">
             <div className={styles.sectionHeading}>
-              <div><span className={styles.step}>03 / RESULTADOS</span><h2>Coincidencias exactas</h2></div>
+              <div><span className={styles.step}>03 / RESULTADOS</span><h2>Productos identificados por EAN</h2></div>
               <span className={styles.pending}>{productMatches.length} productos</span>
             </div>
             {productMatches.length ? (
@@ -232,7 +232,7 @@ export default function IntelligentComparator() {
                     <article className={styles.productCard} key={item.ean}>
                       <div className={styles.productHeading}>
                         <div><h3>{item.name}</h3><p>{item.brand || "Marca no informada"} · EAN {item.ean}</p></div>
-                        <span className={styles.exactBadge}>EAN exacto</span>
+                        <span className={styles.exactBadge}>{Object.keys(item.prices).length > 1 ? "Coincidencia entre cadenas" : "EAN válido · 1 cadena"}</span>
                       </div>
                       <div className={styles.priceGrid}>
                         {shopOrder.map((shop) => {
@@ -244,7 +244,7 @@ export default function IntelligentComparator() {
                         })}
                       </div>
                       {item.ambiguousShops.length > 0 && <p className={styles.warning}>No se muestra un precio para {item.ambiguousShops.join(", ")} porque la fuente tiene más de un registro con ese EAN en ese supermercado.</p>}
-                      <p className={styles.productFoot}>Precio publicado {formatDate(dataset.sourceDate)} · Envío no incluido ni informado.</p>
+                      <p className={styles.productFoot}>Precio publicado {formatDate(dataset.sourceDate)} · {Object.keys(item.prices).length} cadena(s) con dato · Envío no incluido ni informado.</p>
                     </article>
                   );
                 })}
