@@ -38,12 +38,13 @@ function formatDate(date: string) {
   return parts[2] + "/" + parts[1] + "/" + parts[0];
 }
 
-type IntelligentComparatorProps = { initialBasket?: string };
+type IntelligentComparatorProps = { initialBasket?: Array<{ name: string; quantity: number }> };
 
-export default function IntelligentComparator({ initialBasket = "" }: IntelligentComparatorProps) {
+export default function IntelligentComparator({ initialBasket = [] }: IntelligentComparatorProps) {
   const [mode, setMode] = useState<SearchMode>("product");
   const [product, setProduct] = useState("");
   const [basket, setBasket] = useState("");
+  const [basketQuantities, setBasketQuantities] = useState<Record<number, number>>({});
   const [location, setLocation] = useState("");
   const [dataset, setDataset] = useState<ComparatorDataset | null>(null);
   const [loading, setLoading] = useState(false);
@@ -53,8 +54,9 @@ export default function IntelligentComparator({ initialBasket = "" }: Intelligen
   const [fileName, setFileName] = useState("");
 
   useEffect(() => {
-    setBasket(initialBasket);
-    if (initialBasket.trim()) setMode("basket");
+    setBasket(initialBasket.map((item) => item.name).join("\\n"));
+    setBasketQuantities(Object.fromEntries(initialBasket.map((item, index) => [index, item.quantity])));
+    if (initialBasket.length) setMode("basket");
   }, [initialBasket]);
 
   const candidateMatches = useMemo(() => dataset && searched && product.trim()
@@ -72,10 +74,10 @@ export default function IntelligentComparator({ initialBasket = "" }: Intelligen
   const basketTotals = shopOrder.map((shop) => {
     let total = 0;
     let covered = 0;
-    basketSelections.forEach((selection) => {
+    basketSelections.forEach((selection, index) => {
       const row = selection?.prices[shop];
       if (row) {
-        total += row.price;
+        total += row.price * (basketQuantities[index] ?? 1);
         covered += 1;
       }
     });
