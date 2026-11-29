@@ -13,7 +13,7 @@ type MarketProduct = {
   price: number;
   currency: string;
   updatedAt: string;
-  source: "manual" | "automatic";
+  source: "manual" | "automatic" | "basket";
   sourceUrl?: string;
   ean?: string;
 };
@@ -77,12 +77,13 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
       setPriceError("Ingresá un código de barras EAN válido (entre 8 y 14 dígitos).");
       return;
     }
+    if (currency !== "ARS") { setPriceError("Los precios automáticos están expresados en ARS. Cambiá la moneda del plan a ARS para agregarlos sin mezclar monedas."); return; }
     setLoadingPrices(true);
     setPriceError("");
     setNotice("");
     try {
       const params = new URLSearchParams({ region: region.trim() || "NACIONAL" });
-      const response = await fetch(`/api/comparator/argentina/sku/${code}?${params.toString()}`, { cache: "no-store" });
+      const [response, basketResponse] = await Promise.all([fetch(`/api/comparator/argentina/sku/${code}?${params.toString()}`, { cache: "no-store" }), fetch(`/api/comparator/argentina/basket/${code}`, { cache: "no-store" })]);
       const data = await response.json() as {
         error?: string;
         ean?: string;
@@ -92,27 +93,26 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
         source?: string;
         prices?: Array<{ store: string; price: number; regularPrice?: number | null; promotion?: string | null }>;
       };
-      if (!response.ok) throw new Error(data.error || "No se encontraron precios para ese código.");
-      if (!data.prices?.length) throw new Error("La fuente no devolvió precios válidos para ese producto.");
-      const productName = data.product?.nombre || `Producto EAN ${code}`;
-      const nextProducts: MarketProduct[] = data.prices.map((entry, index) => ({
-        id: `sepa-${code}-${entry.store}-${index}`,
-        name: productName,
-        category: inferCategory(productName, categories),
-        business: entry.store,
-        postalCode: "",
-        coverage: data.region || region || "NACIONAL",
-        price: entry.price,
-        currency: "ARS",
-        updatedAt: data.date || new Date().toISOString(),
-        source: "automatic",
-        sourceUrl: `https://hysmarcos.github.io/superprecios-claros/v1/sku/${code}/${data.region || "NACIONAL"}.json`,
-        ean: code,
+      const basketData = await basketResponse.json() as { date?: string; product?: string; prices?: Array<{ kind: string; price: number; business: string; coverage: string }> };
+      if (!response.ok && !basketResponse.ok) throw new Error(data.error || "No se encontraron precios para ese código.");
+      const productName = data.product?.nombre || basketData.product || "Producto EAN " + code;
+      const sepaProducts: MarketProduct[] = (data.prices ?? []).map((entry, index) => ({
+        id: "sepa-" + code + "-" + entry.store + "-" + index, name: productName, category: inferCategory(productName, categories),
+        business: entry.store, postalCode: "", coverage: data.region || region || "NACIONAL", price: entry.price, currency: "ARS",
+        updatedAt: data.date || new Date().toISOString(), source: "automatic",
+        sourceUrl: "https://hysmarcos.github.io/superprecios-claros/v1/sku/" + code + "/" + (data.region || "NACIONAL") + ".json", ean: code,
       }));
-      setProducts((current) => [...nextProducts, ...current.filter((item) => !item.id.startsWith(`sepa-${code}-`))]);
-      setProviderDate(data.date || "");
+      const basketProducts: MarketProduct[] = (basketData.prices ?? []).map((entry, index) => ({
+        id: "basket-" + code + "-" + entry.kind + "-" + index, name: productName, category: inferCategory(productName, categories),
+        business: entry.business, postalCode: "", coverage: entry.coverage, price: entry.price, currency: "ARS",
+        updatedAt: basketData.date || new Date().toISOString(), source: "basket", sourceUrl: "https://buscaprecios.online/datos/", ean: code,
+      }));
+      const nextProducts = [...sepaProducts, ...basketProducts];
+      if (!nextProducts.length) throw new Error("Las fuentes no devolvieron precios válidos para ese producto.");
+      setProducts((current) => [...nextProducts, ...current.filter((item) => !item.id.startsWith("sepa-" + code + "-") && !item.id.startsWith("basket-" + code + "-"))]);
+      setProviderDate([data.date, basketData.date].filter(Boolean).join(" · "));
       setSearch(productName);
-      setNotice(`Se encontraron ${nextProducts.length} precios por cadena. Los importes son referencias regionales de SEPA, no cotizaciones exactas por sucursal.`);
+      setNotice("Se encontraron " + sepaProducts.length + " precios SEPA por cadena y " + basketProducts.length + " referencias de canasta. Son datos regionales o nacionales, no cotizaciones exactas por sucursal.");
     } catch (error) {
       setPriceError(error instanceof Error ? error.message : "No se pudo consultar la fuente automática.");
     } finally {
@@ -177,17 +177,17 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
       </form>}
       {visibleProducts.length ? <div className={styles.marketProductGrid}>
         {visibleProducts.map((product) => <article className={styles.marketProductCard} key={product.id}>
-          <div className={styles.marketProductMeta}><span>{product.category}</span><span>{product.source === "automatic" ? "SEPA · automático" : "Carga manual"}</span></div>
+          <div className={styles.marketProductMeta}><span>{product.category}</span><span>{product.source === "automatic" ? "SEPA · por cadena" : product.source === "basket" ? "Canasta · referencia" : "Carga manual"}</span></div>
           <h3>{product.name}</h3>
           <strong className={styles.marketPrice}>{formatMoney(product.price, product.currency)}</strong>
           <p>{product.business}</p>
           <small>{product.coverage ? `Cobertura regional: ${product.coverage}` : `CP ${product.postalCode}`} · Dato {new Date(product.updatedAt).toLocaleDateString("es-AR")}</small>
           {product.ean && <small>EAN: {product.ean}</small>}
           {product.sourceUrl && <a href={product.sourceUrl} target="_blank" rel="noreferrer">Ver fuente original</a>}
-          <button type="button" className={styles.primaryButton} onClick={() => onAddToBasket({ name: product.name, price: product.price, business: product.business, sourceUrl: product.sourceUrl, ean: product.ean })}>Agregar a canasta</button>
+          <button type="button" className={styles.primaryButton} disabled={product.currency !== currency} onClick={() => onAddToBasket({ name: product.name, price: product.price, business: product.business, sourceUrl: product.sourceUrl, ean: product.ean })}>Agregar a canasta</button>
         </article>)}
       </div> : <div className={styles.empty}>Buscá un producto por su código de barras para consultar precios automáticos o publicá un precio manual.</div>}
-      <div className={styles.marketIntegrationNote}>Fuente automática Argentina: SEPA procesado por Superprecios Claros. Los valores son referencias informadas por cadenas y agrupadas por región; pueden diferir del precio de una sucursal concreta. Las publicaciones manuales se identifican por separado.</div>
+      <div className={styles.marketIntegrationNote}>Fuentes automáticas Argentina: SEPA procesado por Superprecios Claros y referencias de canasta de Cuánto Cuesta / buscaprecios.online. Los precios pueden ser regionales o nacionales y no garantizan el importe de una sucursal concreta.</div>
     </section>
   );
 }
