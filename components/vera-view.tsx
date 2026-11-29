@@ -206,6 +206,23 @@ export default function VeraView() {
   useEffect(() => { void loadHistory(); }, [loadHistory]);
 
   useEffect(() => {
+    try {
+      const rawContext = sessionStorage.getItem("finance-track:vera:initial-context");
+      if (!rawContext) return;
+      sessionStorage.removeItem("finance-track:vera:initial-context");
+      const context = JSON.parse(rawContext) as Record<string, unknown>;
+      if (context.source !== "Plan ahorro" || context.version !== 1) return;
+      const contextText = JSON.stringify(context, null, 2);
+      const boundedContext = contextText.length > 14000 ? contextText.slice(0, 14000) + "\\n[Contexto recortado por tamaño]" : contextText;
+      setDraft(
+        "VERA GOLD: quiero que analices mi Plan ahorro con el contexto real que te comparto. Evaluá el presupuesto, las cantidades, las referencias de precios y las canastas; señalá datos faltantes, oportunidades y riesgos. Prepará recomendaciones priorizadas y un seguimiento sugerido. Diferenciá precios estimados de precios manuales y ahorro potencial de ahorro confirmado. No supongas datos que no estén presentes ni modifiques nada.\n\nCONTEXTO TEMPORAL DE PLAN AHORRO:\n" + boundedContext
+      );
+    } catch {
+      sessionStorage.removeItem("finance-track:vera:initial-context");
+    }
+  }, []);
+
+  useEffect(() => {
     let active = true;
     void (async () => {
       try {
