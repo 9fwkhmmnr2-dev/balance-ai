@@ -76,12 +76,17 @@ Free recibe alertas esenciales y resumen básico. Plus puede recibir análisis, 
 - No presionar, usar urgencia falsa ni bloquear funciones básicas.
 - Marketing personalizado solo con permisos aplicables. Los ejemplos de ahorro deben ser ilustrativos salvo que se basen en precios y datos comprobados.
 
-## 8. Primera entrega de Modo Ahorro
+## 8. Plan ahorro — decisión actualizada
 
-- Modo Ahorro y canasta básica/familiar son exclusivos de FINANCE PLUS. Free solo ve una presentación informativa.
-- Plus incorpora calculadora, Operación de Ahorro, listas, presupuestos y planificación de compras.
-- El algoritmo debe revisar capacidad real antes de recomendar un aporte.
-- Comparador, promociones y optimización en vivo solo se habilitan con fuentes autorizadas y datos frescos.
+- Plan ahorro reúne VERA:AHORRO y Comparador en un único módulo.
+- Free puede configurar el hogar, generar y editar listas, administrar presupuesto y utilizar comparación básica cuando existan fuentes autorizadas.
+- Plus agrega análisis avanzado, optimización de canastas, historial ampliado, alertas y VERA AGENT.
+- La configuración inicial del hogar es obligatoria. Permite registrar integrantes individualmente, por cantidades o combinar ambos métodos.
+- Las preguntas avanzadas son opcionales también para Free; sus respuestas se conservan al cambiar a Plus.
+- La lista se prepara como borrador para revisión del usuario.
+- El ahorro potencial, el ahorro confirmado y el dinero reservado deben mostrarse por separado.
+- Los precios y conversiones deben usar fuentes autorizadas, actuales y fechadas. No inventar resultados.
+- La especificación vigente es `docs/product/plan-ahorro-spec.md`.
 - No confundir ahorro estimado, ahorro confirmado y dinero reservado.
 
 ## 9. Estado y cautelas
