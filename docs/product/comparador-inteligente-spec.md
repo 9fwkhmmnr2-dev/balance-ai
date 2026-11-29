@@ -76,25 +76,25 @@ La especificación técnica disponible es de 2020 y debe cotejarse con la metada
 
 No consumir el HTML de Precios Claros como si fuera una API pública ni automatizar el sitio mediante scraping.
 
-### 3.1.2 La Canasta — candidata prioritaria independiente
+### 3.1.2 La Canasta — fuente activa de la beta
 
 **Estado: beta funcional con carga manual de CSV/GZ en el navegador; no hay conector automático ni persistencia.**
 
 Comprobaciones públicas realizadas el 29/11/2026:
 - El sitio declara recolección diaria de más de 20.000 precios online en cinco cadenas: Carrefour, Jumbo, ChangoMás, Día y Coto. El índice utiliza 1.018 productos de 45 tipos básicos en cuatro cadenas; Coto se recolecta pero no entra al índice por problemas de precios viejos.
 - La metodología informa que la canasta contiene productos con código de barras y que los precios sin stock o considerados dudosos se excluyen, sin inventarlos.
-- La página publica un CSV comprimido de precios diarios y declara que los datos son de uso libre. La descarga del CSV desde el navegador de investigación no permitió inspeccionar su contenido por el tipo de respuesta; por eso todavía no confirmamos nombres exactos de columnas, campos de sucursal, CP ni granularidad geográfica.
+- La página publica un CSV comprimido de precios diarios. Se inspeccionó una muestra real del archivo del 28/11/2026 y se validaron sus columnas y registros; el esquema no contiene localidad, CP ni sucursal física.
 - La metodología declara uso libre para los archivos y explicita CC BY 4.0 para el ZIP histórico; la página ofrece además el CSV diario comprimido. La beta atribuye los datos a La Canasta. Antes de automatizar, almacenar o redistribuir, confirmar el alcance de la licencia aplicable al CSV diario.
 - La cobertura es de precios online de grandes cadenas, principalmente del Gran Buenos Aires. No asumir cobertura nacional ni precios de sucursal física.
 - La metodología advierte que el campo `list_price` de Jumbo no es confiable y no debe usarse.
 
-**Pruebas obligatorias antes del conector:**
-1. Obtener y revisar una muestra real del CSV diario comprimido y su diccionario de columnas.
-2. Confirmar que cada fila incluya producto/EAN, cadena, precio, presentación y fecha; identificar qué campos de sucursal/zona existen realmente.
-3. Comparar una muestra de registros contra la página pública de La Canasta y contra el comercio de origen, sin scraping automatizado.
-4. Medir cobertura real por producto y cadena; no extrapolar la canasta de 1.018 productos a todo el catálogo.
-5. Aplicar la licencia CC BY 4.0 y atribución visible.
-6. Implementar controles específicos para precios faltantes, stock, anomalías y el campo Jumbo `list_price`.
+**Pendiente antes de automatizar o ampliar el uso:**
+1. Confirmar el alcance de licencia/uso comercial aplicable específicamente al CSV diario antes de almacenarlo, redistribuirlo o automatizar su consumo. La beta atribuye la fuente a La Canasta.
+2. Comparar una muestra de registros contra las páginas públicas de los supermercados y documentar diferencias, sin scraping automatizado.
+3. Validar la semántica de `unit` y `unit_multiplier` con el diccionario de columnas antes de calcular precio por kg/litro.
+4. Identificar un endpoint de descarga diaria estable; la beta requiere que el usuario cargue el CSV/GZ manualmente.
+5. Obtener un catálogo verificable de sucursales y localidades si se quiere filtrar por zona.
+6. Mantener fuera de la comparación a Coto hasta que la fuente resuelva los precios antiguos que reconoce en su metodología.
 
 La Canasta puede ser una fuente de precios online complementaria independiente de SEPA. No debe confundirse su índice agregado con una cotización individual ni atribuirle cobertura por sucursal si el CSV no la contiene.
 
@@ -153,15 +153,16 @@ Servicios comunitarios o APIs que reempaquetan datos SEPA pueden acelerar prueba
 
 La sección independiente vive en `/comparador`, protegida por los controles de autenticación y onboarding ya existentes. Se agrega al menú principal como **Comparador** y se enlaza desde Modo Ahorro. No depende del entitlement Plus: el comparador básico debe estar disponible en Free.
 
-Diseño inicial:
+Primera beta implementada:
 - Cabecera FINANCE.TRACK con título **Compará mejor. Comprá con información.**
 - Dos modos: **Un producto** y **Mi lista**.
-- Zona manual (localidad o código postal), sin GPS.
-- Selectores explícitos de fuentes: supermercados y marketplaces.
-- Área de resultados sin importes ficticios mientras no existan conectores operativos.
-- Dos grupos separados: **Coincidencias exactas** y **Alternativas similares**.
-- Tarjetas de fuente y estado para explicar qué proveedores están validados.
-- Cada resultado futuro mostrará producto/presentación, comercio/vendedor, precio, unidad normalizada, envío conocido, fuente, fecha y enlace.
+- Carga manual del CSV/GZ diario de La Canasta y descompresión local en el navegador.
+- Zona manual opcional, claramente identificada como informativa: la fuente no tiene sucursal/CP, por lo que no filtra.
+- Una fuente activa: Carrefour, Jumbo, ChangoMás y Día. Coto se excluye por la advertencia metodológica; marketplaces deshabilitados.
+- Coincidencias cruzadas solo por EAN/GTIN válido, con productos de una sola cadena separados y alternativas sin EAN en otro bloque.
+- Listas de hasta 30 productos con selección explícita de cada EAN y subtotales/cobertura por cadena.
+- Fecha del archivo, antigüedad, atribución y aviso de límites visibles.
+- El archivo se procesa en el dispositivo y no se sube ni se guarda. No se calculan precios unitarios ni envíos.
 
 La beta permite cargar manualmente el CSV/GZ diario de La Canasta, descomprimirlo y procesarlo en el navegador. Compara EAN válidos entre Carrefour, Jumbo, ChangoMás y Día; separa resultados de una sola cadena y filas sin EAN; permite elegir coincidencias por EAN para listas de hasta 30 productos y calcula subtotales con cobertura visible. El archivo no se sube ni se persiste. No hay actualización automática, filtro geográfico, cálculo de precio unitario, envío ni marketplaces. La carga y las limitaciones deben quedar visibles.
 
@@ -277,13 +278,14 @@ Todas las rutas deben aplicar autenticación y límites de uso del servidor. La 
 
 ## 12. Etapas de entrega
 
-1. **Validación SEPA:** descarga real, esquema, licencia, cobertura, cadencia y prueba de parseo local con una muestra autorizada.
-2. **Catálogo y normalización:** modelo de producto y equivalencia, con datos sintéticos.
-3. **Comparación individual:** primera función conectada a la fuente autorizada.
-4. **Interfaz de alternativas similares:** bloque separado y opt-in.
-5. **Comparación de listas:** cobertura, totales comparables y costos conocidos.
-6. **Marketplaces:** solo después de validar permiso explícito de cada plataforma.
-7. **VERA e historial:** explicaciones y evolución cuando la persistencia esté autorizada.
+1. **Muestra y validador local de La Canasta:** completado con los archivos del 28/11/2026.
+2. **Comparador beta en navegador:** implementado para producto y lista, con coincidencia EAN y cobertura visible.
+3. **Automatización diaria y persistencia:** pendiente de endpoint estable, revisión final de licencia y aprobación explícita para almacenamiento.
+4. **Unidades y precio normalizado:** pendiente de validar el diccionario y la semántica de las columnas.
+5. **Cobertura geográfica:** pendiente de catálogo de sucursales/localidades verificable.
+6. **SEPA y otras fuentes:** continúan en auditoría; no activas en la beta.
+7. **Marketplaces:** solo después de validar permiso explícito de cada plataforma.
+8. **VERA e historial:** cuando la persistencia esté autorizada y el dato sea suficientemente trazable.
 
 ## 13. Criterios de aceptación
 
