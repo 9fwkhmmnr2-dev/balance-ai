@@ -39,7 +39,7 @@ function formatDate(date: string) {
 }
 
 type LivePriceResult = { source: string; ean: string; product: { nombre?: string; marca?: string; cantidad?: number; unidad?: string } | null; region: string; date: string; prices: Array<{ store: string; price: number; regularPrice: number | null; promotion: string | null; change7d: number | null; min90d: number | null }> };
-type IntelligentComparatorProps = { initialBasket?: Array<{ name: string; quantity: number }>; country?: string; region?: string };
+type IntelligentComparatorProps = { initialBasket?: Array<{ name: string; quantity: number; ean?: string }>; country?: string; region?: string };
 
 export default function IntelligentComparator({ initialBasket = [], country = "AR", region = "NACIONAL" }: IntelligentComparatorProps) {
   const [mode, setMode] = useState<SearchMode>("product");
@@ -57,6 +57,7 @@ export default function IntelligentComparator({ initialBasket = [], country = "A
   const [liveLoading, setLiveLoading] = useState(false);
   const [liveError, setLiveError] = useState("");
   const [liveResult, setLiveResult] = useState<LivePriceResult | null>(null);
+  const [liveBasketResults, setLiveBasketResults] = useState<Array<{ item: { name: string; quantity: number; ean: string }; result: LivePriceResult }>>([]);
 
   useEffect(() => {
     setBasket(initialBasket.map((item) => item.name).join("\n"));
@@ -89,6 +90,34 @@ export default function IntelligentComparator({ initialBasket = [], country = "A
     return { shop, total, covered };
   });
   const ageDays = dataset ? dateAgeDays(dataset.sourceDate) : Number.POSITIVE_INFINITY;
+
+  async function lookupLiveBasket() {
+    if (country !== "AR") return;
+    const eligible = initialBasket.filter((item) => item.ean && /^\\d{8,14}$/.test(item.ean));
+    if (!eligible.length) {
+      setLiveError("Agregá el código de barras EAN a los productos de tu lista para compararlos automáticamente.");
+      setLiveBasketResults([]);
+      return;
+    }
+    setLiveLoading(true);
+    setLiveError("");
+    setLiveBasketResults([]);
+    try {
+      const results = await Promise.all(eligible.map(async (item) => {
+        const response = await fetch(`/api/comparator/argentina/sku/${item.ean}?region=${encodeURIComponent(region || "NACIONAL")}`, { cache: "no-store" });
+        const data = await response.json();
+        if (!response.ok) return null;
+        return { item: { name: item.name, quantity: item.quantity, ean: item.ean! }, result: data as LivePriceResult };
+      }));
+      const available = results.filter((entry): entry is NonNullable<typeof entry> => Boolean(entry));
+      setLiveBasketResults(available);
+      if (!available.length) setLiveError("No encontramos precios publicados para los códigos de tu lista en esta región.");
+    } catch {
+      setLiveError("No pudimos consultar todos los precios de la lista. Probá nuevamente.");
+    } finally {
+      setLiveLoading(false);
+    }
+  }
 
   async function lookupLivePrice(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -200,7 +229,13 @@ export default function IntelligentComparator({ initialBasket = [], country = "A
               <label className={styles.field}><span>Código de barras (EAN)</span><input inputMode="numeric" value={liveEan} onChange={(event) => setLiveEan(event.target.value.replace(/\D/g, "").slice(0,14))} placeholder="Ej. 7790139101169" maxLength={14} required /></label>
               <button className={styles.submit} type="submit" disabled={liveLoading}>{liveLoading ? "Consultando precios…" : "Buscar precios"}</button>
             </form>
+            <button type="button" className={styles.secondaryLookup} onClick={lookupLiveBasket} disabled={liveLoading || !initialBasket.some((item) => item.ean)}>{liveLoading ? "Comparando lista…" : "Comparar mi lista de compras"}</button>
             {liveError && <p className={styles.warning} role="status">{liveError}</p>}
+            {liveBasketResults.length > 0 && <div className={styles.liveBasketResults}>
+              <h3>Precios encontrados para tu lista</h3>
+              {liveBasketResults.map(({ item, result }) => <article className={styles.liveBasketItem} key={item.ean}><div><strong>{item.name}</strong><span>{item.quantity} × · {item.ean} · Datos {formatDate(result.date)}</span></div><div>{result.prices.map((price) => <span key={price.store}>{price.store}: {money.format(price.price * item.quantity)}</span>)}</div></article>)}
+              <p className={styles.privacyNote}>Solo se incluyen los productos con EAN y precio disponible. Los importes parciales no incluyen envío ni productos sin cotización.</p>
+            </div>}
             {liveResult && <div className={styles.liveResult}>
               <div className={styles.liveProductHeading}><div><strong>{liveResult.product?.nombre || "Producto " + liveResult.ean}</strong><span>{liveResult.product?.marca || "Marca no informada"} · EAN {liveResult.ean}</span></div><span>{formatDate(liveResult.date)}</span></div>
               <div className={styles.livePriceGrid}>{liveResult.prices.map((price) => <article className={styles.livePriceCard} key={price.store}><span>{price.store}</span><strong>{money.format(price.price)}</strong>{price.promotion && <small>{price.promotion}</small>}{price.change7d !== null && <small>Variación 7 días: {price.change7d.toFixed(1)}%</small>}</article>)}</div>
