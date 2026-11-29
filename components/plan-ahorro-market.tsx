@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import styles from "./plan-ahorro.module.css";
 
 type MarketProduct = {
@@ -48,7 +48,7 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, onA
     return matchesSearch && matchesCategory && matchesPostal;
   }).sort((a, b) => a.price - b.price), [products, search, category, postalCode]);
 
-  function publishProduct(event: React.FormEvent<HTMLFormElement>) {
+  function publishProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const price = Number(draft.price.replace(",", "."));
     if (!draft.name.trim() || !draft.business.trim() || !draft.postalCode.trim() || !Number.isFinite(price) || price <= 0) return;
