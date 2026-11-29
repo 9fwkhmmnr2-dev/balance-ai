@@ -1,58 +1,327 @@
 "use client";
 
-export function OperationsContent({ embedded = false }: { embedded?: boolean }) {
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { supabase } from "../lib/supabase";
+import { parseLocalizedAmount } from "../lib/parse-localized-amount";
+import { useProfileCurrency } from "../lib/use-profile-currency";
+
+type OperationType = "income" | "expense" | "purchase" | "debt" | "goal_contribution";
+type Frequency = "once" | "monthly";
+type Goal = { id: string; title: string; target_amount: number; currency: string; saved_amount: number; remaining_amount: number; target_date: string | null; status: string };
+type Scenario = {
+  id: string; title: string; type: OperationType; amount: number; currency: string; frequency: Frequency;
+  horizon: number; createdAt: string; goalId: string;
+};
+type ReferenceValues = { balance: string; income: string; expenses: string; goalContribution: string };
+
+const typeLabels: Record<OperationType, string> = {
+  income: "Ingreso adicional", expense: "Gasto", purchase: "Compra importante",
+  debt: "Pago de deuda", goal_contribution: "Aporte a objetivo",
+};
+const frequencyLabels: Record<Frequency, string> = { once: "Una sola vez", monthly: "Todos los meses" };
+
+function money(value: number, currency: string) {
+  try { return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 0 }).format(value); }
+  catch { return currency + " " + Math.round(value).toLocaleString("es-AR"); }
+}
+function signed(value: number, currency: string) {
+  return (value > 0 ? "+" : value < 0 ? "−" : "") + money(Math.abs(value), currency);
+}
+function deltaFor(type: OperationType, amount: number) {
+  return type === "income" ? amount : type === "goal_contribution" ? -amount : -amount;
+}
+
+function projection(scenario: Scenario | null, refs: ReferenceValues, months: number) {
+  const balance = parseLocalizedAmount(refs.balance) ?? 0;
+  const income = parseLocalizedAmount(refs.income) ?? 0;
+  const expenses = parseLocalizedAmount(refs.expenses) ?? 0;
+  const goalContribution = parseLocalizedAmount(refs.goalContribution) ?? 0;
+  const baselineMonthly = income - expenses;
+  const oneTime = scenario?.frequency === "once" ? deltaFor(scenario.type, scenario.amount) : 0;
+  const recurring = scenario?.frequency === "monthly" ? deltaFor(scenario.type, scenario.amount) : 0;
+  const baselineBalance = balance + baselineMonthly * months;
+  const scenarioBalance = balance + baselineMonthly * months + oneTime + recurring * months;
+  const monthlyAvailable = baselineMonthly + recurring;
+  const monthlyGoalCapacity = Math.max(0, Math.min(
+    Math.max(0, goalContribution + recurring),
+    Math.max(0, monthlyAvailable),
+  ));
+  const goalContributionExtra = scenario?.type === "goal_contribution" && scenario.frequency === "once" ? scenario.amount : 0;
+  return {
+    baselineMonthly, monthlyAvailable, baselineBalance, scenarioBalance,
+    impact: scenarioBalance - baselineBalance,
+    monthlyGoalCapacity,
+    baselineGoalProgress: goalContribution * months,
+    scenarioGoalProgress: monthlyGoalCapacity * months + goalContributionExtra,
+  };
+}
+
+export function OperationsContent({
+  embedded = false,
+  section = "simulator",
+}: {
+  embedded?: boolean;
+  section?: "simulator" | "copilot";
+}) {
+  const currency = useProfileCurrency();
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [goalsMessage, setGoalsMessage] = useState("");
+  const [loadingGoals, setLoadingGoals] = useState(true);
+  const [references, setReferences] = useState<ReferenceValues>({ balance: "", income: "", expenses: "", goalContribution: "" });
+  const [title, setTitle] = useState("");
+  const [operationType, setOperationType] = useState<OperationType>("purchase");
+  const [amount, setAmount] = useState("");
+  const [frequency, setFrequency] = useState<Frequency>("once");
+  const [horizon, setHorizon] = useState("6");
+  const [goalId, setGoalId] = useState("");
+  const [scenarios, setScenarios] = useState<Scenario[]>([]);
+  const [selectedScenarioId, setSelectedScenarioId] = useState("");
+  const [formError, setFormError] = useState("");
+  const [copilotQuestion, setCopilotQuestion] = useState("");
+  const [copilotReply, setCopilotReply] = useState("");
+  const [copilotError, setCopilotError] = useState("");
+  const [copilotLoading, setCopilotLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    async function loadGoals() {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) throw new Error("Iniciá sesión para cargar tus objetivos.");
+        const response = await fetch("/api/financial-goals", {
+          headers: { Authorization: `Bearer ${token}` }, cache: "no-store",
+        });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "No pudimos cargar tus objetivos.");
+        if (active) {
+          const available = (payload.goals ?? []).filter((goal: Goal) => goal.status === "active");
+          setGoals(available);
+          setGoalId((current) => current || available[0]?.id || "");
+        }
+      } catch (error) {
+        if (active) setGoalsMessage(error instanceof Error ? error.message : "No pudimos cargar los objetivos.");
+      } finally {
+        if (active) setLoadingGoals(false);
+      }
+    }
+    void loadGoals();
+    return () => { active = false; };
+  }, []);
+
+  const selectedScenario = scenarios.find((item) => item.id === selectedScenarioId) ?? scenarios[0] ?? null;
+  const selectedGoal = goals.find((goal) => goal.id === (selectedScenario?.goalId || goalId)) ?? null;
+  const horizonMonths = Math.max(1, Math.min(24, Number(horizon) || 6));
+  const baseline = useMemo(() => projection(null, references, horizonMonths), [references, horizonMonths]);
+  const selectedProjection = useMemo(() => projection(selectedScenario, references, horizonMonths), [selectedScenario, references, horizonMonths]);
+  const baselineMonthsToGoal = selectedGoal && (parseLocalizedAmount(references.goalContribution) ?? 0) > 0
+    ? Math.ceil(selectedGoal.remaining_amount / (parseLocalizedAmount(references.goalContribution) ?? 0)) : null;
+  const scenarioMonthsToGoal = selectedGoal && selectedProjection.monthlyGoalCapacity > 0
+    ? Math.ceil(Math.max(0, selectedGoal.remaining_amount - (selectedScenario?.type === "goal_contribution" && selectedScenario.frequency === "once" ? selectedScenario.amount : 0)) / selectedProjection.monthlyGoalCapacity) : null;
+
+  function addScenario(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const parsed = parseLocalizedAmount(amount);
+    if (!title.trim()) { setFormError("Poné un nombre para identificar el escenario."); return; }
+    if (parsed === null || parsed <= 0) { setFormError("Ingresá un importe válido mayor que cero."); return; }
+    if (scenarios.length >= 3) { setFormError("Podés comparar hasta tres escenarios a la vez."); return; }
+    const scenario: Scenario = {
+      id: `scenario-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      title: title.trim(), type: operationType, amount: parsed, currency,
+      frequency, horizon: horizonMonths, createdAt: new Date().toISOString(), goalId,
+    };
+    setScenarios((current) => [...current, scenario]);
+    setSelectedScenarioId(scenario.id);
+    setTitle(""); setAmount(""); setFormError("");
+  }
+
+  function removeScenario(id: string) {
+    setScenarios((current) => current.filter((item) => item.id !== id));
+    if (selectedScenarioId === id) setSelectedScenarioId("");
+  }
+
+  async function askCopilot(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setCopilotLoading(true); setCopilotError(""); setCopilotReply("");
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (error || !token) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
+      const referenceText = [
+        `Moneda de referencia: ${currency}.`,
+        `Saldo disponible de referencia ingresado por el usuario: ${references.balance || "no informado"}.`,
+        `Ingresos mensuales de referencia: ${references.income || "no informado"}.`,
+        `Gastos mensuales de referencia: ${references.expenses || "no informado"}.`,
+        `Aporte mensual al objetivo: ${references.goalContribution || "no informado"}.`,
+        `Horizonte: ${horizonMonths} meses.`,
+      ].join("\\n");
+      const scenarioText = scenarios.length
+        ? scenarios.map((item, index) => {
+            const result = projection(item, references, item.horizon);
+            return `Escenario ${index + 1}: ${item.title}; tipo ${typeLabels[item.type]}; ${money(item.amount, item.currency)}; ${frequencyLabels[item.frequency]}; impacto estimado al horizonte: ${signed(result.impact, item.currency)}; saldo proyectado: ${money(result.scenarioBalance, item.currency)}.`;
+          }).join("\\n")
+        : "Todavía no hay escenarios creados.";
+      const prompt = [
+        "Actuá como copiloto VERA GOLD dentro del Simulador de operaciones de FINANCE.TRACK.",
+        "Analizá los datos y escenarios hipotéticos que siguen. Diferenciá claramente supuestos de datos reales; no inventes información ni ejecutes operaciones.",
+        referenceText, scenarioText,
+        copilotQuestion.trim() || "Compará los escenarios, explicá el impacto sobre liquidez y capacidad de ahorro, y recomendá qué variables convendría revisar.",
+        "Si faltan datos, indicá qué falta. Cualquier acción real requiere aprobación explícita.",
+      ].join("\\n\\n");
+      const response = await fetch("/api/vera/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ period: "monthly", messages: [{ role: "user", content: prompt }] }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "VERA GOLD no pudo analizar los escenarios.");
+      setCopilotReply(payload.reply || "VERA GOLD no devolvió un análisis.");
+    } catch (error) {
+      setCopilotError(error instanceof Error ? error.message : "No pudimos conectar con VERA GOLD.");
+    } finally {
+      setCopilotLoading(false);
+    }
+  }
+
+  const formatInput = (label: string, key: keyof ReferenceValues, placeholder: string) => (
+    <label className="sim-reference-field">
+      <span>{label}</span>
+      <input inputMode="decimal" value={references[key]} placeholder={placeholder}
+        onChange={(event) => setReferences((current) => ({ ...current, [key]: event.target.value }))} />
+    </label>
+  );
+
   return (
     <div className={`operations-page ${embedded ? "operations-embedded" : ""}`}>
       <main className="operations-main">
-        <div className="operations-heading">
-          <div>
-            <p className="operations-eyebrow">VERA GOLD · CENTRO DE OPERACIONES</p>
-            <h1>Operaciones inteligentes</h1>
-            <p>Convertí tus objetivos y tu planificación de ahorro en análisis, recomendaciones y seguimientos con VERA GOLD.</p>
-          </div>
-        </div>
+        {section === "simulator" ? (
+          <>
+            <header className="operations-heading">
+              <div>
+                <p className="operations-eyebrow">PLANIFICACIÓN · LABORATORIO FINANCIERO</p>
+                <h1>Simulador de operaciones</h1>
+                <p>Probá decisiones financieras, compará hasta tres escenarios y medí su impacto antes de llevarlas a la práctica.</p>
+              </div>
+            </header>
 
-        <section className="operations-list-section">
-          <div className="operations-section-heading">
-            <div>
-              <p className="operations-eyebrow">COPILOTO FINANCIERO</p>
-              <h2>Trabajá con VERA GOLD</h2>
+            <section className="sim-reference-panel">
+              <div className="operations-section-heading">
+                <div><p className="operations-eyebrow">PUNTO DE PARTIDA</p><h2>Tu situación de referencia</h2></div>
+                <span>Valores editables · no modifican tus cuentas</span>
+              </div>
+              <div className="sim-reference-grid">
+                {formatInput("Saldo disponible", "balance", "Ej. 450000")}
+                {formatInput("Ingresos mensuales", "income", "Ej. 900000")}
+                {formatInput("Gastos mensuales", "expenses", "Ej. 620000")}
+                {formatInput("Aporte mensual al objetivo", "goalContribution", "Ej. 50000")}
+              </div>
+              <p className="sim-help">Completá estos valores con tu situación actual. Son supuestos para calcular escenarios; no se leen ni se alteran los saldos reales automáticamente.</p>
+            </section>
+
+            <section className="sim-builder">
+              <div className="operations-section-heading">
+                <div><p className="operations-eyebrow">NUEVA SIMULACIÓN</p><h2>Construí una operación hipotética</h2></div>
+                <span>{scenarios.length}/3 escenarios</span>
+              </div>
+              <form className="operations-form sim-form" onSubmit={addScenario}>
+                <div className="sim-form-grid">
+                  <label>Nombre del escenario<input value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Ej. Comprar ahora" maxLength={64} /></label>
+                  <label>Tipo de operación<select value={operationType} onChange={(event) => setOperationType(event.target.value as OperationType)}>
+                    {Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                  </select></label>
+                  <label>Importe ({currency})<input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Ej. 250000" /></label>
+                  <label>Frecuencia<select value={frequency} onChange={(event) => setFrequency(event.target.value as Frequency)}>
+                    <option value="once">Una sola vez</option><option value="monthly">Todos los meses</option>
+                  </select></label>
+                  <label>Proyección<select value={horizon} onChange={(event) => setHorizon(event.target.value)}>
+                    {[1, 3, 6, 12, 18, 24].map((value) => <option key={value} value={value}>{value} {value === 1 ? "mes" : "meses"}</option>)}
+                  </select></label>
+                  <label>Objetivo relacionado<select value={goalId} onChange={(event) => setGoalId(event.target.value)}>
+                    <option value="">Sin objetivo específico</option>
+                    {goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.title} · {money(goal.remaining_amount, goal.currency)} restantes</option>)}
+                  </select></label>
+                </div>
+                <p className="sim-form-hint">Los aportes a objetivos se descuentan de la liquidez y se consideran avance de esa meta. Las compras, gastos y deudas reducen el saldo proyectado.</p>
+                {formError && <p className="operations-notice" role="alert">{formError}</p>}
+                <div className="operations-form-actions"><button className="operations-primary" type="submit" disabled={scenarios.length >= 3}>Agregar escenario</button></div>
+              </form>
+            </section>
+
+            <section className="sim-results">
+              <div className="operations-section-heading">
+                <div><p className="operations-eyebrow">COMPARACIÓN</p><h2>Escenarios y resultados</h2></div>
+                <span>Proyección a {horizonMonths} meses</span>
+              </div>
+              {scenarios.length === 0 ? (
+                <div className="operations-empty"><span>⌁</span><h3>Todavía no hay escenarios</h3><p>Creá una operación hipotética para ver su impacto y compararla con tu situación de referencia.</p></div>
+              ) : (
+                <>
+                  <div className="sim-scenario-list">
+                    {scenarios.map((scenario, index) => {
+                      const result = projection(scenario, references, scenario.horizon);
+                      const active = (selectedScenario?.id === scenario.id);
+                      return <article key={scenario.id} className={`sim-scenario-card ${active ? "selected" : ""}`}>
+                        <button type="button" className="sim-scenario-select" onClick={() => setSelectedScenarioId(scenario.id)} aria-pressed={active}>
+                          <span className="sim-scenario-index">{String.fromCharCode(65 + index)}</span>
+                          <span className="sim-scenario-name"><strong>{scenario.title}</strong><small>{typeLabels[scenario.type]} · {frequencyLabels[scenario.frequency]}</small></span>
+                          <strong className={result.impact >= 0 ? "sim-positive" : "sim-negative"}>{signed(result.impact, scenario.currency)}</strong>
+                        </button>
+                        <div className="sim-scenario-footer"><span>{money(scenario.amount, scenario.currency)}</span><span>{scenario.horizon} meses</span><button type="button" onClick={() => removeScenario(scenario.id)} aria-label={`Eliminar escenario ${scenario.title}`}>Eliminar</button></div>
+                      </article>;
+                    })}
+                  </div>
+                  <div className="sim-detail-panel">
+                    <div className="operations-section-heading"><div><p className="operations-eyebrow">ESCENARIO SELECCIONADO</p><h2>{selectedScenario?.title}</h2></div></div>
+                    <div className="sim-kpi-grid">
+                      <article><span>Saldo proyectado</span><strong>{money(selectedProjection.scenarioBalance, currency)}</strong><small>vs. {money(selectedProjection.baselineBalance, currency)} sin operación</small></article>
+                      <article><span>Impacto acumulado</span><strong className={selectedProjection.impact >= 0 ? "sim-positive" : "sim-negative"}>{signed(selectedProjection.impact, currency)}</strong><small>En {selectedScenario?.horizon} meses</small></article>
+                      <article><span>Disponible mensual</span><strong>{money(selectedProjection.monthlyAvailable, currency)}</strong><small>Después de la operación recurrente</small></article>
+                    </div>
+                    <div className="sim-bar-comparison">
+                      <div><span>Sin operación</span><strong>{money(selectedProjection.baselineBalance, currency)}</strong></div>
+                      <div className="sim-bar-track"><span style={{ width: `${Math.max(2, Math.min(100, Math.abs(selectedProjection.baselineBalance) / Math.max(1, Math.abs(selectedProjection.baselineBalance), Math.abs(selectedProjection.scenarioBalance)) * 100))}%` }} /></div>
+                      <div><span>Con escenario</span><strong>{money(selectedProjection.scenarioBalance, currency)}</strong></div>
+                      <div className="sim-bar-track scenario"><span style={{ width: `${Math.max(2, Math.min(100, Math.abs(selectedProjection.scenarioBalance) / Math.max(1, Math.abs(selectedProjection.baselineBalance), Math.abs(selectedProjection.scenarioBalance)) * 100))}%` }} /></div>
+                    </div>
+                    {selectedGoal && (
+                      <div className="sim-goal-impact">
+                        <p className="operations-eyebrow">IMPACTO EN OBJETIVO</p>
+                        <strong>{selectedGoal.title}</strong>
+                        <div className="sim-goal-comparison">
+                          <span>Sin operación: {baselineMonthsToGoal === null ? "aporte no informado" : `aprox. ${baselineMonthsToGoal} meses`}</span>
+                          <span>Con escenario: {scenarioMonthsToGoal === null ? "no estimable con estos datos" : `aprox. ${scenarioMonthsToGoal} meses`}</span>
+                        </div>
+                        <small>Estimación basada en el aporte mensual indicado y en el efecto recurrente del escenario; no garantiza una fecha de cumplimiento.</small>
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+            </section>
+            <p className="operations-footer-note">Simulación hipotética: no crea movimientos, no modifica saldos ni ejecuta pagos. Los escenarios permanecen en esta sesión; el guardado permanente se incorporará en la revisión de persistencia de todos los módulos. {loadingGoals ? "Cargando objetivos…" : goalsMessage ? `No se pudieron cargar objetivos: ${goalsMessage}` : ""}</p>
+          </>
+        ) : (
+          <section className="sim-copilot">
+            <div className="sim-copilot-heading">
+              <div><p className="operations-eyebrow">COPILOTO FINANCIERO</p><h1>VERA GOLD</h1><p>Analiza tus escenarios, explica riesgos y te ayuda a comparar alternativas antes de decidir.</p></div>
+              <span className="sim-copilot-mark">✦</span>
             </div>
-          </div>
-          <div className="operations-cards">
-            <article className="operation-card">
-              <div className="operation-card-top">
-                <div className="operation-card-title">
-                  <span className="operation-card-icon" aria-hidden="true">✦</span>
-                  <div><span className="operation-type-label">VERA GOLD</span><h3>Análisis y planes de acción</h3></div>
-                </div>
-              </div>
-              <p className="operation-note">Analizá tu situación financiera, prepará estrategias, revisá prioridades y mantené el seguimiento de tus decisiones.</p>
-              <div className="operation-actions">
-                <a className="operations-primary" href="/vera">Abrir VERA GOLD</a>
-              </div>
-            </article>
-            <article className="operation-card">
-              <div className="operation-card-top">
-                <div className="operation-card-title">
-                  <span className="operation-card-icon" aria-hidden="true">⌂</span>
-                  <div><span className="operation-type-label">MODO AHORRO</span><h3>Plan ahorro</h3></div>
-                </div>
-              </div>
-              <p className="operation-note">Organizá las compras del hogar, compará precios y prepará una canasta. Desde allí podés enviar el contexto actual a VERA GOLD para analizarlo.</p>
-              <div className="operation-actions">
-                <a className="operations-primary" href="/plan-ahorro">Abrir Plan ahorro</a>
-              </div>
-            </article>
-          </div>
-        </section>
-
-        <section className="operations-stats" aria-label="Alcance del centro de operaciones">
-          <article className="operations-stat"><span>Asistencia</span><strong>VERA GOLD</strong><small>Análisis y recomendaciones</small></article>
-          <article className="operations-stat"><span>Contexto conectado</span><strong>Plan ahorro</strong><small>Datos de la sesión actual</small></article>
-          <article className="operations-stat"><span>Control</span><strong>Tu aprobación</strong><small>Sin cambios automáticos</small></article>
-        </section>
-        <p className="operations-footer-note">Las recomendaciones no ejecutan pagos, transferencias ni cambios en tus datos. Toda acción con efectos requiere tu aprobación explícita. Los seguimientos persistentes se incorporarán con la futura capa de almacenamiento compartido.</p>
+            <div className="sim-copilot-context">
+              <strong>Contexto que recibirá VERA</strong>
+              <span>{scenarios.length} escenarios · moneda {currency} · horizonte {horizonMonths} meses</span>
+              <small>Al solicitar el análisis, se enviarán los valores de referencia y escenarios que ingresaste. No se ejecutará ninguna operación.</small>
+            </div>
+            <form className="operations-form" onSubmit={askCopilot}>
+              <label>¿Qué querés que analice?
+                <textarea rows={3} value={copilotQuestion} onChange={(event) => setCopilotQuestion(event.target.value)} placeholder="Ej. ¿Cuál alternativa cuida mejor mi liquidez y me permite llegar antes a mi objetivo?" />
+              </label>
+              {copilotError && <p className="operations-notice" role="alert">{copilotError}</p>}
+              <div className="operations-form-actions"><button className="operations-primary" type="submit" disabled={copilotLoading}>{copilotLoading ? "VERA está analizando…" : "Analizar con VERA GOLD"}</button></div>
+            </form>
+            {copilotReply && <article className="sim-copilot-reply"><p className="operations-eyebrow">ANÁLISIS DE VERA GOLD</p><div>{copilotReply}</div></article>}
+            <p className="operations-footer-note">VERA GOLD actúa como copiloto: analiza y recomienda. Cualquier modificación de cuentas, movimientos u objetivos requiere tu aprobación explícita.</p>
+          </section>
+        )}
       </main>
     </div>
   );
