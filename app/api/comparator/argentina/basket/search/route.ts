@@ -26,8 +26,8 @@ export async function GET(request: Request) {
     const dataset = await response.json() as BasketCatalog;
     if (!Array.isArray(dataset.canasta)) return NextResponse.json({ error: "El catálogo devolvió un formato inesperado." }, { status: 502 });
 
-    const normalized = (value: string) => value.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLocaleLowerCase("es");
-    const terms = normalized(query).split(/\\s+/).filter(Boolean);
+    const normalized = (value: string) => value.toLocaleLowerCase("es");
+    const terms = normalized(query).split(" ").filter(Boolean);
     const matches = dataset.canasta
       .filter((item) => item.ean && item.descripcionRef)
       .filter((item) => {
