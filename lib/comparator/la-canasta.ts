@@ -101,6 +101,7 @@ function finiteNumber(value: string) {
 export function parseLaCanastaCsv(text: string): ComparatorDataset {
   const records = parseCsv(text);
   if (records.length < 2) throw new Error("El archivo no contiene precios.");
+  if (records.length > 100_001) throw new Error("El archivo supera el límite de 100.000 registros para esta beta.");
   const headers = records[0].map((header) => header.trim().replace(/^\uFEFF/, ""));
   const required = ["date", "shop", "sku_id", "ean", "name", "brand", "unit", "unit_multiplier", "price", "available"];
   const missing = required.filter((header) => !headers.includes(header));
