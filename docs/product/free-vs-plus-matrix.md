@@ -21,7 +21,7 @@
 - Resúmenes financieros básicos basados en datos reales.
 - Recomendaciones generales y sencillas basadas en los datos disponibles.
 - Notificaciones esenciales de servicio, seguridad y avisos financieros importantes.
-- Sin acceso funcional al Modo Ahorro ni a la canasta básica/familiar; solo puede consultar una vista previa informativa.
+- Comparador inteligente básico de productos y listas, disponible sin bloqueo por plan cuando existan fuentes autorizadas.
 - Sin análisis avanzado de documentos, simulador avanzado, cierre mensual inteligente ni planificación Plus.
 
 ## 3. FINANCE PLUS
@@ -31,8 +31,8 @@
 - Respuestas más extensas, análisis más profundos y planificación personalizada.
 - Análisis comparativo de períodos, categorías y tendencias.
 - Simulador de decisiones, compras y cuotas usando datos existentes de FINANCE.TRACK.
-- Modo Ahorro, listas, presupuestos de compra y canasta básica/familiar.
-- Comparación de comercios, descuentos verificados, alternativas y optimización de canastas solo cuando existan fuentes autorizadas y vigentes.
+- Modo Ahorro, calculadora, listas y presupuestos de compra, y canasta básica/familiar.
+- Análisis avanzado con VERA, historial ampliado y optimización avanzada de canastas cuando existan fuentes autorizadas y vigentes.
 - Análisis e importación documental con revisión del usuario antes de guardar. Los formatos y límites técnicos dependen de las capacidades efectivamente implementadas.
 - Cierre mensual inteligente, planificación avanzada, alertas y Wrapped avanzado.
 - Las funciones Plus amplían el análisis, pero no autorizan a inventar información ni a ejecutar operaciones financieras sin confirmación.
