@@ -51,6 +51,10 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
   const [products, setProducts] = useState<MarketProduct[]>([]);
   const [search, setSearch] = useState("");
   const [ean, setEan] = useState("");
+  const [catalogQuery, setCatalogQuery] = useState("");
+  const [catalogResults, setCatalogResults] = useState<Array<{ ean: string; name: string; brand?: string | null; category?: string | null; quantity?: number | null; unit?: string | null }>>([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [catalogError, setCatalogError] = useState("");
   const [category, setCategory] = useState("Todas");
   const [draft, setDraft] = useState({ name: "", category: categories[0] ?? "Alimentos", business: "", postalCode, price: "", sourceUrl: "" });
   const [showPublish, setShowPublish] = useState(false);
@@ -120,6 +124,20 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
     }
   }
 
+  async function searchBasketCatalog(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (country !== "AR") return;
+    if (catalogQuery.trim().length < 2) { setCatalogError("Escribí al menos 2 caracteres."); return; }
+    setCatalogLoading(true); setCatalogError("");
+    try {
+      const response = await fetch("/api/comparator/argentina/basket/search?q=" + encodeURIComponent(catalogQuery.trim()), { cache: "no-store" });
+      const data = await response.json() as { error?: string; results?: Array<{ ean: string; name: string; brand?: string | null; category?: string | null; quantity?: number | null; unit?: string | null }> };
+      if (!response.ok) throw new Error(data.error || "No se pudo buscar el catálogo.");
+      setCatalogResults(data.results ?? []);
+      if (!data.results?.length) setCatalogError("No encontramos coincidencias en la canasta de referencia. Probá con el código EAN.");
+    } catch (error) { setCatalogError(error instanceof Error ? error.message : "No se pudo consultar el catálogo."); }
+    finally { setCatalogLoading(false); }
+  }
   function publishProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const price = Number(draft.price.replace(",", "."));
@@ -152,6 +170,16 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
         <input aria-label="Código de barras EAN" inputMode="numeric" maxLength={14} value={ean} onChange={(event) => setEan(event.target.value.replace(/\D/g, "").slice(0, 14))} placeholder="Código de barras (EAN)" />
         <button className={styles.primaryButton} type="submit" disabled={loadingPrices || country !== "AR"}>{loadingPrices ? "Consultando…" : "Buscar precios SEPA"}</button>
       </form>
+      <form className={styles.marketSearchRow} onSubmit={searchBasketCatalog}>
+        <input aria-label="Buscar producto por nombre" value={catalogQuery} onChange={(event) => setCatalogQuery(event.target.value)} placeholder="Buscar por nombre (catálogo de canasta)…" />
+        <button className={styles.secondaryButton} type="submit" disabled={catalogLoading || country !== "AR"}>{catalogLoading ? "Buscando…" : "Buscar producto"}</button>
+      </form>
+      {catalogError && <p className={styles.marketIntegrationNote} role="status">{catalogError}</p>}
+      {catalogResults.length > 0 && <div className={styles.searchResults}>
+        {catalogResults.map((item) => <button type="button" key={item.ean} onClick={() => { setEan(item.ean); setCatalogQuery(item.name); setCatalogResults([]); setSearch(item.name); }}>
+          <span>{item.name}{item.brand ? " · " + item.brand : ""}</span><small>{item.category || "Canasta"} · EAN {item.ean}</small><b>Usar EAN</b>
+        </button>)}
+      </div>}
       {country !== "AR" && <p className={styles.marketIntegrationNote}>La fuente SEPA corresponde a Argentina. Para este país, Mercado mantiene disponibles las publicaciones manuales; se podrán sumar fuentes locales verificadas.</p>}
       <div className={styles.marketSearchRow}>
         <input aria-label="Filtrar resultados del mercado" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Filtrar producto o negocio…" />
