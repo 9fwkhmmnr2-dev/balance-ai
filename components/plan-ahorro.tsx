@@ -197,7 +197,7 @@ export default function PlanAhorro() {
               country={country}
               region={region}
             />
-            {isPlus && <section className={styles.panel}><p className={styles.eyebrow}>FINANCE PLUS</p><h2>VERA AGENT</h2><p className={styles.helper}>La automatización avanzada, el seguimiento periódico y las alertas se habilitarán cuando estén conectados la persistencia, los proveedores autorizados y el motor de VERA AGENT. Por ahora no se simulan como activos.</p></section>}
+
           </>
         )}
       </main>
