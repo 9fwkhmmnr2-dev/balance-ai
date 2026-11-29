@@ -10,14 +10,15 @@ import "../../components/financial-goals.css";
 import "../operaciones/operaciones.css";
 import "./planificacion.css";
 
-type PlanningTab = "goals" | "actions";
+type PlanningTab = "goals" | "simulator" | "copilot";
 
 function PlanningContent() {
   const [activeTab, setActiveTab] = useState<PlanningTab>("goals");
 
   useEffect(() => {
     const section = new URLSearchParams(window.location.search).get("section");
-    if (section === "acciones") setActiveTab("actions");
+    if (section === "acciones" || section === "simulador") setActiveTab("simulator");
+    if (section === "vera" || section === "copiloto") setActiveTab("copilot");
   }, []);
 
   return (
@@ -39,23 +40,29 @@ function PlanningContent() {
         <header className="planning-heading">
           <p className="planning-eyebrow">FINANCE.TRACK</p>
           <h1>Planificación</h1>
-          <p>Organizá tus metas y los planes que te ayudan a avanzar, desde un solo lugar.</p>
+          <p>Definí tus objetivos, probá decisiones y analizá alternativas antes de actuar.</p>
         </header>
 
         <div className="planning-tabs" role="tablist" aria-label="Secciones de planificación">
-          <button type="button" role="tab" aria-selected={activeTab === "goals"} className={activeTab === "goals" ? "active" : ""} onClick={() => setActiveTab("goals")}>
+          <button type="button" role="tab" id="planning-tab-goals" aria-controls="planning-panel-goals" aria-selected={activeTab === "goals"} className={activeTab === "goals" ? "active" : ""} onClick={() => setActiveTab("goals")}>
             Objetivos <span>Metas y progreso</span>
           </button>
-          <button type="button" role="tab" aria-selected={activeTab === "actions"} className={activeTab === "actions" ? "active" : ""} onClick={() => setActiveTab("actions")}>
-            VERA GOLD <span>Operaciones inteligentes</span>
+          <button type="button" role="tab" id="planning-tab-simulator" aria-controls="planning-panel-simulator" aria-selected={activeTab === "simulator"} className={activeTab === "simulator" ? "active" : ""} onClick={() => setActiveTab("simulator")}>
+            Simulador <span>Operaciones y escenarios</span>
+          </button>
+          <button type="button" role="tab" id="planning-tab-copilot" aria-controls="planning-panel-copilot" aria-selected={activeTab === "copilot"} className={activeTab === "copilot" ? "active" : ""} onClick={() => setActiveTab("copilot")}>
+            VERA GOLD <span>Copiloto financiero</span>
           </button>
         </div>
 
-        <section className="planning-panel" role="tabpanel">
-          {activeTab === "goals" ? <FinancialGoalsView embedded /> : <OperationsContent embedded />}
+        <section id="planning-panel-goals" className="planning-panel" role="tabpanel" aria-labelledby="planning-tab-goals" hidden={activeTab !== "goals"}>
+          <FinancialGoalsView embedded />
+        </section>
+        <section id="planning-panel-simulator" className="planning-panel" role="tabpanel" aria-labelledby={activeTab === "copilot" ? "planning-tab-copilot" : "planning-tab-simulator"} hidden={activeTab === "goals"}>
+          <OperationsContent embedded section={activeTab === "copilot" ? "copilot" : "simulator"} />
         </section>
 
-        <p className="planning-future-note">Esta sección se ampliará con simulaciones, seguimiento y replanificación. VERA podrá proponer ajustes, pero cada decisión seguirá bajo tu control.</p>
+        <p className="planning-future-note">El simulador trabaja con escenarios hipotéticos y no modifica tus cuentas. VERA GOLD analiza y recomienda; toda operación real requiere tu aprobación explícita.</p>
       </main>
     </div>
   );
