@@ -199,6 +199,7 @@ export default function VeraSavingsMode() {
                 {hasBudget && items.length > pricedItems && <p className={styles.disclaimer}>Este saldo es parcial: {items.length - pricedItems} producto(s) todavía no tienen precio. El resultado final puede cambiar.</p>}
                 {hasBudget && items.length > 0 && pricedItems === items.length && <p className={styles.disclaimer}>Saldo calculado con todos los precios que cargaste. Es una estimación, no una cotización de comercios.</p>}
                 {!hasBudget && <p className={styles.disclaimer}>Definí un presupuesto para calcular automáticamente cuánto te quedaría.</p>}
+                <p className={styles.disclaimer}>Los precios que cargás son referencias tuyas, no cotizaciones actuales ni ofertas verificadas. Moneda: ARS.</p>
               </div>
               <form className={styles.addForm} onSubmit={addItem}>
                 <label className={styles.fieldWide}>Producto
