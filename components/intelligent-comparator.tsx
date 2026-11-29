@@ -38,9 +38,10 @@ function formatDate(date: string) {
   return parts[2] + "/" + parts[1] + "/" + parts[0];
 }
 
-type IntelligentComparatorProps = { initialBasket?: Array<{ name: string; quantity: number }> };
+type LivePriceResult = { source: string; ean: string; product: { nombre?: string; marca?: string; cantidad?: number; unidad?: string } | null; region: string; date: string; prices: Array<{ store: string; price: number; regularPrice: number | null; promotion: string | null; change7d: number | null; min90d: number | null }> };
+type IntelligentComparatorProps = { initialBasket?: Array<{ name: string; quantity: number }>; country?: string; region?: string };
 
-export default function IntelligentComparator({ initialBasket = [] }: IntelligentComparatorProps) {
+export default function IntelligentComparator({ initialBasket = [], country = "AR", region = "NACIONAL" }: IntelligentComparatorProps) {
   const [mode, setMode] = useState<SearchMode>("product");
   const [product, setProduct] = useState("");
   const [basket, setBasket] = useState("");
@@ -52,6 +53,10 @@ export default function IntelligentComparator({ initialBasket = [] }: Intelligen
   const [searched, setSearched] = useState(false);
   const [selectedBasket, setSelectedBasket] = useState<Record<number, string>>({});
   const [fileName, setFileName] = useState("");
+  const [liveEan, setLiveEan] = useState("");
+  const [liveLoading, setLiveLoading] = useState(false);
+  const [liveError, setLiveError] = useState("");
+  const [liveResult, setLiveResult] = useState<LivePriceResult | null>(null);
 
   useEffect(() => {
     setBasket(initialBasket.map((item) => item.name).join("\n"));
@@ -84,6 +89,30 @@ export default function IntelligentComparator({ initialBasket = [] }: Intelligen
     return { shop, total, covered };
   });
   const ageDays = dataset ? dateAgeDays(dataset.sourceDate) : Number.POSITIVE_INFINITY;
+
+  async function lookupLivePrice(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (country !== "AR") return;
+    const code = liveEan.trim();
+    if (!/^\\d{8,14}$/.test(code)) {
+      setLiveError("Ingresá un código de barras EAN válido (8 a 14 dígitos).");
+      setLiveResult(null);
+      return;
+    }
+    setLiveLoading(true);
+    setLiveError("");
+    setLiveResult(null);
+    try {
+      const response = await fetch(`/api/comparator/argentina/sku/${code}?region=${encodeURIComponent(region || "NACIONAL")}`, { cache: "no-store" });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data?.error || "No se pudo consultar el precio.");
+      setLiveResult(data as LivePriceResult);
+    } catch (error) {
+      setLiveError(error instanceof Error ? error.message : "No se pudo consultar la fuente.");
+    } finally {
+      setLiveLoading(false);
+    }
+  }
   const stale = ageDays > 2;
 
   async function loadFile(event: ChangeEvent<HTMLInputElement>) {
@@ -160,6 +189,27 @@ export default function IntelligentComparator({ initialBasket = [] }: Intelligen
           <p>Compará el mismo producto entre supermercados por código de barras, revisá alternativas por separado y estimá el subtotal de tu lista según la cobertura real.</p>
         </section>
 
+        <section className={styles.searchCard} aria-labelledby="automatic-title">
+          <div className={styles.cardHeading}>
+            <div><span className={styles.step}>01 / COMPARACIÓN AUTOMÁTICA</span><h2 id="automatic-title">Consultá precios sin cargar archivos</h2></div>
+            <span className={styles.status}>{country === "AR" ? "SEPA · Argentina" : "Fuente pendiente"}</span>
+          </div>
+          {country === "AR" ? <>
+            <p className={styles.importDescription}>Ingresá el código de barras del producto. Consultamos automáticamente precios publicados en SEPA a través de Superprecios Claros, con fecha y región de los datos.</p>
+            <form className={styles.liveLookupForm} onSubmit={lookupLivePrice}>
+              <label className={styles.field}><span>Código de barras (EAN)</span><input inputMode="numeric" value={liveEan} onChange={(event) => setLiveEan(event.target.value.replace(/\\D/g, "").slice(0,14))} placeholder="Ej. 7790139101169" maxLength={14} required /></label>
+              <button className={styles.submit} type="submit" disabled={liveLoading}>{liveLoading ? "Consultando precios…" : "Buscar precios"}</button>
+            </form>
+            {liveError && <p className={styles.warning} role="status">{liveError}</p>}
+            {liveResult && <div className={styles.liveResult}>
+              <div className={styles.liveProductHeading}><div><strong>{liveResult.product?.nombre || "Producto " + liveResult.ean}</strong><span>{liveResult.product?.marca || "Marca no informada"} · EAN {liveResult.ean}</span></div><span>{formatDate(liveResult.date)}</span></div>
+              <div className={styles.livePriceGrid}>{liveResult.prices.map((price) => <article className={styles.livePriceCard} key={price.store}><span>{price.store}</span><strong>{money.format(price.price)}</strong>{price.promotion && <small>{price.promotion}</small>}{price.change7d !== null && <small>Variación 7 días: {price.change7d.toFixed(1)}%</small>}</article>)}</div>
+              <p className={styles.privacyNote}>Fuente: {liveResult.source} · Región: {liveResult.region} · Datos del {formatDate(liveResult.date)}. El precio publicado puede diferir del precio final en sucursal.</p>
+            </div>}
+          </> : <p className={styles.importDescription}>Todavía no hay una fuente automática verificada para este país. No mostraremos precios de otro mercado como si fueran locales. La selección de productos y la lista siguen disponibles.</p>}
+        </section>
+        <details className={styles.legacyDetails}>
+          <summary>Fuente manual alternativa (opcional)</summary>
         <section className={styles.importCard} aria-labelledby="import-title">
           <div className={styles.cardHeading}>
             <div><span className={styles.step}>01 / DATOS DE PRECIOS</span><h2 id="import-title">Cargá un archivo de precios</h2></div>
@@ -190,6 +240,7 @@ export default function IntelligentComparator({ initialBasket = [] }: Intelligen
           <p className={styles.privacyNote}>Fuente: La Canasta · uso libre declarado por la fuente; atribución a La Canasta. La licencia CC BY 4.0 está explicitada para el archivo histórico. Precios online, principalmente del Gran Buenos Aires.</p>
           {notice && <p className={styles.notice} role="status">{notice}</p>}
         </section>
+        </details>
 
         <section className={styles.searchCard} aria-labelledby="search-title">
           <div className={styles.cardHeading}>
