@@ -76,6 +76,54 @@ La especificación técnica disponible es de 2020 y debe cotejarse con la metada
 
 No consumir el HTML de Precios Claros como si fuera una API pública ni automatizar el sitio mediante scraping.
 
+### 3.1.2 La Canasta — candidata prioritaria independiente
+
+**Estado: candidata prioritaria; auditoría inicial favorable, pero parser e integración todavía pendientes.**
+
+Comprobaciones públicas realizadas el 29/11/2026:
+- El sitio declara recolección diaria de más de 20.000 precios online en cinco cadenas: Carrefour, Jumbo, ChangoMás, Día y Coto. El índice utiliza 1.018 productos de 45 tipos básicos en cuatro cadenas; Coto se recolecta pero no entra al índice por problemas de precios viejos.
+- La metodología informa que la canasta contiene productos con código de barras y que los precios sin stock o considerados dudosos se excluyen, sin inventarlos.
+- La página publica un CSV comprimido de precios diarios y declara que los datos son de uso libre. La descarga del CSV desde el navegador de investigación no permitió inspeccionar su contenido por el tipo de respuesta; por eso todavía no confirmamos nombres exactos de columnas, campos de sucursal, CP ni granularidad geográfica.
+- La página de metodología declara licencia CC BY 4.0 para el ZIP histórico y los datos publicados. Conservar atribución a La Canasta y validar que el recurso concreto utilizado esté cubierto por esa licencia.
+- La cobertura es de precios online de grandes cadenas, principalmente del Gran Buenos Aires. No asumir cobertura nacional ni precios de sucursal física.
+- La metodología advierte que el campo `list_price` de Jumbo no es confiable y no debe usarse.
+
+**Pruebas obligatorias antes del conector:**
+1. Obtener y revisar una muestra real del CSV diario comprimido y su diccionario de columnas.
+2. Confirmar que cada fila incluya producto/EAN, cadena, precio, presentación y fecha; identificar qué campos de sucursal/zona existen realmente.
+3. Comparar una muestra de registros contra la página pública de La Canasta y contra el comercio de origen, sin scraping automatizado.
+4. Medir cobertura real por producto y cadena; no extrapolar la canasta de 1.018 productos a todo el catálogo.
+5. Aplicar la licencia CC BY 4.0 y atribución visible.
+6. Implementar controles específicos para precios faltantes, stock, anomalías y el campo Jumbo `list_price`.
+
+La Canasta puede ser una fuente de precios online complementaria independiente de SEPA. No debe confundirse su índice agregado con una cotización individual ni atribuirle cobertura por sucursal si el CSV no la contiene.
+
+### 3.1.3 Cuánto Cuesta / buscaprecios.online — fuente derivada de SEPA
+
+**Estado: candidata secundaria para contraste y cobertura agregada; no es una medición independiente.**
+
+La página de datos abiertos declara:
+- Licencia Creative Commons Atribución 4.0 y obligación de citar “Cuánto Cuesta / buscaprecios.online”.
+- Archivos JSON y CSV con resúmenes, ciudades, cadenas, productos, anomalías e histórico.
+- Campos agregados por ciudad y cadena, y detalle por EAN con mediana nacional, mínimo y máximo por ciudad/cadena.
+- Los precios de origen son los informados al SEPA; el procesamiento lo realiza buscaprecios.online.
+- Última corrida visible al 29/11/2026: 15/11/2026.
+
+**Uso posible:** contraste de agregados, detección de anomalías y referencia histórica cuando la fecha sea adecuada. No utilizar esos agregados como si fueran cotizaciones de una sucursal concreta ni mostrar la última corrida como precio actual. Verificar cada archivo, timestamp y origen antes de consumirlo.
+
+### 3.1.4 Superprecios Claros y Ofertómetro — procesadores secundarios de SEPA
+
+**Estado: auditoría pendiente; no contar como fuentes independientes.**
+
+Son proyectos que procesan o redistribuyen datos derivados de SEPA. Antes de cualquier uso:
+- confirmar procedencia y fecha de cada lote;
+- comprobar licencia del dataset y del código por separado;
+- verificar estabilidad, API, límites y permisos de uso comercial;
+- contrastar registros con la fuente original;
+- etiquetar siempre la procedencia SEPA y evitar duplicar observaciones.
+
+No sumar sus resultados como votos o mediciones independientes al ranking de precios.
+
 ### 3.2 Marketplaces — fuente condicionada
 
 **Estado: no habilitada para integración de comparación hasta validar autorización específica.**
