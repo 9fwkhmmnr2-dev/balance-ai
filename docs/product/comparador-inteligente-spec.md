@@ -1,6 +1,6 @@
 # FINANCE.TRACK — Comparador inteligente: especificación técnica
 
-**Estado:** diseño técnico inicial; no hay integración de precios implementada.
+**Estado:** beta funcional con carga manual de La Canasta; no hay actualización automática ni persistencia.
 **Rama de trabajo:** `feature/finance-plus-unification`.
 **Alcance confirmado:** supermercados + marketplaces; zona ingresada manualmente como localidad o código postal.
 **Decisión de producto:** comparación esencial disponible en todos los planes, incluido Free. Las capacidades avanzadas de VERA, historial ampliado y análisis profundo pueden diferenciar Premium, pero no bloquear la comparación básica.
@@ -78,13 +78,13 @@ No consumir el HTML de Precios Claros como si fuera una API pública ni automati
 
 ### 3.1.2 La Canasta — candidata prioritaria independiente
 
-**Estado: muestra CSV inspeccionada y validador local implementado; integración en la aplicación todavía pendiente.**
+**Estado: beta funcional con carga manual de CSV/GZ en el navegador; no hay conector automático ni persistencia.**
 
 Comprobaciones públicas realizadas el 29/11/2026:
 - El sitio declara recolección diaria de más de 20.000 precios online en cinco cadenas: Carrefour, Jumbo, ChangoMás, Día y Coto. El índice utiliza 1.018 productos de 45 tipos básicos en cuatro cadenas; Coto se recolecta pero no entra al índice por problemas de precios viejos.
 - La metodología informa que la canasta contiene productos con código de barras y que los precios sin stock o considerados dudosos se excluyen, sin inventarlos.
 - La página publica un CSV comprimido de precios diarios y declara que los datos son de uso libre. La descarga del CSV desde el navegador de investigación no permitió inspeccionar su contenido por el tipo de respuesta; por eso todavía no confirmamos nombres exactos de columnas, campos de sucursal, CP ni granularidad geográfica.
-- La página de metodología declara licencia CC BY 4.0 para el ZIP histórico y los datos publicados. Conservar atribución a La Canasta y validar que el recurso concreto utilizado esté cubierto por esa licencia.
+- La metodología declara uso libre para los archivos y explicita CC BY 4.0 para el ZIP histórico; la página ofrece además el CSV diario comprimido. La beta atribuye los datos a La Canasta. Antes de automatizar, almacenar o redistribuir, confirmar el alcance de la licencia aplicable al CSV diario.
 - La cobertura es de precios online de grandes cadenas, principalmente del Gran Buenos Aires. No asumir cobertura nacional ni precios de sucursal física.
 - La metodología advierte que el campo `list_price` de Jumbo no es confiable y no debe usarse.
 
@@ -163,7 +163,7 @@ Diseño inicial:
 - Tarjetas de fuente y estado para explicar qué proveedores están validados.
 - Cada resultado futuro mostrará producto/presentación, comercio/vendedor, precio, unidad normalizada, envío conocido, fuente, fecha y enlace.
 
-La interfaz actualmente es una maqueta funcional de navegación y entrada local: no consulta precios, no crea búsquedas remotas ni almacena listas. El mensaje de estado debe dejarlo claro.
+La beta permite cargar manualmente el CSV/GZ diario de La Canasta, descomprimirlo y procesarlo en el navegador. Compara EAN válidos entre Carrefour, Jumbo, ChangoMás y Día; separa resultados de una sola cadena y filas sin EAN; permite elegir coincidencias por EAN para listas de hasta 30 productos y calcula subtotales con cobertura visible. El archivo no se sube ni se persiste. No hay actualización automática, filtro geográfico, cálculo de precio unitario, envío ni marketplaces. La carga y las limitaciones deben quedar visibles.
 
 ## 5. Arquitectura lógica
 
