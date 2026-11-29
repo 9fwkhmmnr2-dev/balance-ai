@@ -1,0 +1,275 @@
+"use client";
+
+import { useMemo, useState, type FormEvent } from "react";
+import styles from "./plan-ahorro.module.css";
+
+type ShoppingItem = {
+  id: number;
+  name: string;
+  quantity: number;
+  unit: string;
+  checked: boolean;
+  ean?: string;
+};
+type PricedItem = {
+  id: number;
+  name: string;
+  quantity: number;
+  unit: string;
+  ean?: string;
+  store: string;
+  unitPrice: number;
+  sourceUrl: string;
+  lineTotal: number;
+};
+type BasketSnapshot = {
+  id: string;
+  name: string;
+  createdAt: string;
+  currency: string;
+  items: PricedItem[];
+  total: number;
+};
+type PriceDraft = { store: string; price: string; sourceUrl: string };
+type Props = {
+  initialItems: ShoppingItem[];
+  categories: string[];
+  budget: string;
+  currency: string;
+  frequency: string;
+  isPlus: boolean;
+};
+
+const suggestions: Record<string, string[]> = {
+  Alimentos: ["Leche", "Arroz", "Fideos", "Aceite", "Harina", "Huevos", "Pan", "Yogur", "Queso", "Frutas", "Verduras"],
+  Bebidas: ["Agua", "Jugo", "Gaseosa", "Café", "Té"],
+  Limpieza: ["Detergente", "Lavandina", "Jabón para ropa", "Suavizante", "Limpiador multiuso", "Esponjas"],
+  Higiene: ["Jabón", "Shampoo", "Pasta dental", "Papel higiénico", "Desodorante"],
+  Mascotas: ["Alimento para perro", "Alimento para gato", "Piedras sanitarias"],
+  Otros: ["Pilas", "Bolsas", "Servilletas"],
+};
+
+function parseAmount(value: string): number | null {
+  const clean = value.trim().replace(/[^0-9,.-]/g, "");
+  if (!clean) return null;
+  let normalized = clean;
+  if (clean.includes(",") && clean.includes(".")) normalized = clean.replace(/\./g, "").replace(",", ".");
+  else if (clean.includes(",")) normalized = clean.replace(",", ".");
+  else if (/\.\d{3}$/.test(clean)) normalized = clean.replace(/\./g, "");
+  const amount = Number(normalized);
+  return Number.isFinite(amount) && amount >= 0 ? amount : null;
+}
+
+function money(value: number, currency: string) {
+  try {
+    return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
+  } catch {
+    return value.toLocaleString("es-AR", { maximumFractionDigits: 2 }) + " " + currency;
+  }
+}
+
+function monthlyMultiplier(frequency: string) {
+  if (frequency === "Semanal") return 4.33;
+  if (frequency === "Quincenal") return 2.17;
+  return 1;
+}
+
+function sameBasketContents(a: BasketSnapshot, b: BasketSnapshot) {
+  const key = (items: PricedItem[]) => items.map((item) => item.name.trim().toLowerCase() + "|" + item.quantity + "|" + item.unit).sort().join(";");
+  return a.currency === b.currency && key(a.items) === key(b.items);
+}
+
+export default function PlanAhorroWorkspace({ initialItems, categories, budget, currency, frequency, isPlus }: Props) {
+  const [items, setItems] = useState<ShoppingItem[]>(initialItems);
+  const [query, setQuery] = useState("");
+  const [newItem, setNewItem] = useState("");
+  const [newQuantity, setNewQuantity] = useState("1");
+  const [priceDrafts, setPriceDrafts] = useState<Record<number, PriceDraft>>({});
+  const [basketName, setBasketName] = useState("Canasta nueva");
+  const [baskets, setBaskets] = useState<BasketSnapshot[]>([]);
+  const [months, setMonths] = useState(1);
+  const [basketOpen, setBasketOpen] = useState(false);
+  const [error, setError] = useState("");
+
+  const budgetValue = parseAmount(budget);
+  const monthlyFactor = monthlyMultiplier(frequency);
+  const filteredSuggestions = useMemo(() => {
+    const all = categories.flatMap((category) => (suggestions[category] ?? []).map((name) => ({ category, name })));
+    const normalized = query.trim().toLocaleLowerCase("es");
+    return all.filter((item) => !normalized || item.name.toLocaleLowerCase("es").includes(normalized))
+      .filter((item) => !items.some((saved) => saved.name.toLocaleLowerCase("es") === item.name.toLocaleLowerCase("es")))
+      .slice(0, 18);
+  }, [categories, query, items]);
+
+  const selectedForBasket = items.filter((item) => item.selected);
+  const draftTotal = selectedForBasket.reduce((sum, item) => {
+    const amount = parseAmount(priceDrafts[item.id]?.price ?? "");
+    return sum + (amount ?? 0) * item.quantity;
+  }, 0);
+  const draftComplete = selectedForBasket.length > 0 && selectedForBasket.every((item) => {
+    const draft = priceDrafts[item.id];
+    return Boolean(draft?.store.trim()) && parseAmount(draft?.price ?? "") !== null;
+  });
+
+  function addItem(name: string, quantity = 1) {
+    const trimmed = name.trim();
+    if (!trimmed || items.some((item) => item.name.toLocaleLowerCase("es") === trimmed.toLocaleLowerCase("es"))) return;
+    setItems((current) => [...current, { id: Date.now() + current.length, name: trimmed, quantity, unit: "unidad", checked: false }]);
+    setQuery("");
+    setNewItem("");
+  }
+
+  function addCustom(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const quantity = Number(newQuantity);
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) return;
+    addItem(newItem, quantity);
+    setNewQuantity("1");
+  }
+
+  function updateItem(id: number, patch: Partial<ShoppingItem>) {
+    setItems((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
+  }
+
+  function toggleBasketSelection(item: ShoppingItem) {
+    const next = !item.selected;
+    updateItem(item.id, { selected: next });
+    if (next && !priceDrafts[item.id]) {
+      setPriceDrafts((current) => ({ ...current, [item.id]: { store: "", price: "", sourceUrl: "" } }));
+    }
+  }
+
+  function saveBasket() {
+    if (!draftComplete) {
+      setError("Completá el comercio y el precio de cada producto seleccionado.");
+      return;
+    }
+    if (!isPlus && baskets.length >= 2) {
+      setError("El plan Free permite guardar hasta 2 canastas. Eliminá una para crear otra.");
+      return;
+    }
+    const snapshotItems: PricedItem[] = selectedForBasket.map((item) => {
+      const draft = priceDrafts[item.id];
+      const unitPrice = parseAmount(draft.price) ?? 0;
+      return {
+        id: item.id,
+        name: item.name,
+        quantity: item.quantity,
+        unit: item.unit,
+        ean: item.ean,
+        store: draft.store.trim(),
+        unitPrice,
+        sourceUrl: draft.sourceUrl.trim(),
+        lineTotal: unitPrice * item.quantity,
+      };
+    });
+    const total = snapshotItems.reduce((sum, item) => sum + item.lineTotal, 0);
+    setBaskets((current) => [{
+      id: crypto.randomUUID(),
+      name: basketName.trim() || "Canasta " + (current.length + 1),
+      createdAt: new Date().toISOString(),
+      currency,
+      items: snapshotItems,
+      total,
+    }, ...current]);
+    setItems((current) => current.map((item) => ({ ...item, selected: false })));
+    setBasketName("Canasta nueva");
+    setBasketOpen(false);
+    setError("");
+  }
+
+  const comparableBaskets = baskets.length > 1 && baskets.every((basket) => sameBasketContents(baskets[0], basket));
+  const recommendedBasket = comparableBaskets ? [...baskets].sort((a, b) => a.total - b.total)[0] : null;
+  const activeBasket = baskets[0] ?? null;
+  const perPurchaseDifference = activeBasket && budgetValue !== null ? budgetValue - activeBasket.total : null;
+  const monthlyDifference = perPurchaseDifference === null ? null : perPurchaseDifference * monthlyFactor;
+  const projectedDifference = monthlyDifference === null ? null : monthlyDifference * months;
+
+  return (
+    <>
+      <section className={styles.panel}>
+        <div className={styles.panelHeading}>
+          <div><p className={styles.eyebrow}>PRODUCTOS</p><h2>Buscá y agregá a tu lista</h2></div>
+          <span className={styles.counter}>{items.length} productos</span>
+        </div>
+        <div className={styles.productSearch}>
+          <span aria-hidden="true">⌕</span>
+          <input aria-label="Buscar productos" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar leche, arroz, detergente…" />
+          {query && <button type="button" onClick={() => setQuery("")} aria-label="Limpiar búsqueda">×</button>}
+        </div>
+        {(query || filteredSuggestions.length > 0) && <div className={styles.searchResults}>
+          {filteredSuggestions.map((item) => <button type="button" key={item.category + item.name} onClick={() => addItem(item.name)}><span>{item.name}</span><small>{item.category}</small><b>+</b></button>)}
+          {query.trim() && !filteredSuggestions.length && <p>No hay sugerencias. Podés agregar el producto manualmente.</p>}
+        </div>}
+        <form className={styles.addRow} onSubmit={addCustom}>
+          <input value={newItem} onChange={(event) => setNewItem(event.target.value)} placeholder="Agregar otro producto" maxLength={100} required />
+          <input aria-label="Cantidad inicial" type="number" min="1" max="999" value={newQuantity} onChange={(event) => setNewQuantity(event.target.value)} />
+          <button className={styles.secondaryButton} type="submit">Agregar</button>
+        </form>
+      </section>
+
+      <section className={styles.panel}>
+        <div className={styles.panelHeading}>
+          <div><p className={styles.eyebrow}>LISTA DE COMPRAS</p><h2>Lo que necesitás comprar</h2></div>
+          <span className={styles.counter}>{items.filter((item) => item.checked).length}/{items.length} comprados</span>
+        </div>
+        {items.length ? <ul className={styles.shoppingList}>
+          {items.map((item) => <li key={item.id} className={item.checked ? styles.checkedItem : ""}>
+            <div className={styles.shoppingRowMain}>
+              <button type="button" className={item.checked ? styles.checkToggleActive : styles.checkToggle} aria-pressed={Boolean(item.checked)} aria-label={(item.checked ? "Desmarcar " : "Marcar ") + item.name} onClick={() => updateItem(item.id, { checked: !item.checked })}>{item.checked ? "✓" : ""}</button>
+              <input aria-label={"Producto " + item.name} value={item.name} onChange={(event) => updateItem(item.id, { name: event.target.value })} />
+            </div>
+            <div className={styles.shoppingItemControls}>
+              <input aria-label={"Cantidad de " + item.name} type="number" min="1" max="999" value={item.quantity} onChange={(event) => updateItem(item.id, { quantity: Math.max(1, Number(event.target.value) || 1) })} />
+              <select aria-label={"Unidad de " + item.name} value={item.unit} onChange={(event) => updateItem(item.id, { unit: event.target.value })}><option>unidad</option><option>kg</option><option>g</option><option>litro</option><option>ml</option><option>paquete</option><option>docena</option></select>
+              <button type="button" className={item.selected ? styles.selectedButton : styles.textButton} onClick={() => toggleBasketSelection(item)}>{item.selected ? "En canasta ✓" : "Sumar a canasta"}</button>
+              <button type="button" className={styles.textButton} onClick={() => setItems((current) => current.filter((entry) => entry.id !== item.id))}>Quitar</button>
+              <input aria-label={"EAN de " + item.name} inputMode="numeric" maxLength={14} placeholder="EAN" value={item.ean ?? ""} onChange={(event) => updateItem(item.id, { ean: event.target.value.replace(/\D/g, "").slice(0, 14) })} />
+            </div>
+          </li>)}
+        </ul> : <div className={styles.empty}>Buscá un producto arriba para empezar tu lista.</div>}
+        {selectedForBasket.length > 0 && <button type="button" className={styles.primaryButton} onClick={() => setBasketOpen(true)}>Preparar canasta · {selectedForBasket.length} productos</button>}
+      </section>
+
+      {basketOpen && <section className={styles.panel}>
+        <div className={styles.panelHeading}><div><p className={styles.eyebrow}>SIMULADOR</p><h2>Completá los precios</h2></div><button type="button" className={styles.textButton} onClick={() => setBasketOpen(false)}>Cerrar</button></div>
+        <label className={styles.basketNameField}>Nombre de la canasta<input value={basketName} onChange={(event) => setBasketName(event.target.value)} maxLength={60} /></label>
+        <p className={styles.helper}>Cargá el comercio y el precio que encontraste para cada producto. Se guardará una copia fija de esos importes.</p>
+        <div className={styles.priceEntryList}>
+          {selectedForBasket.map((item) => <article key={item.id}>
+            <div><strong>{item.name}</strong><small>{item.quantity} {item.unit}</small></div>
+            <input aria-label={"Comercio de " + item.name} placeholder="Comercio o marketplace" value={priceDrafts[item.id]?.store ?? ""} onChange={(event) => setPriceDrafts((current) => ({ ...current, [item.id]: { ...(current[item.id] ?? { store: "", price: "", sourceUrl: "" }), store: event.target.value } }))} />
+            <input aria-label={"Precio unitario de " + item.name} inputMode="decimal" placeholder="Precio unitario" value={priceDrafts[item.id]?.price ?? ""} onChange={(event) => setPriceDrafts((current) => ({ ...current, [item.id]: { ...(current[item.id] ?? { store: "", price: "", sourceUrl: "" }), price: event.target.value } }))} />
+            <input aria-label={"Enlace del precio de " + item.name} type="url" placeholder="Enlace (opcional)" value={priceDrafts[item.id]?.sourceUrl ?? ""} onChange={(event) => setPriceDrafts((current) => ({ ...current, [item.id]: { ...(current[item.id] ?? { store: "", price: "", sourceUrl: "" }), sourceUrl: event.target.value } }))} />
+          </article>)}
+        </div>
+        <div className={styles.basketDraftTotal}><span>Total de esta canasta</span><strong>{money(draftTotal, currency)}</strong></div>
+        {error && <p className={styles.errorMessage} role="alert">{error}</p>}
+        <button type="button" className={styles.primaryButton} onClick={saveBasket} disabled={!draftComplete || (!isPlus && baskets.length >= 2)}>Guardar canasta</button>
+        {!isPlus && <p className={styles.helper}>Free: {baskets.length}/2 canastas guardadas.</p>}
+      </section>}
+
+      {baskets.length > 0 && <section className={styles.panel}>
+        <div className={styles.panelHeading}><div><p className={styles.eyebrow}>CANASTAS GUARDADAS</p><h2>Compará tus simulaciones</h2></div><span className={styles.counter}>{baskets.length} {isPlus ? "guardadas" : "de 2"}</span></div>
+        {recommendedBasket && <div className={styles.recommendation}><strong>VERA · Alternativa de menor precio</strong><span>{recommendedBasket.name} · {money(recommendedBasket.total, currency)}</span><small>Los productos y cantidades coinciden en todas las canastas comparadas.</small></div>}
+        <div className={styles.savedBaskets}>
+          {baskets.map((basket) => <article key={basket.id}>
+            <div className={styles.savedBasketHeading}><div><strong>{basket.name}</strong><small>{new Date(basket.createdAt).toLocaleString("es-AR", { dateStyle: "medium", timeStyle: "short" })}</small></div><strong>{money(basket.total, basket.currency)}</strong></div>
+            <ul>{basket.items.map((item) => <li key={item.id}><span>{item.name} · {item.quantity} {item.unit} · {item.store}</span><strong>{money(item.lineTotal, basket.currency)}</strong></li>)}</ul>
+            <button type="button" className={styles.textButton} onClick={() => setBaskets((current) => current.filter((entry) => entry.id !== basket.id))}>Eliminar canasta</button>
+          </article>)}
+        </div>
+        {activeBasket && budgetValue !== null && <div className={styles.savingsPanel}>
+          <div className={styles.savingsMetrics}>
+            <div><small>Presupuesto por compra</small><strong>{money(budgetValue, currency)}</strong></div>
+            <div><small>Gasto de la canasta más reciente</small><strong>{money(activeBasket.total, currency)}</strong></div>
+            <div><small>{perPurchaseDifference !== null && perPurchaseDifference >= 0 ? "Disponible por compra" : "Exceso sobre presupuesto"}</small><strong className={perPurchaseDifference !== null && perPurchaseDifference >= 0 ? styles.positiveAmount : styles.negativeAmount}>{money(Math.abs(perPurchaseDifference ?? 0), currency)}</strong></div>
+          </div>
+          <label className={styles.monthProjection}>Proyectar durante <strong>{months} {months === 1 ? "mes" : "meses"}</strong><input type="range" min="1" max="12" step="1" value={months} onChange={(event) => setMonths(Number(event.target.value))} /></label>
+          <div className={styles.projectionResult}><small>Resultado acumulado estimado</small><strong className={projectedDifference !== null && projectedDifference >= 0 ? styles.positiveAmount : styles.negativeAmount}>{money(Math.abs(projectedDifference ?? 0), currency)}</strong><small>{projectedDifference !== null && projectedDifference >= 0 ? "Diferencia potencial frente al presupuesto" : "Exceso proyectado frente al presupuesto"}</small></div>
+          <p className={styles.helper}>Proyección aproximada según frecuencia {frequency.toLowerCase()}; supone que el presupuesto y el gasto se mantienen similares cada período.</p>
+        </div>}
+      </section>}
+    </>
+  );
+}
