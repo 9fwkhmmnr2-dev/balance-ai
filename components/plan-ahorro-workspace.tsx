@@ -41,6 +41,8 @@ type Props = {
   frequency: string;
   isPlus: boolean;
   postalCode: string;
+  country: string;
+  region: string;
 };
 
 const suggestions: Record<string, string[]> = {
@@ -82,7 +84,7 @@ function sameBasketContents(a: BasketSnapshot, b: BasketSnapshot) {
   return a.currency === b.currency && key(a.items) === key(b.items);
 }
 
-export default function PlanAhorroWorkspace({ initialItems, categories, budget, currency, frequency, isPlus, postalCode }: Props) {
+export default function PlanAhorroWorkspace({ initialItems, categories, budget, currency, frequency, isPlus, postalCode, country, region }: Props) {
   const [items, setItems] = useState<ShoppingItem[]>(initialItems);
   const [query, setQuery] = useState("");
   const [newItem, setNewItem] = useState("");
@@ -135,12 +137,13 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
     setItems((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
   }
 
-  function addMarketProduct(product: { name: string; price: number; business: string; sourceUrl?: string }) {
+  function addMarketProduct(product: { name: string; price: number; business: string; sourceUrl?: string; ean?: string }) {
     const existing = items.find((item) => item.name.toLocaleLowerCase("es") === product.name.toLocaleLowerCase("es"));
     const id = existing?.id ?? Date.now() + items.length;
-    if (!existing) setItems((current) => [...current, { id, name: product.name, quantity: 1, unit: "unidad", checked: false, selected: true }]);
+    if (!existing) setItems((current) => [...current, { id, name: product.name, quantity: 1, unit: "unidad", checked: false, selected: true, ean: product.ean }]);
     else updateItem(id, { selected: true });
     setPriceDrafts((current) => ({ ...current, [id]: { store: product.business, price: String(product.price), sourceUrl: product.sourceUrl ?? "" } }));
+    if (existing && product.ean) updateItem(id, { ean: product.ean });
     setBasketOpen(true);
   }
 
@@ -200,7 +203,7 @@ export default function PlanAhorroWorkspace({ initialItems, categories, budget, 
 
   return (
     <>
-      <PlanAhorroMarket categories={categories} currency={currency} postalCode={postalCode} onAddToBasket={addMarketProduct} />
+      <PlanAhorroMarket categories={categories} currency={currency} postalCode={postalCode} country={country} region={region} onAddToBasket={addMarketProduct} />
       <section className={styles.panel}>
         <div className={styles.panelHeading}>
           <div><p className={styles.eyebrow}>PRODUCTOS</p><h2>Buscá y agregá a tu lista</h2></div>
