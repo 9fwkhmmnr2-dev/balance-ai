@@ -196,6 +196,18 @@ export default function PlanAhorro() {
               postalCode={postalCode}
               country={country}
               region={region}
+              householdContext={{
+                householdSize,
+                members: members.map((member) => ({ label: member.label, ageBand: member.ageBand })),
+                counts,
+                memberMode,
+                avoid,
+                brands,
+                stores,
+                priorities,
+                substitutes,
+                replenishment,
+              }}
             />
 
           </>
