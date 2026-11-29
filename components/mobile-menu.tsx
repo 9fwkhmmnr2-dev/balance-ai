@@ -12,6 +12,7 @@ const navigation: Array<{ label: string; href: string; icon: NavigationIconName 
   { label: "Transferencias", href: "/transferencias", icon: "transfer" },
   { label: "Conversor", href: "/conversor", icon: "exchange" },
   { label: "Mercados", href: "/mercados", icon: "markets" },
+  { label: "Comparador", href: "/comparador", icon: "search" },
   { label: "VERA:AHORRO", href: "/finance-plus/ahorro", icon: "wallet" },
   { label: "FINANCE WRAPPED", href: "/wrapped", icon: "activity" },
   { label: "VERA IA", href: "/vera", icon: "vera" },
