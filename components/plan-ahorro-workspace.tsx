@@ -51,6 +51,7 @@ type HouseholdContext = {
   substitutes: string;
   replenishment: string;
 };
+// Contexto de configuración del hogar recibido desde Plan ahorro para el análisis contextual de VERA.
 type Props = {
   initialItems: ShoppingItem[];
   householdContext: HouseholdContext;
