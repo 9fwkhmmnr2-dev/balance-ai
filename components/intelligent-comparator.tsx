@@ -53,9 +53,8 @@ export default function IntelligentComparator({ initialBasket = "" }: Intelligen
   const [fileName, setFileName] = useState("");
 
   useEffect(() => {
-    if (!initialBasket.trim()) return;
     setBasket(initialBasket);
-    setMode("basket");
+    if (initialBasket.trim()) setMode("basket");
   }, [initialBasket]);
 
   const candidateMatches = useMemo(() => dataset && searched && product.trim()
