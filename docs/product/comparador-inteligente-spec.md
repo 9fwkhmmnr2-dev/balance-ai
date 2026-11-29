@@ -48,7 +48,8 @@ Hechos confirmados en fuentes oficiales:
 - Argentina.gob.ar enlaza una base de datos abiertos de precios SEPA y describe aproximadamente 12 millones de precios diarios.
 - Precios Claros explica que los comercios informan precios por punto de venta, incluyendo precio de lista y hasta dos promociones comunicadas.
 - Los datos son suministrados por comercios; el portal oficial aclara que el Gobierno no garantiza su veracidad. La interfaz debe usar la etiqueta **Informado por comercio (SEPA)**, no “precio verificado”.
-- Los términos del portal indican licencia Creative Commons Atribución 2.5 Argentina para sus contenidos. No asumir CC BY 4.0.
+- La ficha del dataset **Precios Claros - Base SEPA** en Datos Argentina declara **Creative Commons Attribution 4.0** para ese dataset.
+- Por separado, el sitio web Precios Claros declara **Creative Commons Atribución 2.5 Argentina** para el contenido de su propio portal. No confundir la licencia del dataset descargable con la del sitio web, y no reutilizar logos, imágenes o marcas de terceros sin autorización.
 - El portal permite ingresar dirección manualmente, pero el comparador de FINANCE.TRACK debe priorizar localidad/CP y no usar ubicación automática.
 
 **Pendiente antes de integrar:**
