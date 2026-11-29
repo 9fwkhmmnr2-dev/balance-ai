@@ -47,7 +47,7 @@ function PlanningContent() {
             Objetivos <span>Metas y progreso</span>
           </button>
           <button type="button" role="tab" aria-selected={activeTab === "actions"} className={activeTab === "actions" ? "active" : ""} onClick={() => setActiveTab("actions")}>
-            Planes de acción <span>Operaciones y seguimiento</span>
+            VERA GOLD <span>Operaciones inteligentes</span>
           </button>
         </div>
 
