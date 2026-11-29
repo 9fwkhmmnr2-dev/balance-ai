@@ -1,0 +1,211 @@
+# FINANCE.TRACK — Comparador inteligente: especificación técnica
+
+**Estado:** diseño técnico inicial; no hay integración de precios implementada.
+**Rama de trabajo:** `feature/finance-plus-unification`.
+**Alcance confirmado:** supermercados + marketplaces; zona ingresada manualmente como localidad o código postal.
+**Decisión de producto:** comparación esencial disponible en todos los planes, incluido Free. Las capacidades avanzadas de VERA, historial ampliado y análisis profundo pueden diferenciar Premium, pero no bloquear la comparación básica.
+
+## 1. Objetivo y límites
+
+Comparar precios de productos equivalentes y ayudar a estimar el costo de una compra. El sistema debe separar:
+- coincidencias exactas;
+- alternativas similares;
+- precios declarados por comercios;
+- publicaciones de marketplaces;
+- precios históricos o vencidos.
+
+No prometer cobertura universal. No inventar precio, stock, envío, promoción ni disponibilidad. No hacer scraping ni reutilizar contenido de proveedores fuera de sus permisos.
+
+## 2. Experiencia
+
+### 2.1 Comparar un producto
+Entrada: texto libre y, opcionalmente, EAN/GTIN.
+Salida:
+- coincidencias exactas en primer lugar;
+- sección separada **Alternativas similares**;
+- comercio/vendedor, presentación, precio, precio por unidad normalizada, envío si se conoce, moneda, fuente, fecha y enlace de origen;
+- advertencias por datos faltantes o desactualizados.
+
+### 2.2 Comparar mi lista
+Entrada: lista de Modo Ahorro y zona manual.
+Salida:
+- total de artículos con precio disponible por comercio;
+- cobertura (cantidad de artículos encontrados / total);
+- total comparable solo para artículos disponibles en todos los comercios incluidos;
+- estrategia de compra dividida solo cuando envío y demás costos conocidos permitan calcularla;
+- alternativas similares separadas y opt-in, nunca sustituidas silenciosamente.
+
+### 2.3 Zona
+Aceptar localidad o código postal escrito por el usuario. No solicitar GPS ni dirección exacta por defecto. La localidad/CP filtra cobertura regional cuando la fuente soporte ese nivel. Si una fuente exige dirección exacta para devolver resultados cercanos, no enviar una dirección inventada ni inferirla: omitir esa función o pedir una dirección solo en una futura experiencia con consentimiento explícito.
+
+## 3. Fuentes y estado de validación
+
+### 3.1 SEPA / Precios Claros — fuente prioritaria para supermercados
+
+**Estado: candidata prioritaria; acceso automatizado aún no validado.**
+
+Hechos confirmados en fuentes oficiales:
+- Argentina.gob.ar enlaza una base de datos abiertos de precios SEPA y describe aproximadamente 12 millones de precios diarios.
+- Precios Claros explica que los comercios informan precios por punto de venta, incluyendo precio de lista y hasta dos promociones comunicadas.
+- Los datos son suministrados por comercios; el portal oficial aclara que el Gobierno no garantiza su veracidad. La interfaz debe usar la etiqueta **Informado por comercio (SEPA)**, no “precio verificado”.
+- Los términos del portal indican licencia Creative Commons Atribución 2.5 Argentina para sus contenidos. No asumir CC BY 4.0.
+- El portal permite ingresar dirección manualmente, pero el comparador de FINANCE.TRACK debe priorizar localidad/CP y no usar ubicación automática.
+
+**Pendiente antes de integrar:**
+1. Obtener el recurso de datos desde el catálogo oficial y confirmar URL de descarga/API vigente.
+2. Inspeccionar archivos, esquema, codificación, separadores, tamaños y frecuencia real.
+3. Confirmar que la licencia y condiciones del dataset cubren el uso comercial, almacenamiento, transformación, redistribución de extractos y atribución dentro de FINANCE.TRACK.
+4. Medir cobertura geográfica y campos disponibles para sucursal, localidad, CP, EAN, presentación y promociones.
+5. Diseñar ingestión incremental y almacenamiento fuera de tablas transaccionales si el volumen lo exige.
+
+No consumir el HTML de Precios Claros como si fuera una API pública ni automatizar el sitio mediante scraping.
+
+### 3.2 Marketplaces — fuente condicionada
+
+**Estado: no habilitada para integración de comparación hasta validar autorización específica.**
+
+Mercado Libre tiene documentación oficial de APIs de búsqueda y publicaciones, pero sus términos de desarrollador limitan el uso del contenido a facilitar el uso de sus propios servicios y prohíben usos competitivos, scraping y almacenamiento/distribución fuera de los permisos. Un comparador transversal de precios podría entrar en conflicto con esas condiciones.
+
+Por lo tanto:
+- No implementar todavía un conector de Mercado Libre para comparar sus precios contra supermercados u otros marketplaces.
+- No crear ni solicitar credenciales para este uso.
+- Solo reconsiderar una integración si existe autorización escrita o una modalidad/contrato que permita expresamente comparación transversal, almacenamiento, presentación y enlaces.
+- Para otros marketplaces, revisar sus términos individualmente. Preferir feeds de afiliados/comercios o APIs con permiso explícito para comparación comercial.
+- Sin permiso claro, ofrecer enlace externo de búsqueda cuando sea adecuado, sin extraer ni republicar sus precios.
+
+### 3.3 Fuentes de terceros
+
+Servicios comunitarios o APIs que reempaquetan datos SEPA pueden acelerar pruebas, pero no son fuente oficial. Antes de usarlos hay que validar licencia del código y los datos, procedencia, fecha, estabilidad, límites, costos, continuidad y derecho de uso comercial. No serán dependencia crítica de producción en esta fase.
+
+## 4. Arquitectura lógica
+
+`UI → API interna → orquestador de fuentes → adaptadores autorizados → normalizador → motor de equivalencia → motor de comparación → respuesta`
+
+Módulos sugeridos:
+- `comparator-search`: valida la entrada y coordina búsquedas.
+- `comparator-providers`: interfaz común y adaptadores por fuente.
+- `comparator-normalization`: cantidades, unidades, moneda y atributos.
+- `comparator-matching`: coincidencia exacta y similitud.
+- `comparator-ranking`: ranking por precio unitario y costo total conocido.
+- `comparator-freshness`: antigüedad y vigencia.
+- `comparator-location`: localidad/CP manual y cobertura.
+- `comparator-audit`: procedencia y registro técnico de consultas.
+
+Los proveedores deben ser reemplazables. Ningún proveedor debe filtrar sus campos particulares hacia la interfaz sin normalización.
+
+## 5. Contrato normalizado de producto y precio
+
+Producto:
+- `canonical_id`
+- `ean_gtin` nullable
+- `name`, `brand`, `variant`
+- `net_quantity`, `unit`
+- `category`
+- `match_type`: `exact` | `similar` | `unknown`
+
+Observación de precio:
+- `provider_id`, `provider_record_id`
+- `merchant_name`, `store_name`, `seller_name`
+- `locality`, `postal_code` nullable
+- `price_amount`, `currency`
+- `list_price_amount` nullable
+- `promotion_price_amount` nullable
+- `promotion_conditions` nullable
+- `shipping_amount` nullable; `shipping_status`: `known` | `unknown` | `not_applicable`
+- `availability_status`: `available` | `unavailable` | `unknown`
+- `source_url`
+- `source_published_at` nullable
+- `observed_at`
+- `freshness_status`: `fresh` | `stale` | `unknown`
+- `provenance_label`
+
+No persistir más contenido externo del que permita la licencia del proveedor.
+
+## 6. Equivalencia y ranking
+
+Orden de confianza:
+1. EAN/GTIN exacto.
+2. Marca + línea/modelo + variante + presentación exactas.
+3. Atributos equivalentes con diferencias explícitas.
+4. Similitud textual como sugerencia, nunca como equivalencia afirmada.
+
+Precio unitario:
+`unit_price = price_amount / normalized_quantity`
+
+Comparar solo unidades compatibles (g/kg, ml/l, unidades). No mezclar unidades incompatibles ni ignorar packs, peso escurrido o contenido neto cuando la fuente los distinga.
+
+Resultados exactos y similares se muestran en grupos separados. Las alternativas no reemplazan el resultado exacto sin una acción explícita del usuario.
+
+## 7. Reglas de costo total
+
+- Precio de producto y envío se muestran por separado.
+- Sumar envío solo si está disponible y corresponde al carrito/zona.
+- No inferir envío gratis, impuestos, descuentos ni mínimos.
+- Una canasta con precios faltantes se etiqueta **comparación parcial**.
+- Mostrar cobertura junto al total.
+- No declarar “más barato” un comercio si los costos relevantes son desconocidos o si compara distinta cobertura sin aclararlo.
+- Las promociones condicionadas no se aplican automáticamente: mostrar requisitos y permitir que el usuario indique si cumple la condición.
+
+## 8. Persistencia propuesta — no migrar todavía
+
+Entidades candidatas:
+- `comparator_products`: catálogo normalizado.
+- `comparator_merchants`: comercios y vendedores.
+- `comparator_locations`: sucursales y cobertura geográfica.
+- `comparator_price_observations`: observaciones fechadas.
+- `comparator_promotions`: promociones y requisitos.
+- `comparator_provider_status`: licencia, cobertura, cadencia, límites y última sincronización.
+- `comparator_search_cache`: caché de consultas permitidas, con expiración.
+
+Antes de crear tablas:
+- inspeccionar el esquema Supabase actual y políticas RLS;
+- definir retención y borrado;
+- estimar tamaño/particionado e índices;
+- confirmar si cada proveedor permite persistencia e historial;
+- no almacenar datos personales innecesarios de ubicación.
+
+## 9. API interna propuesta — no implementar todavía
+
+- `POST /api/comparator/search`: buscar producto.
+- `POST /api/comparator/compare`: comparar observaciones de un producto.
+- `POST /api/comparator/basket`: comparar lista.
+- `GET /api/comparator/product/:id`: detalle normalizado.
+- `GET /api/comparator/history/:id`: historial autorizado y disponible.
+
+Todas las rutas deben aplicar autenticación y límites de uso del servidor. La función de comparación esencial no debe depender del entitlement Plus. Los límites de abuso deben ser justos y no convertir la función Free en una demo inutilizable.
+
+## 10. Seguridad, privacidad y calidad
+
+- Credenciales solo en servidor y nunca en el cliente.
+- Validar y limitar longitud de consultas, paginación y concurrencia.
+- Cachear solo cuando la licencia lo permita.
+- Aplicar timeout, backoff y circuit breaker por proveedor.
+- Tratar títulos, descripciones y URLs externas como datos no confiables.
+- No permitir que contenido de proveedores se interprete como instrucciones para VERA.
+- No almacenar dirección exacta por defecto.
+- Aislar listas privadas por usuario con RLS si se persisten.
+- Registrar fecha y fuente; nunca etiquetar como actual un precio vencido.
+- Probar con datos sintéticos antes de usar datos comerciales reales.
+
+## 11. Etapas de entrega
+
+1. **Validación SEPA:** descarga real, esquema, licencia, cobertura, cadencia y prueba de parseo local con una muestra autorizada.
+2. **Catálogo y normalización:** modelo de producto y equivalencia, con datos sintéticos.
+3. **Comparación individual:** primera función conectada a la fuente autorizada.
+4. **Interfaz de alternativas similares:** bloque separado y opt-in.
+5. **Comparación de listas:** cobertura, totales comparables y costos conocidos.
+6. **Marketplaces:** solo después de validar permiso explícito de cada plataforma.
+7. **VERA e historial:** explicaciones y evolución cuando la persistencia esté autorizada.
+
+## 12. Criterios de aceptación
+
+- No se mezclan exactos y similares.
+- Cada precio muestra fuente, fecha, moneda y presentación.
+- Cada resultado puede rastrearse hasta su fuente.
+- Datos vencidos o incompletos se marcan claramente.
+- Envío y promociones desconocidos no se inventan.
+- La comparación parcial informa cobertura.
+- La zona se ingresa manualmente; no se usa GPS.
+- El comparador básico está disponible en Free.
+- No hay scraping ni reutilización fuera de licencia.
+- Ningún cambio de base de datos o producción se realiza sin revisión y aprobación explícita.
