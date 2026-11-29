@@ -138,8 +138,8 @@ export default function IntelligentComparator() {
             <article className={styles.provider}>
               <span className={styles.providerType}>SUPERMERCADOS · DATOS PROPIOS</span>
               <h3>La Canasta</h3>
-              <p>Publica CSV de precios online recolectados diariamente, con códigos de barras y licencia CC BY 4.0 declarada. Cobertura y campos del archivo diario todavía deben probarse.</p>
-              <span className={styles.providerStatus}>Candidata prioritaria · muestra pendiente</span>
+              <p>Muestra CSV real revisada (28/11/2026): 24.030 registros de cinco cadenas. Se recupera el EAN de Coto desde sus metadatos internos; la cobertura por localidad y la semántica de unidades siguen sin validarse.</p>
+              <span className={styles.providerStatus}>Muestra validada · importador local implementado</span>
             </article>
             <article className={styles.provider}>
               <span className={styles.providerType}>SUPERMERCADOS · FUENTE OFICIAL</span>
