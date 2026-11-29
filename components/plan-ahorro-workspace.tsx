@@ -42,7 +42,7 @@ type PriceDraft = { store: string; price: string; sourceUrl: string };
 type HouseholdContext = {
   householdSize: number;
   members: Array<{ label: string; ageBand: string }>;
-  counts: Record<string, number>;
+  counts: { "0-5": number; "6-12": number; "13-17": number; "18-64": number; "65+": number };
   memberMode: string;
   avoid: string;
   brands: string;
