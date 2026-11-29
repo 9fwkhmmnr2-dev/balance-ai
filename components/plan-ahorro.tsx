@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import CurrencyPicker from "./currency-picker";
 import IntelligentComparator from "./intelligent-comparator";
 import styles from "./plan-ahorro.module.css";
@@ -55,9 +55,8 @@ export default function PlanAhorro() {
   const [items, setItems] = useState<ListItem[]>([]);
   const [newProduct, setNewProduct] = useState("");
   const [newQuantity, setNewQuantity] = useState("1");
-  const [editing, setEditing] = useState(true);
 
-  useMemo(() => {
+  useEffect(() => {
     let active = true;
     void fetch("/api/vera/entitlement", { cache: "no-store" })
       .then((response) => response.ok ? response.json() : null)
@@ -93,7 +92,6 @@ export default function PlanAhorro() {
     }));
     setItems(initial);
     setConfigured(true);
-    setEditing(true);
   }
 
   function addProduct(event: FormEvent<HTMLFormElement>) {
@@ -185,7 +183,6 @@ export default function PlanAhorro() {
               <p className={styles.helper}>Esta lista es un borrador editable. Podés agregar, quitar o cambiar cantidades y marcar productos comprados.</p>
               <form className={styles.addRow} onSubmit={addProduct}><input value={newProduct} onChange={(event) => setNewProduct(event.target.value)} placeholder="Agregar producto" maxLength={100} required /><input aria-label="Cantidad" type="number" min="1" max="999" value={newQuantity} onChange={(event) => setNewQuantity(event.target.value)} /><button className={styles.secondaryButton} type="submit">Agregar</button></form>
               {items.length ? <ul className={styles.shoppingList}>{items.map((item) => <li key={item.id} className={item.checked ? styles.checkedItem : ""}><label><input type="checkbox" checked={item.checked} onChange={(event) => updateItem(item.id, { checked: event.target.checked })} /><input aria-label={"Producto " + item.name} value={item.name} onChange={(event) => updateItem(item.id, { name: event.target.value })} /></label><div><input aria-label={"Cantidad de " + item.name} type="number" min="1" max="999" value={item.quantity} onChange={(event) => updateItem(item.id, { quantity: Math.max(1, Number(event.target.value) || 1) })} /><button type="button" className={styles.textButton} onClick={() => setItems((current) => current.filter((entry) => entry.id !== item.id))}>Quitar</button></div></li>)}</ul> : <div className={styles.empty}>Todavía no agregaste productos. Podés escribirlos arriba.</div>}
-              <button type="button" className={styles.secondaryButton} onClick={() => setEditing((value) => !value)}>{editing ? "Terminar edición" : "Editar lista"}</button>
             </section>
             <section className={styles.panel}>
               <div className={styles.panelHeading}><div><p className={styles.eyebrow}>COMPARACIÓN DE PRECIOS</p><h2>Comparador integrado</h2></div><span className={styles.counter}>Beta manual</span></div>
