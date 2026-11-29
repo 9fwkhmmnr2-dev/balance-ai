@@ -95,7 +95,7 @@ export function OperationsContent({
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || "No pudimos cargar tus objetivos.");
         if (active) {
-          const available = (payload.goals ?? []).filter((goal: Goal) => goal.status === "active");
+          const available = (payload.goals ?? []).filter((goal: Goal) => goal.status === "active" && goal.currency === currency);
           setGoals(available);
           setGoalId((current) => current || available[0]?.id || "");
         }
@@ -110,10 +110,14 @@ export function OperationsContent({
   }, []);
 
   const selectedScenario = scenarios.find((item) => item.id === selectedScenarioId) ?? scenarios[0] ?? null;
-  const selectedGoal = goals.find((goal) => goal.id === (selectedScenario?.goalId || goalId)) ?? null;
+  const selectedGoal = selectedScenario
+    ? goals.find((goal) => goal.id === selectedScenario.goalId) ?? null
+    : goals.find((goal) => goal.id === goalId) ?? null;
   const horizonMonths = Math.max(1, Math.min(24, Number(horizon) || 6));
-  const baseline = useMemo(() => projection(null, references, horizonMonths), [references, horizonMonths]);
-  const selectedProjection = useMemo(() => projection(selectedScenario, references, horizonMonths), [selectedScenario, references, horizonMonths]);
+  const selectedProjection = useMemo(
+    () => projection(selectedScenario, references, selectedScenario?.horizon ?? horizonMonths),
+    [selectedScenario, references, horizonMonths],
+  );
   const baselineMonthsToGoal = selectedGoal && (parseLocalizedAmount(references.goalContribution) ?? 0) > 0
     ? Math.ceil(selectedGoal.remaining_amount / (parseLocalizedAmount(references.goalContribution) ?? 0)) : null;
   const scenarioMonthsToGoal = selectedGoal && selectedProjection.monthlyGoalCapacity > 0
