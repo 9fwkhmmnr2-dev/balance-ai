@@ -402,7 +402,7 @@ export function OperationsContent({
                       </div>
                       <div className="sim-chart-legend"><span><i className="base"/>Sin operación</span><span><i className="scenario"/>Con escenario</span></div>
                       <svg className="sim-line-chart" viewBox="0 0 720 220" role="img" aria-label="Gráfico interactivo de saldo proyectado durante 24 meses">
-                        {[30,70,110,150,190].map((y) => <line key={y} x1="36" x2="684" y1={y} y2={y} className="sim-chart-grid"/>}
+                        {[30,70,110,150,190].map((y) => <line key={y} x1="36" x2="684" y1={y} y2={y} className="sim-chart-grid"/>)}
                         <polyline points={baselinePath} className="sim-chart-line sim-chart-base"/>
                         <polyline points={scenarioPath} className="sim-chart-line sim-chart-scenario"/>
                         <line x1={timelineX(timelineMonth)} x2={timelineX(timelineMonth)} y1="22" y2="192" className="sim-chart-cursor"/>
