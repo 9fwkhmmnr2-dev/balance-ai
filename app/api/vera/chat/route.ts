@@ -93,7 +93,7 @@ function summarizeMovements(movements: MovementRow[], rates: Map<string, number>
   };
 }
 
-function detectPurchase(messages: VeraMessage[]) {
+function detectPurchase(messages: VeraMessage[], defaultCurrency: string) {
   const userMessages = messages.filter((message) => message.role === "user").map((message) => message.content);
   const combined = userMessages.join("\n");
   const intent = /\b(compr(?:a|ar|é|o)|adquirir|heladera|notebook|televisor|celular|mueble|electrodoméstico)\b/i.test(combined);
@@ -103,7 +103,14 @@ function detectPurchase(messages: VeraMessage[]) {
   const amount = Number(match[1].replace(/\D/g, ""));
   if (!Number.isSafeInteger(amount) || amount <= 0) return null;
   const itemMatch = combined.match(/(?:compra de|comprar|adquirir)\s+(?:un|una|el|la)?\s*([^$,\.\n]{2,48}?)(?:\s+(?:por|de)\s+\$?\s*\d|[,\.\n]|$)/i);
-  return { amount, item: itemMatch?.[1]?.trim() || "compra indicada" };
+  const currency = /(?:€|\\bEUR\\b|\\beuros?\\b)/i.test(combined)
+    ? "EUR"
+    : /(?:US\\$|\\bUSD\\b|\\bd[oó]lares?\\b)/i.test(combined)
+      ? "USD"
+      : /\\bARS\\b|\\bpesos?\\b/i.test(combined)
+        ? "ARS"
+        : defaultCurrency;
+  return { amount, item: itemMatch?.[1]?.trim() || "compra indicada", currency };
 }
 
 function rateFinancialHealth(input: {
@@ -355,7 +362,6 @@ export async function POST(request: Request) {
 
       const accounts = accountRows ?? [];
       const accountCurrencyById = new Map(accounts.map((account) => [account.id, account.currency]));
-      const accountTypeById = new Map(accounts.map((account) => [account.id, account.type]));
       const balances = new Map<string, number>(accounts.map((account) => [account.id, Number(account.initial_balance)]));
       const accountMovements = balanceRows ?? [];
       accountMovements.forEach((movement) => {
@@ -363,7 +369,7 @@ export async function POST(request: Request) {
             movement.currency !== accountCurrencyById.get(movement.account_id)) return;
         balances.set(movement.account_id, (balances.get(movement.account_id) ?? 0) + (movement.type === "income" ? 1 : -1) * Number(movement.amount));
       });
-      const liquidAccounts = accounts.filter((account) => ["cash", "wallet", "bank"].includes(account.type));
+      const liquidAccounts = accounts.filter((account) => ["cash", "wallet", "bank", "savings"].includes(account.type));
       const liquidHasUnconverted = liquidAccounts.some((account) => !rateMap.has(account.currency) && account.currency !== currency);
       const liquidBalance = liquidAccounts.length && !liquidHasUnconverted
         ? liquidAccounts.reduce((sum, account) => sum + (balances.get(account.id) ?? 0) * (account.currency === currency ? 1 : rateMap.get(account.currency) ?? 0), 0)
@@ -401,19 +407,23 @@ export async function POST(request: Request) {
         expenseCoverageMonths: health.expenseCoverageMonths,
       };
 
-      const purchase = detectPurchase(input.messages);
+      const purchase = detectPurchase(input.messages, currency);
       if (purchase) {
+        const purchaseRate = purchase.currency === currency ? 1 : rateMap.get(purchase.currency) ?? null;
+        const purchaseAmountInBase = purchaseRate === null ? null : purchase.amount * purchaseRate;
         decisionSimulation = {
           type: "purchase",
           item: purchase.item,
           amount: purchase.amount,
-          currency,
+          currency: purchase.currency,
+          baseCurrency: currency,
+          amountInBase: purchaseAmountInBase,
           currentLiquidBalance: liquidBalance,
-          liquidBalanceAfterCashPurchase: liquidBalance === null ? null : liquidBalance - purchase.amount,
+          liquidBalanceAfterCashPurchase: liquidBalance === null || purchaseAmountInBase === null ? null : liquidBalance - purchaseAmountInBase,
           monthlySurplusAverage: monthlyIncomeAverage - monthlyExpensesAverage,
           projections: ([3, 6, 12] as const).map((months) => {
             const baseline = liquidBalance === null ? null : liquidBalance + (monthlyIncomeAverage - monthlyExpensesAverage) * months;
-            const scenario = liquidBalance === null ? null : liquidBalance - purchase.amount + (monthlyIncomeAverage - monthlyExpensesAverage) * months;
+            const scenario = baseline === null || purchaseAmountInBase === null ? null : baseline - purchaseAmountInBase;
             return {
               months,
               baselineLiquidBalance: baseline,
@@ -423,6 +433,7 @@ export async function POST(request: Request) {
             };
           }),
           assumptions: [
+            `Compra expresada en ${purchase.currency}; ${purchaseAmountInBase === null ? "no hay una cotización disponible para convertirla a " + currency : "equivalencia indicativa en " + currency + ": " + purchaseAmountInBase.toFixed(2)}.`,
             "Compra pagada al contado en el momento inicial.",
             "El promedio mensual de ingresos y gastos recientes se mantiene durante la proyección.",
             "No se incluyen intereses, cuotas, inflación, depreciación, deudas ni costos adicionales no informados.",
@@ -603,6 +614,7 @@ export async function POST(request: Request) {
       currencyBreakdown: currentSummary.currencyBreakdown,
       unconvertedMovementsCount: currentSummary.unconvertedMovementsCount,
       exchangeRates,
+      unavailableCurrencies: rateResult.unavailableCurrencies,
       ...(simulatorContext ? { simulator: simulatorContext } : {}),
       profile: profileContext,
       algorithmAnalysis,

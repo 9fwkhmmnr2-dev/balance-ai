@@ -32,7 +32,7 @@ function validRate(value: unknown): value is number {
 }
 
 function isStale(timestamp: string | undefined, fallback: boolean) {
-  if (!timestamp || !Number.isFinite(Date.parse(timestamp))) return fallback;
+  if (!timestamp || !Number.isFinite(Date.parse(timestamp))) return true;
   return fallback || Date.now() - Date.parse(timestamp) > 15 * 60 * 1000;
 }
 
@@ -89,7 +89,7 @@ export async function getFinancialRateSnapshots(
     ["USD", officialUsd, "MonedAPI · dólar oficial (compra)"],
     ["EUR", officialEur, "MonedAPI · euro Banco Nación (compra)"],
   ] as const) {
-    if (quote && validRate(quote.buy)) {
+    if (quote && validRate(quote.buy) && quote.lastScrapedAt && Number.isFinite(Date.parse(quote.lastScrapedAt))) {
       arsPerUnit.set(code, {
         value: quote.buy,
         source,
@@ -146,7 +146,7 @@ export async function getFinancialRateSnapshots(
       rateToBase,
       source: code === base ? "Moneda de referencia" : item.source,
       updatedAt: item.updatedAt,
-      stale: item.stale,
+      stale: code === base ? false : item.stale,
     });
   }
 
