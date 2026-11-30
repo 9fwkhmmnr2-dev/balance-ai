@@ -98,10 +98,15 @@ function detectPurchase(messages: VeraMessage[], defaultCurrency: string) {
   const combined = userMessages.join("\n");
   const intent = /\b(compr(?:a|ar|é|o)|adquirir|heladera|notebook|televisor|celular|mueble|electrodoméstico)\b/i.test(combined);
   if (!intent) return null;
-  const match = combined.match(/(?:compr(?:a|ar|é|o)|adquirir|heladera|notebook|televisor|celular|mueble|electrodoméstico)[^$\d]{0,100}(?:\$\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{6,})(?:[.,](\d{1,2}))?/i);
-  if (!match?.[1]) return null;
-  const amount = Number(match[1].replace(/[.,]/g, "") + (match[2] ? "." + match[2] : ""));
-  if (!Number.isSafeInteger(amount) || amount <= 0) return null;
+  const explicitAmount = combined.match(/(?:€|EUR|euros?|US\$|USD|d[oó]lares?|ARS|pesos?|\$)\s*(\d{1,3}(?:[.,]\d{3})+|\d{6,}|\d{1,3})(?:[.,](\d{1,2}))?|\b(\d{1,3}(?:[.,]\d{3})+|\d{6,}|\d{1,3})(?:[.,](\d{1,2}))?\s*(?:EUR|euros?|USD|d[oó]lares?|ARS|pesos?)\b/i);
+  const fallbackAmount = combined.match(/(?:compr(?:a|ar|é|o)|adquirir|heladera|notebook|televisor|celular|mueble|electrodoméstico)[^$\d]{0,100}(?:\$\s*)?(\d{1,3}(?:[.,]\d{3})+|\d{6,})(?:[.,](\d{1,2}))?/i);
+  const match = explicitAmount ?? fallbackAmount;
+  if (!match) return null;
+  const integerPart = match[1] ?? match[3];
+  const decimalPart = match[2] ?? match[4];
+  if (!integerPart) return null;
+  const amount = Number(integerPart.replace(/[.,]/g, "") + (decimalPart ? "." + decimalPart : ""));
+  if (!Number.isFinite(amount) || amount <= 0) return null;
   const itemMatch = combined.match(/(?:compra de|comprar|adquirir)\s+(?:un|una|el|la)?\s*([^$,\.\n]{2,48}?)(?:\s+(?:por|de)\s+\$?\s*\d|[,\.\n]|$)/i);
   const currency = /(?:€|\bEUR\b|\beuros?\b)/i.test(combined)
     ? "EUR"
