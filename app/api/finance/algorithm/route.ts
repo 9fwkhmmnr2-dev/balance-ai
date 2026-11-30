@@ -74,7 +74,8 @@ export async function GET(request: Request) {
       goalRows = data ?? [];
     }
 
-    const baseCurrency = profileRow?.default_currency ?? profileRow?.currency ?? "ARS";
+    const preferredCurrency = profileRow?.default_currency ?? profileRow?.currency ?? "ARS";
+    const baseCurrency = typeof preferredCurrency === "string" && /^[A-Z]{3}$/.test(preferredCurrency) ? preferredCurrency : "ARS";
     const currencyConversion = await loadFinanceCurrencyRates(baseCurrency, [
       ...(profileRow?.currency ? [profileRow.currency] : []),
       ...(commitmentRows ?? []).map((row) => row.currency),
