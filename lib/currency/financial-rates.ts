@@ -108,7 +108,7 @@ export async function getFinancialRateSnapshots(
         value: 1 / unitsPerArs,
         source: global.source ?? "ExchangeRate.dev",
         updatedAt: global.effective_at?.[code] ?? global.data_updated_at ?? null,
-        stale: global.stale?.[code] === true,
+        stale: global.stale?.[code] === true || !(global.effective_at?.[code] ?? global.data_updated_at),
       });
     }
   }

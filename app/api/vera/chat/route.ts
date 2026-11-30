@@ -103,11 +103,11 @@ function detectPurchase(messages: VeraMessage[], defaultCurrency: string) {
   const amount = Number(match[1].replace(/\D/g, ""));
   if (!Number.isSafeInteger(amount) || amount <= 0) return null;
   const itemMatch = combined.match(/(?:compra de|comprar|adquirir)\s+(?:un|una|el|la)?\s*([^$,\.\n]{2,48}?)(?:\s+(?:por|de)\s+\$?\s*\d|[,\.\n]|$)/i);
-  const currency = /(?:€|\\bEUR\\b|\\beuros?\\b)/i.test(combined)
+  const currency = /(?:€|\bEUR\b|\beuros?\b)/i.test(combined)
     ? "EUR"
-    : /(?:US\\$|\\bUSD\\b|\\bd[oó]lares?\\b)/i.test(combined)
+    : /(?:US\$|\bUSD\b|\bd[oó]lares?\b)/i.test(combined)
       ? "USD"
-      : /\\bARS\\b|\\bpesos?\\b/i.test(combined)
+      : /\bARS\b|\bpesos?\b/i.test(combined)
         ? "ARS"
         : defaultCurrency;
   return { amount, item: itemMatch?.[1]?.trim() || "compra indicada", currency };
