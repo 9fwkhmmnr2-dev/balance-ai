@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import CurrencyPicker from "./currency-picker";
 
 type Mode = "actions" | "planning";
-type Snapshot = { currency: string; movementsCount: number; monthlyIncome: number; monthlyExpenses: number; monthlyNet: number; topExpenses: Array<{category:string;monthlyAmount:number}> };
+type Snapshot = { currency: string; movementsCount: number; originalMovementsCount?: number; currencyConversion?: { unavailableCurrencies: string[] }; monthlyIncome: number; monthlyExpenses: number; monthlyNet: number; topExpenses: Array<{category:string;monthlyAmount:number}> };
 
 const field: CSSProperties = { width:"100%", padding:"12px", borderRadius:10, border:"1px solid rgba(200,169,107,.24)", background:"#111018", color:"#f5f0e5", fontSize:14, outline:"none" };
 const labelStyle: React.CSSProperties = { display:"grid", gap:7, color:"#c8c0b1", fontSize:12, marginBottom:14 };
@@ -111,6 +111,7 @@ export default function FinancePlusWorkspace({ mode, onClose, onSend }: { mode: 
         <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8,marginBottom:18}}>
           {[["Ingresos/mes",snapshot.monthlyIncome],["Gastos/mes",snapshot.monthlyExpenses],["Balance/mes",snapshot.monthlyNet]].map(([k,v])=><div key={String(k)} style={{padding:11,borderRadius:11,background:"rgba(255,255,255,.045)",border:"1px solid rgba(255,255,255,.07)"}}><span style={{display:"block",fontSize:10,color:"#a9a19a"}}>{k}</span><strong style={{display:"block",fontSize:13,marginTop:6}}>{money(Number(v))}</strong></div>)}
         </div>
+        {snapshot.currencyConversion?.unavailableCurrencies.length ? <p style={{fontSize:11,color:"#e6c58c",lineHeight:1.5,margin:"-6px 0 16px"}}>Algunos movimientos quedaron fuera del resumen porque no hay cotización válida para: {snapshot.currencyConversion.unavailableCurrencies.join(", ")}.</p> : null}
         <div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) minmax(0,1fr)",gap:10,alignItems:"end",marginBottom:14}}><label style={labelStyle}>Moneda de los importes<CurrencyPicker value={amountCurrency} onChange={setAmountCurrency} label="Elegir moneda para la simulación" allowFavorites={false}/></label>{((amountCurrency==="USD"&&snapshot.currency==="ARS")||(amountCurrency==="ARS"&&snapshot.currency==="USD"))&&<label style={labelStyle}>Referencia del dólar<select style={field} value={quoteSource} onChange={e=>setQuoteSource(e.target.value as typeof quoteSource)}><option value="mep">Dólar MEP</option><option value="oficial">Dólar oficial</option><option value="blue">Dólar blue</option></select></label>}</div>{amountCurrency!==snapshot.currency&&<p style={{fontSize:11,color:"#cbbd9f",margin:"-4px 0 14px"}}>{conversionLoading?"Consultando cotización…":conversionRate!==null?("1 "+amountCurrency+" = "+conversionRate.toLocaleString("es-AR",{maximumFractionDigits:6})+" "+snapshot.currency+" · "+conversionInfo):conversionError||"La equivalencia todavía no está disponible. VERA no comparará importes de monedas distintas como si fueran iguales."}</p>}
         {mode==="actions" && actionType==="purchase"?<>
           <label style={labelStyle}>¿Qué querés comprar?<input style={field} value={name} onChange={e=>setName(e.target.value)} placeholder="Ej.: heladera" maxLength={100}/></label>
