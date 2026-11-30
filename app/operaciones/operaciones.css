@@ -146,3 +146,31 @@
 .sim-import-options span{flex:1;min-width:0}
 .sim-import-options strong{color:#F4F5F6;font-size:10px;white-space:nowrap}
 @media(max-width:560px){.sim-import-options{grid-template-columns:1fr}.sim-reference-import-actions{display:grid}.sim-reference-import-actions button{width:100%}}
+
+/* Línea de tiempo interactiva del simulador */
+.sim-timeline{display:grid;gap:14px;margin:20px 0 18px;padding:17px;border:1px solid #373C44;border-radius:12px;background:#17191D}
+.sim-timeline-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.sim-timeline-heading>div{display:grid;gap:4px}.sim-timeline-heading strong{font-size:13px;color:#F4F5F6}
+.sim-timeline-heading>span{font-size:11px;color:#D8C49A;font-weight:800}
+.sim-chart-legend{display:flex;gap:16px;flex-wrap:wrap}
+.sim-chart-legend span{display:flex;align-items:center;gap:7px;color:#B9C0C9;font-size:10px}
+.sim-chart-legend i{width:17px;height:3px;border-radius:4px;background:#9BA4B1}
+.sim-chart-legend i.scenario{background:#D8C49A}
+.sim-line-chart{display:block;width:100%;height:auto;overflow:visible}
+.sim-chart-grid{stroke:#343941;stroke-width:1;stroke-dasharray:3 5}
+.sim-chart-line{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.sim-chart-base{stroke:#9BA4B1}.sim-chart-scenario{stroke:#D8C49A}
+.sim-chart-cursor{stroke:#E8EAF0;stroke-width:1.2;stroke-dasharray:4 4;opacity:.8}
+.sim-chart-dot-base{fill:#9BA4B1;stroke:#17191D;stroke-width:2}.sim-chart-dot-scenario{fill:#D8C49A;stroke:#17191D;stroke-width:2}
+.sim-chart-label{fill:#858D98;font-size:10px}
+.sim-timeline-readout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.sim-timeline-readout>div{display:grid;gap:5px;padding:10px;border:1px solid #343941;border-radius:8px;background:#202329;min-width:0}
+.sim-timeline-readout span{font-size:9px;color:#A0A7B1}.sim-timeline-readout strong{font-size:clamp(11px,2vw,14px);color:#F4F5F6;overflow-wrap:anywhere}
+.sim-timeline-slider{width:100%;accent-color:#D8C49A;cursor:ew-resize}
+.sim-timeline-controls{display:flex;justify-content:space-between;gap:10px}
+.sim-timeline-controls button{padding:8px 11px;border:1px solid #414751;border-radius:8px;background:#24272D;color:#E3E6EB;font-size:10px;font-weight:700}
+.sim-timeline-controls button:disabled{opacity:.4;cursor:not-allowed}
+.sim-vera-link{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px 0 18px;padding:14px;border:1px solid #4A4437;border-radius:10px;background:#242119}
+.sim-vera-link>div{display:grid;gap:4px}.sim-vera-link strong{font-size:12px;color:#F4F5F6}.sim-vera-link span{font-size:10px;color:#B9C0C9;line-height:1.5}
+.sim-vera-link a{flex:none;padding:9px 12px;border-radius:8px;background:#D8C49A;color:#17191D;font-size:10px;font-weight:800;text-decoration:none}
+@media(max-width:560px){.sim-timeline{padding:12px}.sim-timeline-readout{grid-template-columns:1fr}.sim-vera-link{align-items:stretch;flex-direction:column}.sim-vera-link a{text-align:center}.sim-timeline-controls button{flex:1}}
