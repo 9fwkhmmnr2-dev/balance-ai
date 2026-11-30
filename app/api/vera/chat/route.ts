@@ -390,7 +390,7 @@ export async function POST(request: Request) {
       const recentExpenses = recentMovements.filter((movement) => movement.type === "expense").reduce((sum, movement) => sum + Number(movement.amount) * (movement.currency === currency ? 1 : rateMap.get(movement.currency) ?? 0), 0);
       const monthlyIncomeAverage = recentIncome / sampleMonths;
       const monthlyExpensesAverage = recentExpenses / sampleMonths;
-      const health = unconvertedRecent > 0 ? { label: "Datos insuficientes" as const, savingsRatePercent: null, expenseCoverageMonths: null } : rateFinancialHealth({
+      const health = unconvertedRecent > 0 || liquidHasUnconverted ? { label: "Datos insuficientes" as const, savingsRatePercent: null, expenseCoverageMonths: null } : rateFinancialHealth({
         income: monthlyIncomeAverage,
         expenses: monthlyExpensesAverage,
         liquidBalance,

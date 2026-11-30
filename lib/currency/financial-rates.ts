@@ -89,8 +89,8 @@ export async function getFinancialRateSnapshots(
   const officialUsd = localQuotes.find((item) => item.currency?.toUpperCase() === "USD" && item.origin?.toUpperCase() === "OFICIAL");
   const officialEur = localQuotes.find((item) => item.currency?.toUpperCase() === "EUR" && item.origin?.toUpperCase() === "BNA");
   for (const [code, quote, source] of [
-    ["USD", officialUsd, "MonedAPI · dólar oficial"],
-    ["EUR", officialEur, "MonedAPI · euro Banco Nación"],
+    ["USD", officialUsd, "MonedAPI · dólar oficial (compra/venta)"],
+    ["EUR", officialEur, "MonedAPI · euro Banco Nación (compra/venta)"],
   ] as const) {
     if (quote && validRate(quote.buy) && quote.lastScrapedAt && Number.isFinite(Date.parse(quote.lastScrapedAt))) {
       arsPerUnit.set(code, {
