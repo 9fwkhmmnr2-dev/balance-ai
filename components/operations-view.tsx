@@ -301,7 +301,7 @@ export function OperationsContent({
             <section className="sim-reference-panel">
               <div className="operations-section-heading">
                 <div><p className="operations-eyebrow">PUNTO DE PARTIDA</p><h2>Tu situación de referencia</h2></div>
-                <span>Valores editables · no modifican tus cuentas</span>
+                
               </div>
               <div className="sim-reference-import">
                 <div className="sim-reference-import-actions">
@@ -333,7 +333,7 @@ export function OperationsContent({
                 {formatInput("Gastos mensuales", "expenses", "Ej. 620000")}
                 {formatInput("Aporte mensual al objetivo", "goalContribution", "Ej. 50000")}
               </div>
-              <p className="sim-help">Podés importar datos guardados o cargarlos manualmente. Ingresos, gastos y aportes se calculan con movimientos de los últimos 30 días en la moneda seleccionada. La importación solo copia valores a esta simulación; no altera tus datos originales.</p>
+              <p className="sim-help">Ingresos, gastos y aportes se calculan con movimientos de los últimos 30 días en la moneda seleccionada.</p>
             </section>
 
             <section className="sim-builder">
@@ -442,7 +442,7 @@ export function OperationsContent({
                 </>
               )}
             </section>
-            <p className="operations-footer-note">Simulación hipotética: no crea movimientos, no modifica saldos ni ejecuta pagos. Los escenarios permanecen en esta sesión; el guardado permanente se incorporará en la revisión de persistencia de todos los módulos. {loadingGoals ? "Cargando objetivos…" : goalsMessage ? `No se pudieron cargar objetivos: ${goalsMessage}` : ""}</p>
+            <p className="operations-footer-note">Los escenarios son temporales y no generan movimientos reales. El guardado permanente se incorporará en la próxima etapa. {loadingGoals ? "Cargando objetivos…" : goalsMessage ? `No se pudieron cargar objetivos: ${goalsMessage}` : ""}</p>
           </>
         ) : (
           <section className="sim-copilot">
