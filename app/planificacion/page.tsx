@@ -63,7 +63,6 @@ function PlanningContent() {
           <OperationsContent embedded section={activeTab === "copilot" ? "copilot" : "simulator"} />
         </section>
 
-        
       </main>
     </div>
   );

@@ -301,7 +301,6 @@ export function OperationsContent({
             <section className="sim-reference-panel">
               <div className="operations-section-heading">
                 <div><p className="operations-eyebrow">PUNTO DE PARTIDA</p><h2>Tu situación de referencia</h2></div>
-                
               </div>
               <div className="sim-reference-import">
                 <div className="sim-reference-import-actions">
