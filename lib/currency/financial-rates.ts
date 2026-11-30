@@ -1,6 +1,7 @@
 export type FinancialRateSnapshot = {
   currency: string;
   rateToBase: number;
+  purchaseRateToBase: number;
   source: string;
   updatedAt: string | null;
   stale: boolean;
@@ -80,18 +81,19 @@ export async function getFinancialRateSnapshots(
     }
     if (result.value.source) global.source = result.value.source;
   }
-  const arsPerUnit = new Map<string, { value: number; source: string; updatedAt: string | null; stale: boolean }>();
-  arsPerUnit.set("ARS", { value: 1, source: "Moneda base", updatedAt: null, stale: false });
+  const arsPerUnit = new Map<string, { value: number; purchaseValue: number; source: string; updatedAt: string | null; stale: boolean }>();
+  arsPerUnit.set("ARS", { value: 1, purchaseValue: 1, source: "Moneda base", updatedAt: null, stale: false });
 
   const officialUsd = localQuotes.find((item) => item.currency?.toUpperCase() === "USD" && item.origin?.toUpperCase() === "OFICIAL");
   const officialEur = localQuotes.find((item) => item.currency?.toUpperCase() === "EUR" && item.origin?.toUpperCase() === "BNA");
   for (const [code, quote, source] of [
-    ["USD", officialUsd, "MonedAPI · dólar oficial (compra)"],
-    ["EUR", officialEur, "MonedAPI · euro Banco Nación (compra)"],
+    ["USD", officialUsd, "MonedAPI · dólar oficial"],
+    ["EUR", officialEur, "MonedAPI · euro Banco Nación"],
   ] as const) {
     if (quote && validRate(quote.buy) && quote.lastScrapedAt && Number.isFinite(Date.parse(quote.lastScrapedAt))) {
       arsPerUnit.set(code, {
         value: quote.buy,
+        purchaseValue: validRate(quote.sell) ? quote.sell : quote.buy,
         source,
         updatedAt: quote.lastScrapedAt ?? null,
         stale: isStale(quote.lastScrapedAt, false),
@@ -106,6 +108,7 @@ export async function getFinancialRateSnapshots(
       if (!validRate(unitsPerArs)) continue;
       arsPerUnit.set(code, {
         value: 1 / unitsPerArs,
+        purchaseValue: 1 / unitsPerArs,
         source: global.source ?? "ExchangeRate.dev",
         updatedAt: global.effective_at?.[code] ?? global.data_updated_at ?? null,
         stale: global.stale?.[code] === true || !(global.effective_at?.[code] ?? global.data_updated_at),
@@ -120,6 +123,7 @@ export async function getFinancialRateSnapshots(
     if (validRate(unitsPerArs)) {
       arsPerUnit.set(code, {
         value: 1 / unitsPerArs,
+        purchaseValue: 1 / unitsPerArs,
         source: `${global.source ?? "ExchangeRate.dev"} · referencia internacional`,
         updatedAt: global.effective_at?.[code] ?? global.data_updated_at ?? null,
         stale: true,
@@ -128,22 +132,25 @@ export async function getFinancialRateSnapshots(
   }
 
   const baseArs = arsPerUnit.get(base)?.value;
+  const basePurchaseArs = arsPerUnit.get(base)?.purchaseValue;
   const rates: FinancialRateSnapshot[] = [];
   const unavailableCurrencies: string[] = [];
   for (const code of currencies) {
     const item = arsPerUnit.get(code);
-    if (!item || !baseArs || !validRate(baseArs)) {
+    if (!item || !baseArs || !validRate(baseArs) || !basePurchaseArs || !validRate(basePurchaseArs)) {
       if (code !== base) unavailableCurrencies.push(code);
       continue;
     }
     const rateToBase = item.value / baseArs;
-    if (!validRate(rateToBase)) {
+    const purchaseRateToBase = item.purchaseValue / basePurchaseArs;
+    if (!validRate(rateToBase) || !validRate(purchaseRateToBase)) {
       if (code !== base) unavailableCurrencies.push(code);
       continue;
     }
     rates.push({
       currency: code,
       rateToBase,
+      purchaseRateToBase,
       source: code === base ? "Moneda de referencia" : item.source,
       updatedAt: item.updatedAt,
       stale: code === base ? false : item.stale,

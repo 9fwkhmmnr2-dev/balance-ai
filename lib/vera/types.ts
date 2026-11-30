@@ -36,7 +36,7 @@ export type VeraFinancialContext = {
   categoryTotals: Array<{ category: string; amount: number }>;
   currencyBreakdown?: Array<{ currency: string; income: number; expenses: number; netBalance: number; movementsCount: number; convertedIncome: number | null; convertedExpenses: number | null }>;
   unconvertedMovementsCount?: number;
-  exchangeRates?: Array<{ currency: string; rateToBase: number; source: string; updatedAt: string | null; stale: boolean }>;
+  exchangeRates?: Array<{ currency: string; rateToBase: number; purchaseRateToBase: number; source: string; updatedAt: string | null; stale: boolean }>;
   unavailableCurrencies?: string[];
   simulator?: VeraSimulatorContext;
   algorithmAnalysis?: FinanceAlgorithmAnalysis;

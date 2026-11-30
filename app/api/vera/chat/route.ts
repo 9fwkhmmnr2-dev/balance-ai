@@ -414,7 +414,7 @@ export async function POST(request: Request) {
 
       const purchase = simulatorContext ? null : detectPurchase(input.messages, currency);
       if (purchase) {
-        const purchaseRate = purchase.currency === currency ? 1 : rateMap.get(purchase.currency) ?? null;
+        const purchaseRate = purchase.currency === currency ? 1 : exchangeRates.find((item) => item.currency === purchase.currency)?.purchaseRateToBase ?? null;
         const purchaseAmountInBase = purchaseRate === null ? null : purchase.amount * purchaseRate;
         decisionSimulation = {
           type: "purchase",
