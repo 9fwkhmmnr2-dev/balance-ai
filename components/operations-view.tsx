@@ -79,7 +79,8 @@ export function OperationsContent({
   const [operationType, setOperationType] = useState<OperationType>("purchase");
   const [amount, setAmount] = useState("");
   const [frequency, setFrequency] = useState<Frequency>("once");
-  const [horizon, setHorizon] = useState("6");
+  const [horizon, setHorizon] = useState("24");
+  const [timelineMonth, setTimelineMonth] = useState(0);
   const [goalId, setGoalId] = useState("");
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [selectedScenarioId, setSelectedScenarioId] = useState("");
@@ -125,6 +126,16 @@ export function OperationsContent({
     () => projection(selectedScenario, references, selectedScenario?.horizon ?? horizonMonths),
     [selectedScenario, references, horizonMonths],
   );
+  const timelinePoints = useMemo(() => Array.from({ length: 25 }, (_, month) => {
+    const result = projection(selectedScenario, references, month);
+    return { month, baseline: result.baselineBalance, scenario: result.scenarioBalance };
+  }), [selectedScenario, references]);
+  const timelineMax = Math.max(1, ...timelinePoints.flatMap((point) => [Math.abs(point.baseline), Math.abs(point.scenario)]));
+  const timelineX = (month: number) => 36 + (month / 24) * 648;
+  const timelineY = (value: number) => 190 - ((value + timelineMax) / (2 * timelineMax)) * 160;
+  const baselinePath = timelinePoints.map((point) => `${timelineX(point.month)},${timelineY(point.baseline)}`).join(" ");
+  const scenarioPath = timelinePoints.map((point) => `${timelineX(point.month)},${timelineY(point.scenario)}`).join(" ");
+  const activeTimelinePoint = timelinePoints[timelineMonth] ?? timelinePoints[0];
   const baselineMonthsToGoal = selectedGoal && (parseLocalizedAmount(references.goalContribution) ?? 0) > 0
     ? Math.ceil(selectedGoal.remaining_amount / (parseLocalizedAmount(references.goalContribution) ?? 0)) : null;
   const scenarioMonthsToGoal = selectedGoal && selectedProjection.monthlyGoalCapacity > 0
@@ -165,7 +176,8 @@ export function OperationsContent({
         `Ingresos mensuales de referencia: ${references.income || "no informado"}.`,
         `Gastos mensuales de referencia: ${references.expenses || "no informado"}.`,
         `Aporte mensual al objetivo: ${references.goalContribution || "no informado"}.`,
-        `Horizonte: ${horizonMonths} meses.`,
+        `Horizonte seleccionado: ${horizonMonths} meses; punto de la línea de tiempo: mes ${timelineMonth}.`,
+        `Proyección mensual (mes, saldo base, saldo con escenario): ${timelinePoints.map((point) => `${point.month}: ${Math.round(point.baseline)}, ${Math.round(point.scenario)}`).join("; ")}.`,
       ].join("\\n");
       const scenarioText = scenarios.length
         ? scenarios.map((item, index) => {
@@ -339,7 +351,7 @@ export function OperationsContent({
                   <label>Frecuencia<select value={frequency} onChange={(event) => setFrequency(event.target.value as Frequency)}>
                     <option value="once">Una sola vez</option><option value="monthly">Todos los meses</option>
                   </select></label>
-                  <label>Proyección<select value={horizon} onChange={(event) => setHorizon(event.target.value)}>
+                  <label>Horizonte de análisis (opcional)<select value={horizon} onChange={(event) => setHorizon(event.target.value)}>
                     {[1, 3, 6, 12, 18, 24].map((value) => <option key={value} value={value}>{value} {value === 1 ? "mes" : "meses"}</option>)}
                   </select></label>
                   <label>Objetivo relacionado<select value={goalId} onChange={(event) => setGoalId(event.target.value)}>
@@ -347,7 +359,7 @@ export function OperationsContent({
                     {goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.title} · {money(goal.remaining_amount, goal.currency)} restantes</option>)}
                   </select></label>
                 </div>
-                <p className="sim-form-hint">Los aportes a objetivos reducen la liquidez disponible y aumentan el avance de esa meta. No se incluyen intereses, inflación, impuestos ni costos no informados.</p>
+                <p className="sim-form-hint">No necesitás una fecha de finalización: la vista continua muestra 24 meses y podés recorrerla mes a mes. El horizonte elegido solo limita el resumen del escenario. Los aportes a objetivos reducen la liquidez disponible y aumentan el avance de esa meta. No se incluyen intereses, inflación, impuestos ni costos no informados.</p>
                 {formError && <p className="operations-notice" role="alert">{formError}</p>}
                 <div className="operations-form-actions"><button className="operations-primary" type="submit" disabled={scenarios.length >= 3}>Agregar escenario</button></div>
               </form>
@@ -383,6 +395,32 @@ export function OperationsContent({
                       <article><span>Impacto acumulado</span><strong className={selectedProjection.impact >= 0 ? "sim-positive" : "sim-negative"}>{signed(selectedProjection.impact, currency)}</strong><small>En {selectedScenario?.horizon} meses</small></article>
                       <article><span>Disponible mensual</span><strong>{money(selectedProjection.monthlyAvailable, currency)}</strong><small>Después de la operación recurrente</small></article>
                     </div>
+                    <div className="sim-timeline">
+                      <div className="sim-timeline-heading">
+                        <div><p className="operations-eyebrow">EVOLUCIÓN EN EL TIEMPO</p><strong>Proyección continua · 24 meses</strong></div>
+                        <span>Mes {timelineMonth} de 24</span>
+                      </div>
+                      <div className="sim-chart-legend"><span><i className="base"/>Sin operación</span><span><i className="scenario"/>Con escenario</span></div>
+                      <svg className="sim-line-chart" viewBox="0 0 720 220" role="img" aria-label="Gráfico interactivo de saldo proyectado durante 24 meses">
+                        {[30,70,110,150,190].map((y) => <line key={y} x1="36" x2="684" y1={y} y2={y} className="sim-chart-grid"/>}
+                        <polyline points={baselinePath} className="sim-chart-line sim-chart-base"/>
+                        <polyline points={scenarioPath} className="sim-chart-line sim-chart-scenario"/>
+                        <line x1={timelineX(timelineMonth)} x2={timelineX(timelineMonth)} y1="22" y2="192" className="sim-chart-cursor"/>
+                        <circle cx={timelineX(timelineMonth)} cy={timelineY(activeTimelinePoint.baseline)} r="5" className="sim-chart-dot-base"/>
+                        <circle cx={timelineX(timelineMonth)} cy={timelineY(activeTimelinePoint.scenario)} r="5" className="sim-chart-dot-scenario"/>
+                        <text x="36" y="212" className="sim-chart-label">Hoy</text>
+                        <text x="360" y="212" textAnchor="middle" className="sim-chart-label">12 meses</text>
+                        <text x="684" y="212" textAnchor="end" className="sim-chart-label">24 meses</text>
+                      </svg>
+                      <div className="sim-timeline-readout">
+                        <div><span>Saldo sin operación</span><strong>{money(activeTimelinePoint.baseline, currency)}</strong></div>
+                        <div><span>Saldo con escenario</span><strong>{money(activeTimelinePoint.scenario, currency)}</strong></div>
+                        <div><span>Diferencia</span><strong className={activeTimelinePoint.scenario-activeTimelinePoint.baseline>=0?"sim-positive":"sim-negative"}>{signed(activeTimelinePoint.scenario-activeTimelinePoint.baseline,currency)}</strong></div>
+                      </div>
+                      <input className="sim-timeline-slider" type="range" min="0" max="24" step="1" value={timelineMonth} onChange={(event) => setTimelineMonth(Number(event.target.value))} aria-label="Desplazarse por meses de la proyección"/>
+                      <div className="sim-timeline-controls"><button type="button" onClick={() => setTimelineMonth((month) => Math.max(0,month-1))} disabled={timelineMonth===0}>Mes anterior</button><button type="button" onClick={() => setTimelineMonth((month) => Math.min(24,month+1))} disabled={timelineMonth===24}>Mes siguiente</button></div>
+                    </div>
+                    <div className="sim-vera-link"><div><strong>¿Querés evaluar esta evolución?</strong><span>VERA GOLD puede analizar el recorrido mensual y comparar riesgos.</span></div><a href="/planificacion?section=vera">Analizar con VERA GOLD</a></div>
                     <div className="sim-bar-comparison">
                       <div><span>Sin operación</span><strong>{money(selectedProjection.baselineBalance, currency)}</strong></div>
                       <div className="sim-bar-track"><span style={{ width: `${Math.max(2, Math.min(100, Math.abs(selectedProjection.baselineBalance) / Math.max(1, Math.abs(selectedProjection.baselineBalance), Math.abs(selectedProjection.scenarioBalance)) * 100))}%` }} /></div>
