@@ -1,6 +1,6 @@
 # FINANCE: ALGORITMO — Especificación funcional y arquitectura
 
-**Estado:** diseño de producto aprobado conceptualmente. En código existe un registro tipado de motores/modos y una función determinista de proyección de ahorro; los motores analíticos completos siguen pendientes por etapas.
+**Estado:** diseño de producto aprobado conceptualmente. En código existe un motor determinístico de primera etapa que normaliza ingresos y compromisos, conserva resúmenes por moneda y consolida importes con cotizaciones explícitas y trazables. VERA recibe el análisis, el desglose multidivisa y los escenarios del simulador. Los motores predictivos, de recomendaciones y alertas event-driven siguen pendientes por etapas.
 **Rama:** `feature/finance-plus-unification`
 **No autoriza deploy, merge a main ni cambios de producción.**
 
@@ -131,7 +131,7 @@ Controles:
 
 ## 10. Estado y dependencias
 
-Esta es la especificación objetivo. No significa que todos los motores estén implementados. La implementación debe avanzar por etapas, empezando por datos fiables, cálculos deterministas, permisos y trazabilidad antes de automatizar recomendaciones.
+Esta es la especificación objetivo. La primera etapa implementada no equivale a todos los motores descritos: el análisis de compromisos y la normalización multidivisa ya alimentan a VERA, mientras que predicción avanzada, recomendaciones, alertas y seguimiento automatizado deben desarrollarse y validarse por separado.
 
 Ver también:
 - [Modo Ahorro](./modo-ahorro-spec.md)
