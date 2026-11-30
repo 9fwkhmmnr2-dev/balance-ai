@@ -412,7 +412,7 @@ export async function POST(request: Request) {
         expenseCoverageMonths: health.expenseCoverageMonths,
       };
 
-      const purchase = detectPurchase(input.messages, currency);
+      const purchase = simulatorContext ? null : detectPurchase(input.messages, currency);
       if (purchase) {
         const purchaseRate = purchase.currency === currency ? 1 : rateMap.get(purchase.currency) ?? null;
         const purchaseAmountInBase = purchaseRate === null ? null : purchase.amount * purchaseRate;
