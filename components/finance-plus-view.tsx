@@ -78,7 +78,6 @@ export default function FinancePlusView() {
             <div><span className={styles.eyebrow}>NUEVO MÓDULO PLUS</span><h2>VERA: Modo Ahorro</h2></div>
             <span className={styles.goldPill}>EXCLUSIVO PLUS</span>
           </div>
-          <p className={styles.note}>Prepará tu lista, definí un presupuesto y organizá tus compras. El Comparador inteligente tiene una sección independiente y estará disponible en todos los planes cuando se conecten fuentes autorizadas.</p>
           <a className={styles.buyButton} href="/finance-plus/ahorro" style={{display:"block",textAlign:"center",textDecoration:"none"}}>Abrir Modo Ahorro →</a>
           <a className={styles.backToVera} href="/comparador" style={{display:"block",textAlign:"center",marginTop:12}}>Abrir Comparador inteligente · incluido en Free →</a>
         </section>

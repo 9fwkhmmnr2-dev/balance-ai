@@ -8,16 +8,16 @@ type Friendship = { id: string; requester_id: string; addressee_id: string; stat
 type Achievement = { achievement_id: string; unlocked_at: string; catalog: { id: string; name: string; description: string; tier: "bronze" | "silver" | "gold" } | null };
 
 const avatars = [
-  { id: "avatar-01", emoji: "🦊", label: "Zorro" }, { id: "avatar-02", emoji: "🐼", label: "Panda" },
-  { id: "avatar-03", emoji: "🐸", label: "Rana" }, { id: "avatar-04", emoji: "🦉", label: "Búho" },
-  { id: "avatar-05", emoji: "🐯", label: "Tigre" }, { id: "avatar-06", emoji: "🐙", label: "Pulpo" },
-  { id: "avatar-07", emoji: "🐧", label: "Pingüino" }, { id: "avatar-08", emoji: "🐻", label: "Oso" },
-  { id: "avatar-09", emoji: "🦁", label: "León" }, { id: "avatar-10", emoji: "🐨", label: "Koala" },
-  { id: "avatar-11", emoji: "🦋", label: "Mariposa" }, { id: "avatar-12", emoji: "🐬", label: "Delfín" },
-  { id: "avatar-13", emoji: "🐶", label: "Perro" }, { id: "avatar-14", emoji: "🐱", label: "Gato" },
-  { id: "avatar-15", emoji: "🐭", label: "Ratón" }, { id: "avatar-16", emoji: "🐹", label: "Hámster" },
-  { id: "avatar-17", emoji: "🫎", label: "Alce" }, { id: "avatar-18", emoji: "🦧", label: "Orangután" },
-  { id: "avatar-19", emoji: "🦭", label: "Foca" }
+  { id: "avatar-01", monogram: "ZO", label: "Zorro" }, { id: "avatar-02", monogram: "PA", label: "Panda" },
+  { id: "avatar-03", monogram: "RA", label: "Rana" }, { id: "avatar-04", monogram: "BU", label: "Búho" },
+  { id: "avatar-05", monogram: "TI", label: "Tigre" }, { id: "avatar-06", monogram: "PU", label: "Pulpo" },
+  { id: "avatar-07", monogram: "PI", label: "Pingüino" }, { id: "avatar-08", monogram: "OS", label: "Oso" },
+  { id: "avatar-09", monogram: "LE", label: "León" }, { id: "avatar-10", monogram: "KO", label: "Koala" },
+  { id: "avatar-11", monogram: "MA", label: "Mariposa" }, { id: "avatar-12", monogram: "DE", label: "Delfín" },
+  { id: "avatar-13", monogram: "PE", label: "Perro" }, { id: "avatar-14", monogram: "GA", label: "Gato" },
+  { id: "avatar-15", monogram: "RO", label: "Ratón" }, { id: "avatar-16", monogram: "HA", label: "Hámster" },
+  { id: "avatar-17", monogram: "AL", label: "Alce" }, { id: "avatar-18", monogram: "OR", label: "Orangután" },
+  { id: "avatar-19", monogram: "FO", label: "Foca" }
 ];
 
 const tierLabels = { bronze: "Bronce", silver: "Plata", gold: "Oro" };
@@ -210,7 +210,7 @@ export default function SocialProfilePanel() {
     setNotice("Solicitud o amistad eliminada."); await load();
   }
 
-  const myAvatar = avatars.find(item => item.id === profile?.avatar_id)?.emoji ?? "👤";
+  const myAvatar = avatars.find(item => item.id === profile?.avatar_id)?.monogram ?? "US";
 
   return <section className="card social-profile-panel" style={{ marginBottom: 20 }}>
     <div className="social-heading">
@@ -235,7 +235,7 @@ export default function SocialProfilePanel() {
           <div className="social-field"><label htmlFor="social-display-name">Nombre visible</label><input id="social-display-name" value={displayName} onChange={e => setDisplayName(e.target.value.slice(0,32))} maxLength={32} placeholder="Cómo te van a ver tus amigos"/></div>
           <div className="social-field"><label htmlFor="social-bio">Presentación (opcional)</label><input id="social-bio" value={bio} onChange={e => setBio(e.target.value.slice(0,120))} maxLength={120} placeholder="Una breve descripción"/></div>
         </div>
-        <div className="social-field"><label>Elegí tu avatar</label><div className="social-avatar-grid">{avatars.map(item => <button type="button" key={item.id} className={avatarId === item.id ? "social-avatar-option selected" : "social-avatar-option"} onClick={() => setAvatarId(item.id)} aria-label={item.label} aria-pressed={avatarId === item.id}><span>{item.emoji}</span><small>{item.label}</small></button>)}</div></div>
+        <div className="social-field"><label>Elegí tu avatar</label><div className="social-avatar-grid">{avatars.map(item => <button type="button" key={item.id} className={avatarId === item.id ? "social-avatar-option selected" : "social-avatar-option"} onClick={() => setAvatarId(item.id)} aria-label={item.label} aria-pressed={avatarId === item.id}><span>{item.monogram}</span><small>{item.label}</small></button>)}</div></div>
         <div className="social-edit-actions"><button type="button" className="primary-button social-save" onClick={saveProfile} disabled={busy || !userId}>{busy ? "Guardando..." : "Guardar perfil"}</button>{profile && <button type="button" className="social-text-button" onClick={() => { setEditing(false); setUsername(profile.username ?? ""); setDisplayName(profile.display_name); setBio(profile.bio); setAvatarId(profile.avatar_id); }}>Cancelar</button>}</div>
       </>}
       <div className="social-privacy-note"><strong>Tu privacidad está protegida.</strong> Ser amigos permite ver tu perfil social y tus logros. No habilita el acceso a cuentas, saldos, movimientos, ingresos ni gastos.</div>
@@ -244,22 +244,22 @@ export default function SocialProfilePanel() {
     {activeTab === "friends" && <>
       {selectedFriend ? <div className="social-friend-detail">
         <button type="button" className="social-text-button" onClick={() => setSelectedFriend(null)}>← Volver a amigos</button>
-        <div className="social-friend-detail-head"><span className="social-person-avatar social-gold-avatar">{avatars.find(a => a.id === selectedFriend.avatar_id)?.emoji ?? "👤"}</span><div><strong>{friendAliases[selectedFriend.user_id] ?? selectedFriend.display_name}</strong><small>{friendAliases[selectedFriend.user_id] ? `${selectedFriend.display_name} · ` : ""}@{selectedFriend.username}</small></div></div>
+        <div className="social-friend-detail-head"><span className="social-person-avatar social-gold-avatar">{avatars.find(a => a.id === selectedFriend.avatar_id)?.monogram ?? "US"}</span><div><strong>{friendAliases[selectedFriend.user_id] ?? selectedFriend.display_name}</strong><small>{friendAliases[selectedFriend.user_id] ? `${selectedFriend.display_name} · ` : ""}@{selectedFriend.username}</small></div></div>
         {selectedFriend.bio && <p>{selectedFriend.bio}</p>}
         <h4>Logros</h4>
         {friendAchievements.length === 0 ? <small>Este perfil todavía no tiene logros desbloqueados.</small> : <div className="social-achievements-grid">{friendAchievements.map(item => item.catalog && <article className="social-achievement" key={item.achievement_id}><span style={{ color: tierColors[item.catalog.tier] }}>✦</span><div><strong>{item.catalog.name}</strong><small>{item.catalog.description}</small><em>{tierLabels[item.catalog.tier]}</em></div></article>)}</div>}
       </div> : <>
         <div className="social-friends-actions"><h3 className="social-section-title">Tu comunidad</h3><button type="button" className="social-secondary-button" onClick={() => { setShowAddFriend(value => !value); setSearchResult(null); }}>{showAddFriend ? "Cerrar búsqueda" : "Agregar amigos"}</button></div>
         {showAddFriend && <><div className="social-search-row"><input aria-label="Buscar por nombre de usuario" value={search} onChange={e => setSearch(e.target.value)} onKeyDown={e => { if (e.key === "Enter") void findUser(); }} placeholder="Buscar por @usuario"/><button type="button" className="primary-button" onClick={findUser}>Buscar</button></div>
-        {searchResult && <div className="social-person-row"><span className="social-person-avatar social-gold-avatar">{avatars.find(a => a.id === searchResult.avatar_id)?.emoji ?? "👤"}</span><div className="social-person-info"><strong>{searchResult.display_name}</strong><small>@{searchResult.username}</small></div><button type="button" className="social-secondary-button" onClick={sendRequest} disabled={busy}>Agregar</button></div>}</>}
+        {searchResult && <div className="social-person-row"><span className="social-person-avatar social-gold-avatar">{avatars.find(a => a.id === searchResult.avatar_id)?.monogram ?? "US"}</span><div className="social-person-info"><strong>{searchResult.display_name}</strong><small>@{searchResult.username}</small></div><button type="button" className="social-secondary-button" onClick={sendRequest} disabled={busy}>Agregar</button></div>}</>}
         <div className="social-section-block"><h3 className="social-section-title">Solicitudes recibidas <span>{incoming.length}</span></h3>
-          {incoming.length === 0 ? <p className="card-note">No tenés solicitudes pendientes.</p> : incoming.map(item => <div className="social-person-row" key={item.id}><span className="social-person-avatar social-gold-avatar">{avatars.find(a => a.id === item.profile?.avatar_id)?.emoji ?? "👤"}</span><div className="social-person-info"><strong>{item.profile?.display_name ?? "Usuario"}</strong><small>@{item.profile?.username ?? "sin_usuario"}</small></div><button className="social-secondary-button" onClick={() => acceptRequest(item.id)} disabled={busy}>Aceptar</button><button className="social-text-button" onClick={() => removeRequest(item.id)} disabled={busy}>Rechazar</button></div>)}
+          {incoming.length === 0 ? <p className="card-note">No tenés solicitudes pendientes.</p> : incoming.map(item => <div className="social-person-row" key={item.id}><span className="social-person-avatar social-gold-avatar">{avatars.find(a => a.id === item.profile?.avatar_id)?.monogram ?? "US"}</span><div className="social-person-info"><strong>{item.profile?.display_name ?? "Usuario"}</strong><small>@{item.profile?.username ?? "sin_usuario"}</small></div><button className="social-secondary-button" onClick={() => acceptRequest(item.id)} disabled={busy}>Aceptar</button><button className="social-text-button" onClick={() => removeRequest(item.id)} disabled={busy}>Rechazar</button></div>)}
         </div>
         <div className="social-section-block"><h3 className="social-section-title">Solicitudes enviadas <span>{outgoing.length}</span></h3>
-          {outgoing.length === 0 ? <p className="card-note">No tenés solicitudes enviadas.</p> : outgoing.map(item => <div className="social-person-row" key={item.id}><span className="social-person-avatar social-gold-avatar">{avatars.find(a => a.id === item.profile?.avatar_id)?.emoji ?? "👤"}</span><div className="social-person-info"><strong>{item.profile?.display_name ?? "Usuario"}</strong><small>@{item.profile?.username ?? "sin_usuario"} · Pendiente</small></div><button className="social-text-button" onClick={() => removeRequest(item.id)} disabled={busy}>Cancelar</button></div>)}
+          {outgoing.length === 0 ? <p className="card-note">No tenés solicitudes enviadas.</p> : outgoing.map(item => <div className="social-person-row" key={item.id}><span className="social-person-avatar social-gold-avatar">{avatars.find(a => a.id === item.profile?.avatar_id)?.monogram ?? "US"}</span><div className="social-person-info"><strong>{item.profile?.display_name ?? "Usuario"}</strong><small>@{item.profile?.username ?? "sin_usuario"} · Pendiente</small></div><button className="social-text-button" onClick={() => removeRequest(item.id)} disabled={busy}>Cancelar</button></div>)}
         </div>
         <div className="social-section-block"><h3 className="social-section-title">Mis amigos <span>{friends.length}</span></h3>
-          {friends.length === 0 ? <p className="card-note">Cuando acepten tus solicitudes, van a aparecer acá.</p> : friends.map(friend => <div className="social-person-row" key={friend.user_id}><span className="social-person-avatar social-gold-avatar">{avatars.find(a => a.id === friend.avatar_id)?.emoji ?? "👤"}</span><div className="social-person-info"><strong>{friendAliases[friend.user_id] ?? friend.display_name}</strong><small>{friendAliases[friend.user_id] ? `${friend.display_name} · ` : ""}@{friend.username}</small></div><button className="social-text-button" onClick={() => { setEditingAliasFor(friend.user_id); setAliasDraft(friendAliases[friend.user_id] ?? friend.display_name); }}>Agendar</button><button className="social-text-button" onClick={() => void viewFriend(friend)}>Ver perfil</button><button className="social-text-button" onClick={() => void removeRequestFromFriend(friend.user_id)} disabled={busy}>Eliminar</button>{editingAliasFor === friend.user_id && <div className="social-alias-editor"><input aria-label="Nombre personalizado del amigo" value={aliasDraft} onChange={e => setAliasDraft(e.target.value.slice(0,32))} maxLength={32} placeholder="Ej. Mamá"/><button className="primary-button" onClick={() => void saveFriendAlias(friend.user_id)} disabled={busy}>Guardar</button>{friendAliases[friend.user_id] && <button className="social-text-button" onClick={() => void clearFriendAlias(friend.user_id)} disabled={busy}>Restaurar</button>}<button className="social-text-button" onClick={() => setEditingAliasFor(null)}>Cancelar</button></div>}</div>)}
+          {friends.length === 0 ? <p className="card-note">Cuando acepten tus solicitudes, van a aparecer acá.</p> : friends.map(friend => <div className="social-person-row" key={friend.user_id}><span className="social-person-avatar social-gold-avatar">{avatars.find(a => a.id === friend.avatar_id)?.monogram ?? "US"}</span><div className="social-person-info"><strong>{friendAliases[friend.user_id] ?? friend.display_name}</strong><small>{friendAliases[friend.user_id] ? `${friend.display_name} · ` : ""}@{friend.username}</small></div><button className="social-text-button" onClick={() => { setEditingAliasFor(friend.user_id); setAliasDraft(friendAliases[friend.user_id] ?? friend.display_name); }}>Agendar</button><button className="social-text-button" onClick={() => void viewFriend(friend)}>Ver perfil</button><button className="social-text-button" onClick={() => void removeRequestFromFriend(friend.user_id)} disabled={busy}>Eliminar</button>{editingAliasFor === friend.user_id && <div className="social-alias-editor"><input aria-label="Nombre personalizado del amigo" value={aliasDraft} onChange={e => setAliasDraft(e.target.value.slice(0,32))} maxLength={32} placeholder="Ej. Mamá"/><button className="primary-button" onClick={() => void saveFriendAlias(friend.user_id)} disabled={busy}>Guardar</button>{friendAliases[friend.user_id] && <button className="social-text-button" onClick={() => void clearFriendAlias(friend.user_id)} disabled={busy}>Restaurar</button>}<button className="social-text-button" onClick={() => setEditingAliasFor(null)}>Cancelar</button></div>}</div>)}
         </div>
       </>}
     </>}

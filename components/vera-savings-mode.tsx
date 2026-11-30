@@ -163,8 +163,8 @@ export default function VeraSavingsMode() {
               <small>{money(monthlyValue, savingCurrency)} por mes</small>
             </article>; })}
           </div> : <p className={styles.disclaimer}>Ingresá un importe mensual mayor a cero para calcular tus proyecciones.</p>}
-          <div className={styles.exchangeInfo}>{ratesLoading ? "Consultando cotizaciones de referencia…" : exchangeRates && canConvert ? `Referencia BCRA · ${exchangeRates.date} · Cotización oficial publicada; no representa necesariamente el precio minorista de compra o venta.` : ratesError || "Elegí dos monedas distintas para ver su equivalencia."}</div>
-          <p className={styles.disclaimer}>Importante: estas proyecciones son estimaciones matemáticas basadas en el aporte indicado y, para la conversión, en la cotización disponible al momento del cálculo. No contemplan inflación, devaluación, cambios futuros del tipo de cambio, variaciones de precios, impuestos, comisiones, intereses, retiros ni otros acontecimientos económicos. El valor real y el poder adquisitivo del ahorro pueden ser diferentes. No es una recomendación financiera ni una predicción.</p>
+          <div className={styles.exchangeInfo}>{ratesLoading ? "Consultando cotizaciones de referencia…" : exchangeRates && canConvert ? `Referencia oficial BCRA · ${exchangeRates.date}.` : ratesError || "Elegí dos monedas distintas para ver su equivalencia."}</div>
+          <p className={styles.disclaimer}>Proyección orientativa; no incluye inflación ni variaciones futuras del tipo de cambio.</p>
         </section>
 
         {loading ? (
@@ -236,7 +236,7 @@ export default function VeraSavingsMode() {
                 <h2>Comparador inteligente</h2>
                 <p>Compará productos y listas entre supermercados y marketplaces. Las coincidencias exactas y las alternativas similares aparecerán por separado, con fuente y fecha.</p>
                 <a href="/comparador" className={styles.primaryLink}>Abrir Comparador inteligente →</a>
-                <div className={styles.sourceNote}>La interfaz está en preparación y todavía no consulta precios en vivo. La comparación básica será gratuita; los resultados solo aparecerán cuando la fuente y su vigencia puedan identificarse.</div>
+                <div className={styles.sourceNote}>Las fuentes de precios todavía no están conectadas.</div>
               </article>
             </section>
           </>

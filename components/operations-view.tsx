@@ -324,7 +324,7 @@ export function OperationsContent({
             <section className="sim-reference-panel">
               <div className="operations-section-heading">
                 <div><p className="operations-eyebrow">PUNTO DE PARTIDA</p><h2>Tu situación de referencia</h2></div>
-                <span>Valores editables · no modifican tus cuentas</span>
+                <span>Moneda {currency}</span>
               </div>
               <div className="sim-reference-import">
                 <div className="sim-reference-import-actions">
@@ -356,7 +356,7 @@ export function OperationsContent({
                 {formatInput("Gastos mensuales", "expenses", "Ej. 620000")}
                 {formatInput("Aporte mensual al objetivo", "goalContribution", "Ej. 50000")}
               </div>
-              <p className="sim-help">Podés importar datos guardados o cargarlos manualmente. Ingresos, gastos y aportes se calculan con movimientos de los últimos 30 días en la moneda seleccionada. La importación solo copia valores a esta simulación; no altera tus datos originales.</p>
+              
             </section>
 
             <section className="sim-builder">
@@ -382,7 +382,7 @@ export function OperationsContent({
                     {goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.title} · {money(goal.remaining_amount, goal.currency)} restantes</option>)}
                   </select></label>
                 </div>
-                <p className="sim-form-hint">No necesitás una fecha de finalización: la vista continua muestra 24 meses y podés recorrerla mes a mes. El horizonte elegido solo limita el resumen del escenario. Los aportes a objetivos reducen la liquidez disponible y aumentan el avance de esa meta. No se incluyen intereses, inflación, impuestos ni costos no informados.</p>
+                <p className="sim-form-hint">La línea de tiempo muestra 24 meses; el horizonte elegido limita el resumen. Los aportes a objetivos reducen la liquidez y aumentan el progreso de esa meta. La proyección no incluye intereses, inflación, impuestos ni costos no informados.</p>
                 {formError && <p className="operations-notice" role="alert">{formError}</p>}
                 <div className="operations-form-actions"><button className="operations-primary" type="submit" disabled={scenarios.length >= 3}>Agregar escenario</button></div>
               </form>
@@ -465,7 +465,7 @@ export function OperationsContent({
                 </>
               )}
             </section>
-            <p className="operations-footer-note">Simulación hipotética: no crea movimientos, no modifica saldos ni ejecuta pagos. Los escenarios permanecen en esta sesión; el guardado permanente se incorporará en la revisión de persistencia de todos los módulos. {loadingGoals ? "Cargando objetivos…" : goalsMessage ? `No se pudieron cargar objetivos: ${goalsMessage}` : ""}</p>
+            <p className="operations-footer-note">Los escenarios son hipotéticos y temporales. No crean movimientos ni modifican tus cuentas. {loadingGoals ? "Cargando objetivos…" : goalsMessage ? `No se pudieron cargar objetivos: ${goalsMessage}` : ""}</p>
           </>
         ) : (
           <section className="sim-copilot">
@@ -476,7 +476,7 @@ export function OperationsContent({
             <div className="sim-copilot-context">
               <strong>Contexto que recibirá VERA</strong>
               <span>{scenarios.length} escenarios · moneda {currency} · horizonte {horizonMonths} meses</span>
-              <small>Al solicitar el análisis, se enviarán los valores de referencia y escenarios que ingresaste. No se ejecutará ninguna operación.</small>
+              <small>VERA recibirá tus valores de referencia, escenarios y evolución mensual.</small>
             </div>
             <form className="operations-form" onSubmit={askCopilot}>
               <label>¿Qué querés que analice?

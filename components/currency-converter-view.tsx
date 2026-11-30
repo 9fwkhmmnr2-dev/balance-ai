@@ -372,7 +372,7 @@ export default function CurrencyConverterView() {
           </section>
         )}
 
-        <p className="converter-disclaimer">Las conversiones son informativas y no modifican los saldos de tus cuentas ni registran movimientos. Las cotizaciones pueden variar según la fuente y el momento de consulta.</p>
+        <p className="converter-disclaimer">Las conversiones son informativas y no modifican tus cuentas.</p>
       </main>
     </div>
   );

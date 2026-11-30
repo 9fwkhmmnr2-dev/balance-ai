@@ -62,7 +62,6 @@ function PlanningContent() {
           <OperationsContent embedded section={activeTab === "copilot" ? "copilot" : "simulator"} />
         </section>
 
-        <p className="planning-future-note">El simulador trabaja con escenarios hipotéticos y no modifica tus cuentas. VERA GOLD analiza y recomienda; toda operación real requiere tu aprobación explícita.</p>
       </main>
     </div>
   );
