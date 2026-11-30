@@ -172,5 +172,5 @@
 .sim-timeline-controls button:disabled{opacity:.4;cursor:not-allowed}
 .sim-vera-link{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:14px 0 18px;padding:14px;border:1px solid #4A4437;border-radius:10px;background:#242119}
 .sim-vera-link>div{display:grid;gap:4px}.sim-vera-link strong{font-size:12px;color:#F4F5F6}.sim-vera-link span{font-size:10px;color:#B9C0C9;line-height:1.5}
-.sim-vera-link a{flex:none;padding:9px 12px;border-radius:8px;background:#D8C49A;color:#17191D;font-size:10px;font-weight:800;text-decoration:none}
-@media(max-width:560px){.sim-timeline{padding:12px}.sim-timeline-readout{grid-template-columns:1fr}.sim-vera-link{align-items:stretch;flex-direction:column}.sim-vera-link a{text-align:center}.sim-timeline-controls button{flex:1}}
+.sim-vera-link button{flex:none;padding:9px 12px;border:0;border-radius:8px;background:#D8C49A;color:#17191D;font-size:10px;font-weight:800;cursor:pointer}
+@media(max-width:560px){.sim-timeline{padding:12px}.sim-timeline-readout{grid-template-columns:1fr}.sim-vera-link{align-items:stretch;flex-direction:column}.sim-vera-link button{text-align:center}.sim-timeline-controls button{flex:1}}
