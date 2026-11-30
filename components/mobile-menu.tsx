@@ -8,6 +8,7 @@ const navigation: Array<{ label: string; href: string; icon: NavigationIconName 
   { label: "Inicio", href: "/", icon: "home" },
   { label: "Movimientos", href: "/movimientos", icon: "activity" },
   { label: "Mis cuentas", href: "/cuentas", icon: "wallet" },
+  { label: "Algoritmo", href: "/algoritmo", icon: "search" },
   { label: "Planificación", href: "/planificacion", icon: "target" },
   { label: "Transferencias", href: "/transferencias", icon: "transfer" },
   { label: "Conversor", href: "/conversor", icon: "exchange" },
