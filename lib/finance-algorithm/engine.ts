@@ -118,50 +118,76 @@ export function analyzeFinance(input: FinanceAlgorithmInput): FinanceAlgorithmAn
   }
 
   const currencies = summarizeCommitments(validCommitments);
-  const sameCurrencySummary = incomeCurrency ? currencies.find((item) => item.currency === incomeCurrency) ?? {
-    currency: incomeCurrency,
-    knownMonthlyCommitments: 0,
-    exactMonthlyCommitments: 0,
-    approximateMonthlyCommitments: 0,
-    activeCommitmentCount: 0,
-  } : null;
+  const baseCurrency = input.baseCurrency && isCurrency(input.baseCurrency)
+    ? input.baseCurrency
+    : incomeCurrency;
+  const rateMap = new Map<string, number>();
+  for (const rate of input.exchangeRates ?? []) {
+    if (isCurrency(rate.currency) && Number.isFinite(rate.rateToBase) && rate.rateToBase > 0) {
+      rateMap.set(rate.currency, rate.rateToBase);
+    }
+  }
+  if (baseCurrency) rateMap.set(baseCurrency, 1);
+  const rateFor = (code: string) => code === baseCurrency ? 1 : rateMap.get(code) ?? null;
+  const monthlyRows = validCommitments.flatMap((item) => {
+    const monthly = monthlyCommitment(item);
+    return monthly === null ? [] : [{ currency: item.currency, amount: monthly }];
+  });
+  const unconvertedCurrencies = [...new Set(monthlyRows.filter((item) => rateFor(item.currency) === null).map((item) => item.currency))].sort();
+  const convertedCommitmentTotal = monthlyRows.reduce((sum, item) => {
+    const rate = rateFor(item.currency);
+    return sum + (rate === null ? 0 : item.amount * rate);
+  }, 0);
+  const incomeRate = incomeCurrency ? rateFor(incomeCurrency) : null;
+  const incomeInBase = income.amount !== null && incomeRate !== null ? roundMoney(income.amount * incomeRate) : null;
+  const convertedCommitments = {
+    currency: baseCurrency,
+    monthlyTotal: baseCurrency ? roundMoney(convertedCommitmentTotal) : null,
+    convertedCount: monthlyRows.filter((item) => rateFor(item.currency) !== null).length,
+    totalCount: monthlyRows.length,
+    unconvertedCurrencies,
+  };
 
   let cashflow: FinanceAlgorithmAnalysis["cashflow"] = null;
-  if (income.amount !== null && incomeCurrency && sameCurrencySummary) {
-    const beforeUnlistedExpenses = roundMoney(income.amount - sameCurrencySummary.knownMonthlyCommitments);
+  if (incomeInBase !== null && baseCurrency) {
+    const beforeUnlistedExpenses = roundMoney(incomeInBase - convertedCommitmentTotal);
+    const coverage = unconvertedCurrencies.length ? "partial" as const : "complete" as const;
     cashflow = {
-      currency: incomeCurrency,
-      knownMonthlyCommitments: sameCurrencySummary.knownMonthlyCommitments,
+      currency: baseCurrency,
+      knownMonthlyCommitments: roundMoney(convertedCommitmentTotal),
       amountBeforeUnlistedExpenses: beforeUnlistedExpenses,
-      status: beforeUnlistedExpenses < 0 ? "commitments_exceed_reported_income" : "nonnegative_before_unlisted_expenses",
+      status: coverage === "partial" ? "not_comparable" : beforeUnlistedExpenses < 0 ? "commitments_exceed_reported_income" : "nonnegative_before_unlisted_expenses",
+      coverage,
+      unconvertedCurrencies,
     };
 
-    if (beforeUnlistedExpenses < 0) {
+    if (coverage === "complete" && beforeUnlistedExpenses < 0) {
       insights.push(createInsight({
         id: "review-known-commitments",
         kind: "cashflow_review",
         priority: "high",
         title: "Conviene revisar los compromisos registrados",
-        explanation: "Los compromisos mensuales conocidos superan el ingreso mensual informado en esta moneda. Revisá que los importes y frecuencias estén actualizados antes de tomar decisiones.",
-        currency: incomeCurrency,
+        explanation: "Los compromisos mensuales conocidos superan el ingreso mensual convertido a la moneda de referencia. Revisá los importes y las cotizaciones antes de tomar decisiones.",
+        currency: baseCurrency,
         amount: Math.abs(beforeUnlistedExpenses),
-        confidence: validCommitments.some((item) => item.amountType === "approximate") ? "limited" : "moderate",
+        confidence: validCommitments.some((item) => item.amountType === "approximate") || (input.exchangeRates ?? []).some((item) => item.stale) ? "limited" : "moderate",
         evidence: [
-          "Ingreso mensual estimado a partir de la frecuencia informada.",
-          "Suma de compromisos activos expresados en la misma moneda.",
+          "Ingreso mensual normalizado y convertido a la moneda de referencia.",
+          "Compromisos activos con moneda, frecuencia y cotización identificadas.",
         ],
         limitations: [
           "No incluye gastos cotidianos sin importe registrado.",
-          "No convierte monedas ni estima ingresos variables.",
+          "Las cotizaciones son referencias indicativas, no precios de liquidación.",
           "No demuestra por sí solo una situación de déficit real.",
         ],
       }));
+    } else if (coverage === "partial") {
+      caveats.push(`El flujo se calculó parcialmente: faltan cotizaciones para ${unconvertedCurrencies.join(", ")}.`);
     } else {
       caveats.push("El importe restante es anterior a gastos no registrados; no representa dinero disponible ni capacidad de ahorro.");
     }
-  } else if (income.amount !== null && incomeCurrency && currencies.some((item) => item.currency !== incomeCurrency)) {
-    cashflow = null;
-    caveats.push("No se compararon compromisos en otras monedas con los ingresos: no se aplican conversiones cambiarias.");
+  } else if (income.amount !== null && incomeCurrency) {
+    caveats.push(`No se pudo convertir el ingreso de ${incomeCurrency} a ${baseCurrency ?? "la moneda de referencia"}.`);
   }
 
   if (!profile || !profile.expenseCategories?.length) {
@@ -207,14 +233,16 @@ export function analyzeFinance(input: FinanceAlgorithmInput): FinanceAlgorithmAn
 
   caveats.push("Esta versión solo considera compromisos registrados; todavía no incorpora el historial completo de movimientos ni todos los gastos cotidianos.");
 
-  const confidence: FinanceConfidence = missing.length > 1 || caveats.length > 1
+  const confidence: FinanceConfidence = missing.length > 1 || caveats.length > 1 || (input.exchangeRates ?? []).some((item) => item.stale)
     ? "limited"
     : missing.length === 0 && caveats.length === 0
       ? "high"
       : "moderate";
 
   return {
-    version: "1.0.0",
+    version: "1.1.0",
+    baseCurrency,
+    convertedCommitments,
     analyzedAt,
     status: missing.length > 0 ? "incomplete" : "ready",
     income: {

@@ -45,8 +45,18 @@ export type FinanceGoalInput = {
   status: "active" | "paused" | "completed" | "archived";
 };
 
+export type FinanceExchangeRateInput = {
+  currency: string;
+  rateToBase: number;
+  source: string;
+  updatedAt: string | null;
+  stale: boolean;
+};
+
 export type FinanceAlgorithmInput = {
   profile: FinanceProfileInput | null;
+  baseCurrency?: string;
+  exchangeRates?: FinanceExchangeRateInput[];
   commitments: FinanceCommitmentInput[];
   goals?: FinanceGoalInput[];
   preferences?: FinanceAlgorithmPreferences;
@@ -76,7 +86,15 @@ export type FinanceAlgorithmInsight = {
 };
 
 export type FinanceAlgorithmAnalysis = {
-  version: "1.0.0";
+  version: "1.1.0";
+  baseCurrency: string | null;
+  convertedCommitments: {
+    currency: string | null;
+    monthlyTotal: number | null;
+    convertedCount: number;
+    totalCount: number;
+    unconvertedCurrencies: string[];
+  };
   analyzedAt: string;
   status: "ready" | "incomplete";
   income: {
@@ -90,6 +108,8 @@ export type FinanceAlgorithmAnalysis = {
     knownMonthlyCommitments: number;
     amountBeforeUnlistedExpenses: number;
     status: "commitments_exceed_reported_income" | "nonnegative_before_unlisted_expenses" | "not_comparable";
+    coverage: "complete" | "partial";
+    unconvertedCurrencies: string[];
   } | null;
   dataQuality: {
     confidence: FinanceConfidence;
