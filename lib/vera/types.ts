@@ -27,6 +27,15 @@ export type VeraFinancialContext = {
   netBalance: number;
   movementsCount: number;
   categoryTotals: Array<{ category: string; amount: number }>;
+  currencyBreakdown?: Array<{ currency: string; income: number; expenses: number; netBalance: number; movementsCount: number; convertedIncome: number | null; convertedExpenses: number | null }>;
+  unconvertedMovementsCount?: number;
+  exchangeRates?: Array<{ currency: string; rateToBase: number; source: string; updatedAt: string | null; stale: boolean }>;
+  simulator?: {
+    baseCurrency: string;
+    selectedMonth: number;
+    scenarios: Array<{ title: string; type: string; amount: number; currency: string; frequency: string; horizon: number; impact: number; projectedBalance: number }>;
+    timelinePoints: Array<{ month: number; baseline: number; scenario: number }>;
+  };
   algorithmAnalysis?: FinanceAlgorithmAnalysis;
   profile?: {
     payFrequency: string;
