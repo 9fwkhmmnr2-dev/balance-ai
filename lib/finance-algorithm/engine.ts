@@ -158,6 +158,30 @@ export function analyzeFinance(input: FinanceAlgorithmInput): FinanceAlgorithmAn
       }));
     } else {
       caveats.push("El importe restante es anterior a gastos no registrados; no representa dinero disponible ni capacidad de ahorro.");
+      if (income.amount > 0 && sameCurrencySummary.knownMonthlyCommitments > 0) {
+        const commitmentShare = sameCurrencySummary.knownMonthlyCommitments / income.amount;
+        if (commitmentShare >= 0.65) {
+          insights.push(createInsight({
+            id: "high-commitment-share",
+            kind: "cashflow_review",
+            priority: commitmentShare >= 0.85 ? "high" : "medium",
+            title: "Los compromisos ocupan una parte importante del ingreso",
+            explanation: `Los compromisos registrados equivalen al ${Math.round(commitmentShare * 100)}% del ingreso mensual informado en ${incomeCurrency}. El importe restante todavía debe cubrir gastos cotidianos y otros costos no registrados.`,
+            currency: incomeCurrency,
+            amount: sameCurrencySummary.knownMonthlyCommitments,
+            confidence: validCommitments.some((item) => item.amountType === "approximate") ? "limited" : "moderate",
+            evidence: [
+              "Ingreso mensual normalizado según la frecuencia declarada.",
+              "Suma de compromisos activos convertidos a la moneda base cuando hubo cotización válida.",
+            ],
+            limitations: [
+              "No incluye gastos cotidianos sin importe registrado.",
+              "No demuestra por sí solo que exista un déficit.",
+              "Las cotizaciones de otras monedas son referencias indicativas.",
+            ],
+          }));
+        }
+      }
     }
   } else if (income.amount !== null && incomeCurrency && currencies.some((item) => item.currency !== incomeCurrency)) {
     cashflow = null;

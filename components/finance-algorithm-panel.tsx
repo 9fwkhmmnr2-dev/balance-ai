@@ -79,13 +79,28 @@ export default function FinanceAlgorithmPanel() {
             </article>
             <article style={{ padding: 18, border: "1px solid #3B3345", borderRadius: 14, background: "#17131D" }}>
               <span style={{ color: "#AAA7B0", fontSize: 12 }}>Compromisos mensuales conocidos</span>
-              <strong style={{ display: "block", fontSize: 23, marginTop: 8 }}>{money(analysis.cashflow?.knownMonthlyCommitments ?? analysis.currencies.reduce((sum, item) => sum + item.knownMonthlyCommitments, 0), analysis.cashflow?.currency ?? baseCurrency)}</strong>
+              <strong style={{ display: "block", fontSize: 23, marginTop: 8 }}>{analysis.cashflow ? money(analysis.cashflow.knownMonthlyCommitments, analysis.cashflow.currency) : "Por moneda / no comparable"}</strong>
             </article>
             <article style={{ padding: 18, border: "1px solid #3B3345", borderRadius: 14, background: "#17131D" }}>
               <span style={{ color: "#AAA7B0", fontSize: 12 }}>Antes de gastos no registrados</span>
               <strong style={{ display: "block", fontSize: 23, marginTop: 8 }}>{analysis.cashflow ? money(analysis.cashflow.amountBeforeUnlistedExpenses, analysis.cashflow.currency) : "No comparable"}</strong>
             </article>
           </div>
+
+          {analysis.currencies.length ? (
+            <section style={{ padding: 18, border: "1px solid #3B3345", borderRadius: 14, background: "#17131D", marginBottom: 16 }}>
+              <h2 style={{ fontSize: 18, margin: "0 0 12px" }}>Compromisos por moneda</h2>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(160px,1fr))", gap: 10 }}>
+                {analysis.currencies.map((item) => (
+                  <div key={item.currency} style={{ padding: 12, borderRadius: 10, background: "#211A2D" }}>
+                    <strong>{item.currency}</strong>
+                    <p style={{ margin: "6px 0 0", fontSize: 18 }}>{money(item.knownMonthlyCommitments, item.currency)}</p>
+                    <span style={{ color: "#AAA7B0", fontSize: 11 }}>{item.activeCommitmentCount} compromisos activos</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
 
           <section style={{ padding: 18, border: "1px solid #3B3345", borderRadius: 14, background: "#17131D", marginBottom: 16 }}>
             <h2 style={{ fontSize: 18, margin: "0 0 12px" }}>Señales detectadas</h2>
