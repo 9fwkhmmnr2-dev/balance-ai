@@ -88,7 +88,8 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "No pudimos leer todos los datos financieros autorizados." }, { status: 503 });
     }
 
-    const baseCurrency = profileRow?.default_currency ?? profileRow?.currency ?? "ARS";
+    const preferredCurrency = profileRow?.default_currency ?? profileRow?.currency ?? "ARS";
+    const baseCurrency = typeof preferredCurrency === "string" && /^[A-Z]{3}$/.test(preferredCurrency) ? preferredCurrency : "ARS";
     const currenciesToConvert = [
       ...(profileRow?.currency ? [profileRow.currency] : []),
       ...(commitmentRows ?? []).map((row) => row.currency),
