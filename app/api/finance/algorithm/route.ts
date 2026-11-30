@@ -43,16 +43,13 @@ export async function GET(request: Request) {
     const { data: auth, error: authError } = await supabase.auth.getUser(token);
     if (authError || !auth.user) return NextResponse.json({ error: "Tu sesión venció." }, { status: 401 });
 
-    const [{ data: profileRow, error: profileError }, { data: commitmentRows, error: commitmentError }, { data: goalRows, error: goalError }, { data: preferenceRow, error: preferenceError }] = await Promise.all([
+    const [{ data: profileRow, error: profileError }, { data: commitmentRows, error: commitmentError }, { data: preferenceRow, error: preferenceError }] = await Promise.all([
       supabase.from("financial_profiles")
         .select("pay_frequency, typical_income, currency, default_currency, protected_reserve_amount, protected_reserve_currency, expense_categories")
         .eq("user_id", auth.user.id).maybeSingle(),
       supabase.from("financial_commitments")
         .select("id, name, amount, currency, frequency, amount_type, cost_type, is_active")
         .eq("user_id", auth.user.id).eq("is_active", true).limit(200),
-      supabase.from("financial_goals")
-        .select("id, title, target_amount, currency, target_date, status")
-        .eq("user_id", auth.user.id).neq("status", "archived").limit(100),
       supabase.from("finance_algorithm_preferences")
         .select("algorithm_mode, priorities, alert_intensity, operation_types, interests, personalization_enabled, ai_assistance_consent, cross_module_data_consent, adaptive_learning_consent")
         .eq("user_id", auth.user.id).maybeSingle(),
@@ -61,18 +58,27 @@ export async function GET(request: Request) {
     if (profileError || commitmentError) {
       return NextResponse.json({ error: "No pudimos leer el perfil y los compromisos financieros." }, { status: 503 });
     }
-    if (goalError && !["42P01", "PGRST205"].includes(goalError.code || "")) {
-      return NextResponse.json({ error: "No pudimos leer los objetivos financieros." }, { status: 503 });
-    }
     if (preferenceError && !["42P01", "PGRST205"].includes(preferenceError.code || "")) {
       return NextResponse.json({ error: "No pudimos leer las preferencias del algoritmo." }, { status: 503 });
+    }
+
+    const crossModuleDataUsed = preferenceRow?.cross_module_data_consent === true;
+    let goalRows: Array<{ id: string; title: string; target_amount: number; currency: string; target_date: string | null; status: string }> = [];
+    if (crossModuleDataUsed) {
+      const { data, error } = await supabase.from("financial_goals")
+        .select("id, title, target_amount, currency, target_date, status")
+        .eq("user_id", auth.user.id).neq("status", "archived").limit(100);
+      if (error && !["42P01", "PGRST205"].includes(error.code || "")) {
+        return NextResponse.json({ error: "No pudimos leer los objetivos autorizados." }, { status: 503 });
+      }
+      goalRows = data ?? [];
     }
 
     const baseCurrency = profileRow?.default_currency ?? profileRow?.currency ?? "ARS";
     const currencyConversion = await loadFinanceCurrencyRates(baseCurrency, [
       ...(profileRow?.currency ? [profileRow.currency] : []),
       ...(commitmentRows ?? []).map((row) => row.currency),
-      ...(!goalError ? (goalRows ?? []).map((row) => row.currency) : []),
+      ...goalRows.map((row) => row.currency),
     ], request.url);
 
     const profile: FinanceProfileInput | null = profileRow ? {
@@ -130,6 +136,7 @@ export async function GET(request: Request) {
       analysis,
       baseCurrency,
       currencyConversion,
+      crossModuleDataUsed,
       readOnly: true,
       source: "finance.track",
       generatedAt: analysis.analyzedAt,

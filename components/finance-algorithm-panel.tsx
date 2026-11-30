@@ -11,6 +11,7 @@ type Payload = {
     rates: Record<string, { rate: number; source: string; updatedAt: string | null; stale: boolean; marketClosed?: boolean }>;
     unavailableCurrencies: string[];
   };
+  crossModuleDataUsed: boolean;
   readOnly: boolean;
   generatedAt: string;
 };
@@ -124,6 +125,7 @@ export default function FinanceAlgorithmPanel() {
             <p style={{ margin: "0 0 8px", color: "#D7D0DE" }}>Confianza: {analysis.dataQuality.confidence === "high" ? "Alta" : analysis.dataQuality.confidence === "moderate" ? "Moderada" : "Limitada"}</p>
             {[...analysis.dataQuality.caveats, ...analysis.dataQuality.missing.map((item) => `Falta: ${item.replace(/_/g, " ")}`)].map((item, index) => <p key={index} style={{ color: "#AAA7B0", fontSize: 13, margin: "6px 0" }}>{item}</p>)}
             {payload.currencyConversion.unavailableCurrencies.length ? <p style={{ color: "#E6C58C", fontSize: 13 }}>Sin cotización disponible para: {payload.currencyConversion.unavailableCurrencies.join(", ")}. Esos importes se mantienen separados.</p> : null}
+            {!payload.crossModuleDataUsed ? <p style={{ color: "#AAA7B0", fontSize: 12 }}>El análisis se limita al perfil y los compromisos. Los objetivos de otros módulos no se cruzan sin autorización.</p> : null}
           </section>
 
           <p style={{ color: "#8F8997", fontSize: 11 }}>Solo lectura · Sin movimientos de dinero ni cambios automáticos · Moneda base: {baseCurrency}</p>

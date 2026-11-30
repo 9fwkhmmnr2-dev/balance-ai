@@ -75,7 +75,7 @@ export async function loadFinanceCurrencyRates(
     }
   }
 
-  const globalTargets = targets.filter((code) => !rates[code]);
+  const globalTargets = targets.filter((code) => !rates[code] && !localTargets.includes(code));
   if (globalTargets.length) {
     try {
       const params = new URLSearchParams({ base, symbols: globalTargets.slice(0, 20).join(",") });
