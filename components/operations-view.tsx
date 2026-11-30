@@ -12,7 +12,8 @@ type Scenario = {
   id: string; title: string; type: OperationType; amount: number; currency: string; frequency: Frequency;
   horizon: number; createdAt: string; goalId: string;
 };
-type ReferenceValues = { balance: string; income: string; expenses: string; goalContribution: string };
+type ReferenceValues = { netBalance: string; balance: string; income: string; expenses: string; goalContribution: string };
+type ImportedReferences = { netBalance: number; balance: number; income: number; expenses: number; goalContribution: number; currency: string; accountCount: number; movementCount: number };
 
 const typeLabels: Record<OperationType, string> = {
   income: "Ingreso adicional", expense: "Gasto", purchase: "Compra importante",
@@ -69,7 +70,11 @@ export function OperationsContent({
   const [goals, setGoals] = useState<Goal[]>([]);
   const [goalsMessage, setGoalsMessage] = useState("");
   const [loadingGoals, setLoadingGoals] = useState(true);
-  const [references, setReferences] = useState<ReferenceValues>({ balance: "", income: "", expenses: "", goalContribution: "" });
+  const [references, setReferences] = useState<ReferenceValues>({ netBalance: "", balance: "", income: "", expenses: "", goalContribution: "" });
+  const [importedReferences, setImportedReferences] = useState<ImportedReferences | null>(null);
+  const [importSelection, setImportSelection] = useState<Record<keyof ReferenceValues, boolean>>({ netBalance: true, balance: true, income: true, expenses: true, goalContribution: true });
+  const [importLoading, setImportLoading] = useState(false);
+  const [importMessage, setImportMessage] = useState("");
   const [title, setTitle] = useState("");
   const [operationType, setOperationType] = useState<OperationType>("purchase");
   const [amount, setAmount] = useState("");
@@ -155,6 +160,7 @@ export function OperationsContent({
       if (error || !token) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
       const referenceText = [
         `Moneda de referencia: ${currency}.`,
+        `Saldo neto de referencia: ${references.netBalance || "no informado"}.`,
         `Saldo disponible de referencia ingresado por el usuario: ${references.balance || "no informado"}.`,
         `Ingresos mensuales de referencia: ${references.income || "no informado"}.`,
         `Gastos mensuales de referencia: ${references.expenses || "no informado"}.`,
@@ -189,6 +195,76 @@ export function OperationsContent({
     }
   }
 
+  async function loadSavedReferences() {
+    setImportLoading(true); setImportMessage("");
+    try {
+      const { data: auth, error: authError } = await supabase.auth.getUser();
+      if (authError || !auth.user) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
+      const [{ data: accountRows, error: accountError }, { data: movementRows, error: movementError }, { data: transferRows, error: transferError }] = await Promise.all([
+        supabase.from("financial_accounts").select("id, type, currency, initial_balance, is_archived").eq("user_id", auth.user.id).eq("is_archived", false),
+        supabase.from("movements").select("account_id, type, amount, currency, movement_date").eq("user_id", auth.user.id),
+        supabase.from("account_transfers").select("from_account_id, to_account_id, amount").eq("user_id", auth.user.id),
+      ]);
+      if (accountError) throw accountError;
+      if (movementError) throw movementError;
+      if (transferError) throw transferError;
+      const matchingAccounts = (accountRows ?? []).filter((account) => account.currency === currency);
+      const balances = new Map<string, number>();
+      for (const account of matchingAccounts) balances.set(account.id, Number(account.initial_balance) || 0);
+      const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 30);
+      let income = 0, expenses = 0, movementCount = 0;
+      for (const movement of movementRows ?? []) {
+        const amount = Number(movement.amount) || 0;
+        if (movement.account_id && balances.has(movement.account_id)) balances.set(movement.account_id, (balances.get(movement.account_id) ?? 0) + (movement.type === "income" ? amount : -amount));
+        const date = new Date(movement.movement_date + "T00:00:00");
+        if (movement.currency === currency && Number.isFinite(date.getTime()) && date >= cutoff) {
+          if (movement.type === "income") income += amount; else expenses += amount;
+          movementCount += 1;
+        }
+      }
+      for (const transfer of transferRows ?? []) {
+        const amount = Number(transfer.amount) || 0;
+        if (balances.has(transfer.from_account_id)) balances.set(transfer.from_account_id, (balances.get(transfer.from_account_id) ?? 0) - amount);
+        if (balances.has(transfer.to_account_id)) balances.set(transfer.to_account_id, (balances.get(transfer.to_account_id) ?? 0) + amount);
+      }
+      const netBalance = [...balances.values()].reduce((sum, value) => sum + value, 0);
+      const liquidIds = new Set(matchingAccounts.filter((account) => ["cash", "wallet", "bank"].includes(account.type)).map((account) => account.id));
+      const balance = [...balances.entries()].reduce((sum, [id, value]) => sum + (liquidIds.has(id) ? value : 0), 0);
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      let goalContribution = 0;
+      if (token) {
+        const response = await fetch("/api/financial-goals", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+        if (response.ok) {
+          const payload = await response.json();
+          for (const goal of payload.goals ?? []) {
+            if (goal.currency !== currency) continue;
+            for (const movement of goal.movements ?? []) {
+              const date = new Date(movement.movement_date + "T00:00:00");
+              if (movement.status === "posted" && movement.type === "income" && Number.isFinite(date.getTime()) && date >= cutoff) goalContribution += Number(movement.goal_amount ?? movement.amount) || 0;
+            }
+          }
+        }
+      }
+      setImportedReferences({ netBalance, balance, income, expenses, goalContribution, currency, accountCount: matchingAccounts.length, movementCount });
+      setImportMessage(matchingAccounts.length || movementCount ? "Datos encontrados. Elegí qué valores querés incorporar." : "No encontramos cuentas ni movimientos en esta moneda. Podés completar los campos manualmente.");
+    } catch (error) {
+      setImportMessage(error instanceof Error ? error.message : "No pudimos leer tus datos guardados.");
+    } finally { setImportLoading(false); }
+  }
+
+  function applySavedReferences() {
+    if (!importedReferences) return;
+    setReferences((current) => ({
+      netBalance: importSelection.netBalance ? String(importedReferences.netBalance) : current.netBalance,
+      balance: importSelection.balance ? String(importedReferences.balance) : current.balance,
+      income: importSelection.income ? String(importedReferences.income) : current.income,
+      expenses: importSelection.expenses ? String(importedReferences.expenses) : current.expenses,
+      goalContribution: importSelection.goalContribution ? String(importedReferences.goalContribution) : current.goalContribution,
+    }));
+    setImportMessage("Los valores seleccionados se copiaron a la simulación. Tus cuentas originales no cambiaron.");
+  }
+
   const formatInput = (label: string, key: keyof ReferenceValues, placeholder: string) => (
     <label className="sim-reference-field">
       <span>{label}</span>
@@ -215,13 +291,37 @@ export function OperationsContent({
                 <div><p className="operations-eyebrow">PUNTO DE PARTIDA</p><h2>Tu situación de referencia</h2></div>
                 <span>Valores editables · no modifican tus cuentas</span>
               </div>
+              <div className="sim-reference-import">
+                <div className="sim-reference-import-actions">
+                  <button className="operations-secondary" type="button" onClick={() => void loadSavedReferences()} disabled={importLoading}>{importLoading ? "Leyendo mis datos…" : "Cargar mis datos guardados"}</button>
+                  {importedReferences && <button className="operations-secondary" type="button" onClick={() => void loadSavedReferences()} disabled={importLoading}>Actualizar desde mis datos</button>}
+                </div>
+                {importedReferences && <div className="sim-import-preview">
+                  <p>Datos en {importedReferences.currency} · {importedReferences.accountCount} cuentas · {importedReferences.movementCount} movimientos de los últimos 30 días.</p>
+                  <div className="sim-import-options">
+                    {([
+                      ["netBalance", "Saldo neto", importedReferences.netBalance],
+                      ["balance", "Saldo disponible", importedReferences.balance],
+                      ["income", "Ingresos de los últimos 30 días", importedReferences.income],
+                      ["expenses", "Gastos de los últimos 30 días", importedReferences.expenses],
+                      ["goalContribution", "Aportes a objetivos de los últimos 30 días", importedReferences.goalContribution],
+                    ] as const).map(([key, label, value]) => <label key={key}>
+                      <input type="checkbox" checked={importSelection[key]} onChange={(event) => setImportSelection((current) => ({ ...current, [key]: event.target.checked }))} />
+                      <span>{label}</span><strong>{money(value, currency)}</strong>
+                    </label>)}
+                  </div>
+                  <button className="operations-primary" type="button" onClick={applySavedReferences}>Usar valores seleccionados</button>
+                </div>}
+                {importMessage && <p className="sim-help" role="status">{importMessage}</p>}
+              </div>
               <div className="sim-reference-grid">
+                {formatInput("Saldo neto", "netBalance", "Ej. 520000")}
                 {formatInput("Saldo disponible", "balance", "Ej. 450000")}
                 {formatInput("Ingresos mensuales", "income", "Ej. 900000")}
                 {formatInput("Gastos mensuales", "expenses", "Ej. 620000")}
                 {formatInput("Aporte mensual al objetivo", "goalContribution", "Ej. 50000")}
               </div>
-              <p className="sim-help">Completá estos valores con tu situación actual. Son supuestos para calcular escenarios; no se leen ni se alteran los saldos reales automáticamente.</p>
+              <p className="sim-help">Podés importar datos guardados o cargarlos manualmente. Ingresos, gastos y aportes se calculan con movimientos de los últimos 30 días en la moneda seleccionada. La importación solo copia valores a esta simulación; no altera tus datos originales.</p>
             </section>
 
             <section className="sim-builder">
