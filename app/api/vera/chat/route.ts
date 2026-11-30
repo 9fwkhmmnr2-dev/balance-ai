@@ -248,7 +248,8 @@ export async function POST(request: Request) {
       .maybeSingle();
     if (profileError) throw profileError;
 
-    const currency = typeof profile?.default_currency === "string" ? profile.default_currency : typeof profile?.currency === "string" ? profile.currency : "ARS";
+    const preferredCurrency = typeof profile?.default_currency === "string" ? profile.default_currency : typeof profile?.currency === "string" ? profile.currency : "ARS";
+    const currency = /^[A-Z]{3}$/.test(preferredCurrency) ? preferredCurrency : "ARS";
     const today = buenosAiresToday();
     const from = startDate(input.period, today);
     const planAccess = await getFinancePlanAccess(supabase, authData.user.id);
