@@ -6,7 +6,8 @@ import { checkVeraAiEligibility } from "@/lib/server/vera-ai-eligibility";
 import { analyzeFinance } from "@/lib/finance-algorithm/engine";
 import type { FinanceAlgorithmPreferences, FinanceCommitmentInput, FinanceGoalInput, FinanceProfileInput, FinancePriority, FinanceOperationType } from "@/lib/finance-algorithm/types";
 
-import type { VeraMessage, VeraFinancialContext, VeraMemory } from "@/lib/vera/types";
+import type { VeraMessage, VeraFinancialContext, VeraMemory, VeraSimulatorContext } from "@/lib/vera/types";
+import { getFinancialRateSnapshots } from "@/lib/currency/financial-rates";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,6 +17,7 @@ type Period = "daily" | "weekly" | "monthly" | "yearly";
 type MovementRow = {
   type: "income" | "expense";
   amount: number | string;
+  currency: string;
   category: string | null;
   movement_date: string;
 };
@@ -50,24 +52,44 @@ function previousStartDate(period: Period, currentFrom: string) {
   return date.toISOString().slice(0, 10);
 }
 
-function summarizeMovements(movements: MovementRow[]) {
-  const income = movements.filter((item) => item.type === "income")
-    .reduce((sum, item) => sum + Number(item.amount), 0);
-  const expenses = movements.filter((item) => item.type === "expense")
-    .reduce((sum, item) => sum + Number(item.amount), 0);
+function summarizeMovements(movements: MovementRow[], rates: Map<string, number>, baseCurrency: string) {
+  const native = new Map<string, { income: number; expenses: number; movementsCount: number }>();
   const categories = new Map<string, number>();
-  movements.filter((item) => item.type === "expense").forEach((item) => {
-    const category = item.category?.trim() || "Sin categoría";
-    categories.set(category, (categories.get(category) ?? 0) + Number(item.amount));
-  });
+  let income = 0;
+  let expenses = 0;
+  let unconvertedMovementsCount = 0;
+  for (const item of movements) {
+    const amount = Number(item.amount) || 0;
+    const current = native.get(item.currency) ?? { income: 0, expenses: 0, movementsCount: 0 };
+    if (item.type === "income") current.income += amount;
+    else current.expenses += amount;
+    current.movementsCount += 1;
+    native.set(item.currency, current);
+    const rate = item.currency === baseCurrency ? 1 : rates.get(item.currency);
+    if (rate === undefined || !Number.isFinite(rate) || rate <= 0) {
+      unconvertedMovementsCount += 1;
+      continue;
+    }
+    if (item.type === "income") income += amount * rate;
+    else {
+      expenses += amount * rate;
+      const category = item.category?.trim() || "Sin categoría";
+      categories.set(category, (categories.get(category) ?? 0) + amount * rate);
+    }
+  }
+  const currencyBreakdown = [...native.entries()].map(([currency, values]) => {
+    const rate = currency === baseCurrency ? 1 : rates.get(currency);
+    return {
+      currency, ...values, netBalance: values.income - values.expenses,
+      convertedIncome: rate && Number.isFinite(rate) ? values.income * rate : null,
+      convertedExpenses: rate && Number.isFinite(rate) ? values.expenses * rate : null,
+    };
+  }).sort((a, b) => a.currency.localeCompare(b.currency));
   return {
-    income,
-    expenses,
-    netBalance: income - expenses,
-    movementsCount: movements.length,
+    income, expenses, netBalance: income - expenses, movementsCount: movements.length,
     categoryTotals: Array.from(categories, ([category, amount]) => ({ category, amount }))
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, 8),
+      .sort((a, b) => b.amount - a.amount).slice(0, 8),
+    currencyBreakdown, unconvertedMovementsCount,
   };
 }
 
@@ -101,6 +123,29 @@ function rateFinancialHealth(input: {
   else if (savingsRatePercent >= 15 && expenseCoverageMonths !== null && expenseCoverageMonths >= 3) label = "Saludable";
   else label = "Estable";
   return { label, savingsRatePercent, expenseCoverageMonths };
+}
+
+function isSimulatorContext(value: unknown): value is VeraSimulatorContext {
+  if (!value || typeof value !== "object") return false;
+  const item = value as Record<string, unknown>;
+  if (typeof item.baseCurrency !== "string" || !/^[A-Z]{3}$/.test(item.baseCurrency) ||
+      !Number.isInteger(item.selectedMonth) || Number(item.selectedMonth) < 0 || Number(item.selectedMonth) > 24 ||
+      !Array.isArray(item.scenarios) || item.scenarios.length > 3 ||
+      !Array.isArray(item.timelinePoints) || item.timelinePoints.length > 25) return false;
+  const scenariosValid = item.scenarios.every((scenario) => {
+    if (!scenario || typeof scenario !== "object") return false;
+    const row = scenario as Record<string, unknown>;
+    return typeof row.title === "string" && row.title.length <= 80 &&
+      typeof row.type === "string" && typeof row.frequency === "string" &&
+      typeof row.currency === "string" && /^[A-Z]{3}$/.test(row.currency) &&
+      ["amount", "horizon", "impact", "projectedBalance"].every((key) => typeof row[key] === "number" && Number.isFinite(row[key]));
+  });
+  const pointsValid = item.timelinePoints.every((point) => {
+    if (!point || typeof point !== "object") return false;
+    const row = point as Record<string, unknown>;
+    return ["month", "baseline", "scenario"].every((key) => typeof row[key] === "number" && Number.isFinite(row[key]));
+  });
+  return scenariosValid && pointsValid;
 }
 
 function isPeriod(value: unknown): value is Period {
@@ -188,10 +233,12 @@ export async function POST(request: Request) {
     if (!body || typeof body !== "object") {
       return NextResponse.json({ error: "La solicitud no es válida." }, { status: 400 });
     }
-    const input = body as { messages?: unknown; period?: unknown };
-    if (!isMessages(input.messages) || !isPeriod(input.period)) {
-      return NextResponse.json({ error: "La conversación no tiene un formato válido." }, { status: 400 });
+    const input = body as { messages?: unknown; period?: unknown; simulatorContext?: unknown };
+    if (!isMessages(input.messages) || !isPeriod(input.period) ||
+        (input.simulatorContext !== undefined && !isSimulatorContext(input.simulatorContext))) {
+      return NextResponse.json({ error: "La conversación o el contexto del simulador no tienen un formato válido." }, { status: 400 });
     }
+    const simulatorContext = input.simulatorContext as VeraSimulatorContext | undefined;
 
     // Verificamos la conexión antes de leer o guardar memoria financiera.
     assertVeraProviderConfigured();
@@ -241,12 +288,14 @@ export async function POST(request: Request) {
 
     const { data: profile, error: profileError } = await supabase
       .from("financial_profiles")
-      .select("currency, pay_frequency, typical_income, income_sources, expense_categories, protected_reserve_amount, protected_reserve_currency")
+      .select("currency, default_currency, favorite_currencies, pay_frequency, typical_income, income_sources, expense_categories, protected_reserve_amount, protected_reserve_currency")
       .eq("user_id", authData.user.id)
       .maybeSingle();
     if (profileError) throw profileError;
 
-    const currency = typeof profile?.currency === "string" ? profile.currency : "ARS";
+    const currency = typeof profile?.default_currency === "string" && /^[A-Z]{3}$/.test(profile.default_currency)
+      ? profile.default_currency
+      : typeof profile?.currency === "string" ? profile.currency : "ARS";
     const today = buenosAiresToday();
     const from = startDate(input.period, today);
     const planAccess = await getFinancePlanAccess(supabase, authData.user.id);
@@ -261,9 +310,8 @@ export async function POST(request: Request) {
 
     const { data: rows, error: movementError } = await supabase
       .from("movements")
-      .select("type, amount, category, movement_date")
+      .select("type, amount, currency, category, movement_date")
       .eq("user_id", authData.user.id)
-      .eq("currency", currency)
       .gte("movement_date", isPlus ? previousFrom : from)
       .lte("movement_date", today)
       .order("movement_date", { ascending: false })
@@ -271,12 +319,26 @@ export async function POST(request: Request) {
     if (movementError) throw movementError;
 
     const allMovements = (rows ?? []) as MovementRow[];
+    const currencyDiscovery = await Promise.all([
+      supabase.from("financial_accounts").select("currency").eq("user_id", authData.user.id).eq("is_archived", false),
+      supabase.from("financial_commitments").select("currency").eq("user_id", authData.user.id).eq("is_active", true),
+      supabase.from("financial_goals").select("currency").eq("user_id", authData.user.id).neq("status", "archived"),
+    ]);
+    const discoveredCurrencies = [
+      ...allMovements.map((item) => item.currency),
+      ...(profile?.favorite_currencies ?? []),
+      ...currencyDiscovery.flatMap((result) => (result.data ?? []).map((item) => item.currency)),
+      currency, "ARS", "USD", "EUR",
+    ].filter((code): code is string => typeof code === "string" && /^[A-Z]{3}$/.test(code));
+    const rateResult = await getFinancialRateSnapshots(currency, discoveredCurrencies);
+    const exchangeRates = rateResult.rates;
+    const rateMap = new Map(exchangeRates.map((item) => [item.currency, item.rateToBase]));
     const movements = allMovements.filter((item) => item.movement_date >= from);
-    const currentSummary = summarizeMovements(movements);
+    const currentSummary = summarizeMovements(movements, rateMap, currency);
     const previousMovements = isPlus
       ? allMovements.filter((item) => item.movement_date >= previousFrom && item.movement_date <= previousTo)
       : [];
-    const previousSummary = isPlus ? summarizeMovements(previousMovements) : null;
+    const previousSummary = isPlus ? summarizeMovements(previousMovements, rateMap, currency) : null;
 
     let financialPosition: VeraFinancialContext["financialPosition"];
     let decisionSimulation: VeraFinancialContext["decisionSimulation"];
@@ -285,32 +347,39 @@ export async function POST(request: Request) {
       sixMonthsAgo.setUTCDate(sixMonthsAgo.getUTCDate() - 179);
       const positionFrom = sixMonthsAgo.toISOString().slice(0, 10);
       const [{ data: accountRows, error: accountError }, { data: balanceRows, error: balanceError }] = await Promise.all([
-        supabase.from("financial_accounts").select("id, currency, initial_balance, is_archived").eq("user_id", authData.user.id).eq("currency", currency).eq("is_archived", false),
-        supabase.from("movements").select("account_id, type, amount, movement_date").eq("user_id", authData.user.id).eq("currency", currency).gte("movement_date", "2000-01-01").lte("movement_date", today).order("movement_date", { ascending: true }).limit(10000),
+        supabase.from("financial_accounts").select("id, type, currency, initial_balance, is_archived").eq("user_id", authData.user.id).eq("is_archived", false),
+        supabase.from("movements").select("account_id, type, amount, currency, movement_date").eq("user_id", authData.user.id).gte("movement_date", "2000-01-01").lte("movement_date", today).order("movement_date", { ascending: true }).limit(10000),
       ]);
       if (accountError) throw accountError;
       if (balanceError) throw balanceError;
 
       const accounts = accountRows ?? [];
-      const accountIds = new Set(accounts.map((account) => account.id));
+      const accountCurrencyById = new Map(accounts.map((account) => [account.id, account.currency]));
+      const accountTypeById = new Map(accounts.map((account) => [account.id, account.type]));
       const balances = new Map<string, number>(accounts.map((account) => [account.id, Number(account.initial_balance)]));
       const accountMovements = balanceRows ?? [];
       accountMovements.forEach((movement) => {
-        if (!movement.account_id || !balances.has(movement.account_id)) return;
+        if (!movement.account_id || !balances.has(movement.account_id) ||
+            movement.currency !== accountCurrencyById.get(movement.account_id)) return;
         balances.set(movement.account_id, (balances.get(movement.account_id) ?? 0) + (movement.type === "income" ? 1 : -1) * Number(movement.amount));
       });
-      const liquidBalance = accounts.length ? Array.from(balances.values()).reduce((sum, value) => sum + value, 0) : null;
+      const liquidAccounts = accounts.filter((account) => ["cash", "wallet", "bank"].includes(account.type));
+      const liquidHasUnconverted = liquidAccounts.some((account) => !rateMap.has(account.currency) && account.currency !== currency);
+      const liquidBalance = liquidAccounts.length && !liquidHasUnconverted
+        ? liquidAccounts.reduce((sum, account) => sum + (balances.get(account.id) ?? 0) * (account.currency === currency ? 1 : rateMap.get(account.currency) ?? 0), 0)
+        : null;
       const recentMovements = accountMovements.filter((movement) => movement.movement_date >= positionFrom);
       const oldest = recentMovements[0]?.movement_date;
       const sampleDays = oldest
         ? Math.max(1, Math.min(180, Math.ceil((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${oldest}T00:00:00Z`)) / 86400000) + 1))
         : 0;
       const sampleMonths = Math.max(1, sampleDays / 30);
-      const recentIncome = recentMovements.filter((movement) => movement.type === "income").reduce((sum, movement) => sum + Number(movement.amount), 0);
-      const recentExpenses = recentMovements.filter((movement) => movement.type === "expense").reduce((sum, movement) => sum + Number(movement.amount), 0);
+      const unconvertedRecent = recentMovements.filter((movement) => !rateMap.has(movement.currency) && movement.currency !== currency).length;
+      const recentIncome = recentMovements.filter((movement) => movement.type === "income").reduce((sum, movement) => sum + Number(movement.amount) * (movement.currency === currency ? 1 : rateMap.get(movement.currency) ?? 0), 0);
+      const recentExpenses = recentMovements.filter((movement) => movement.type === "expense").reduce((sum, movement) => sum + Number(movement.amount) * (movement.currency === currency ? 1 : rateMap.get(movement.currency) ?? 0), 0);
       const monthlyIncomeAverage = recentIncome / sampleMonths;
       const monthlyExpensesAverage = recentExpenses / sampleMonths;
-      const health = rateFinancialHealth({
+      const health = unconvertedRecent > 0 ? { label: "Datos insuficientes" as const, savingsRatePercent: null, expenseCoverageMonths: null } : rateFinancialHealth({
         income: monthlyIncomeAverage,
         expenses: monthlyExpensesAverage,
         liquidBalance,
@@ -325,7 +394,8 @@ export async function POST(request: Request) {
         monthlySurplusAverage: monthlyIncomeAverage - monthlyExpensesAverage,
         sampleDays,
         accountsCount: accounts.length,
-        balanceComplete: accountMovements.length < 10000,
+        balanceComplete: accountMovements.length < 10000 && !liquidHasUnconverted,
+        unconvertedMovementsCount: unconvertedRecent,
         healthRating: health.label,
         savingsRatePercent: health.savingsRatePercent,
         expenseCoverageMonths: health.expenseCoverageMonths,
@@ -378,7 +448,7 @@ export async function POST(request: Request) {
       if (goalIds.length) {
         const { data, error } = await supabase
           .from("financial_goal_movements")
-          .select("goal_id, type, amount, status")
+          .select("goal_id, type, amount, goal_amount, currency, status")
           .eq("user_id", authData.user.id)
           .in("goal_id", goalIds);
         if (error && !["42P01", "PGRST205"].includes(error.code || "")) throw error;
@@ -390,7 +460,7 @@ export async function POST(request: Request) {
         const posted = movements.filter((entry) => entry.status === "posted");
         const targetAmount = Number(goal.target_amount);
         const savedAmount = posted.reduce((sum, entry) =>
-          sum + (entry.type === "income" ? Number(entry.amount) : -Number(entry.amount)), 0);
+          sum + (entry.type === "income" ? 1 : -1) * Number((entry as typeof entry & { goal_amount?: number }).goal_amount ?? entry.amount), 0);
         return {
           title: goal.title,
           currency: goal.currency,
@@ -428,8 +498,8 @@ export async function POST(request: Request) {
       accountBalances.set(movement.account_id, (accountBalances.get(movement.account_id) ?? 0) + (movement.type === "income" ? 1 : -1) * Number(movement.amount));
     });
     (transferContextRows ?? []).forEach((transfer) => {
-      if (accountBalances.has(transfer.from_account_id)) accountBalances.set(transfer.from_account_id, (accountBalances.get(transfer.from_account_id) ?? 0) - Number(transfer.amount));
-      if (accountBalances.has(transfer.to_account_id)) accountBalances.set(transfer.to_account_id, (accountBalances.get(transfer.to_account_id) ?? 0) + Number(transfer.amount));
+      if (accountBalances.has(transfer.from_account_id) && accountCurrencies.get(transfer.from_account_id) === transfer.currency) accountBalances.set(transfer.from_account_id, (accountBalances.get(transfer.from_account_id) ?? 0) - Number(transfer.amount));
+      if (accountBalances.has(transfer.to_account_id) && accountCurrencies.get(transfer.to_account_id) === transfer.currency) accountBalances.set(transfer.to_account_id, (accountBalances.get(transfer.to_account_id) ?? 0) + Number(transfer.amount));
     });
     const accountContext = (accountContextRows ?? []).map((account) => ({
       name: account.name,
@@ -488,6 +558,8 @@ export async function POST(request: Request) {
     } : undefined;
     const algorithmAnalysis = analyzeFinance({
       profile: algorithmProfile,
+      baseCurrency: currency,
+      exchangeRates,
       commitments: algorithmCommitments,
       goals: algorithmGoals,
       preferences: algorithmPreferences,
@@ -528,6 +600,10 @@ export async function POST(request: Request) {
       currency,
       period: input.period,
       ...currentSummary,
+      currencyBreakdown: currentSummary.currencyBreakdown,
+      unconvertedMovementsCount: currentSummary.unconvertedMovementsCount,
+      exchangeRates,
+      ...(simulatorContext ? { simulator: simulatorContext } : {}),
       profile: profileContext,
       algorithmAnalysis,
       accounts: accountContext,

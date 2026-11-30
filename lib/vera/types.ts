@@ -11,6 +11,13 @@ export type VeraMemory = {
   details: Record<string, string | number | boolean | null>;
 };
 
+export type VeraSimulatorContext = {
+  baseCurrency: string;
+  selectedMonth: number;
+  scenarios: Array<{ title: string; type: string; amount: number; currency: string; frequency: string; horizon: number; impact: number; projectedBalance: number }>;
+  timelinePoints: Array<{ month: number; baseline: number; scenario: number }>;
+};
+
 export type VeraConversationInput = {
   messages: VeraMessage[];
   financialContext?: VeraFinancialContext;
@@ -30,12 +37,7 @@ export type VeraFinancialContext = {
   currencyBreakdown?: Array<{ currency: string; income: number; expenses: number; netBalance: number; movementsCount: number; convertedIncome: number | null; convertedExpenses: number | null }>;
   unconvertedMovementsCount?: number;
   exchangeRates?: Array<{ currency: string; rateToBase: number; source: string; updatedAt: string | null; stale: boolean }>;
-  simulator?: {
-    baseCurrency: string;
-    selectedMonth: number;
-    scenarios: Array<{ title: string; type: string; amount: number; currency: string; frequency: string; horizon: number; impact: number; projectedBalance: number }>;
-    timelinePoints: Array<{ month: number; baseline: number; scenario: number }>;
-  };
+  simulator?: VeraSimulatorContext;
   algorithmAnalysis?: FinanceAlgorithmAnalysis;
   profile?: {
     payFrequency: string;
@@ -56,6 +58,8 @@ export type VeraFinancialContext = {
     netBalance: number;
     movementsCount: number;
     categoryTotals: Array<{ category: string; amount: number }>;
+    currencyBreakdown?: Array<{ currency: string; income: number; expenses: number; netBalance: number; movementsCount: number; convertedIncome: number | null; convertedExpenses: number | null }>;
+    unconvertedMovementsCount?: number;
   };
   goals?: Array<{
     title: string;
@@ -78,6 +82,7 @@ export type VeraFinancialContext = {
     sampleDays: number;
     accountsCount: number;
     balanceComplete: boolean;
+    unconvertedMovementsCount?: number;
     healthRating: "Excelente" | "Saludable" | "Estable" | "Ajustada" | "Crítica" | "Datos insuficientes";
     savingsRatePercent: number | null;
     expenseCoverageMonths: number | null;
