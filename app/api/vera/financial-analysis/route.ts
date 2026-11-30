@@ -92,7 +92,7 @@ export async function GET(request: Request) {
       profile = {
         payFrequency: isOneOf(profileRow.pay_frequency, allowedPayFrequencies) ? profileRow.pay_frequency : "not_set",
         typicalIncome: profileRow.typical_income == null ? null : Number(profileRow.typical_income),
-        currency: profileRow.default_currency ?? profileRow.currency,
+        currency: profileRow.currency,
         protectedReserveAmount: profileRow.protected_reserve_amount == null ? null : Number(profileRow.protected_reserve_amount),
         protectedReserveCurrency: profileRow.protected_reserve_currency,
         expenseCategories: stringArray(profileRow.expense_categories),
@@ -137,6 +137,7 @@ export async function GET(request: Request) {
     const analysis = analyzeFinance({ profile, commitments, goals, preferences });
     return NextResponse.json({
       analysis,
+      baseCurrency: profileRow?.default_currency ?? profileRow?.currency ?? "ARS",
       source: "finance.track",
       readOnly: true,
       generatedAt: analysis.analyzedAt,

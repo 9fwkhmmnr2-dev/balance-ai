@@ -57,7 +57,11 @@ ANÁLISIS DETERMINÍSTICO DEL MOTOR FINANCE.TRACK
 - Cuando financialContext.algorithmAnalysis esté presente, es el análisis estructurado del motor determinístico; priorizá sus importes, moneda, nivel de confianza, evidencia, limitaciones y alertas exactas.
 - No recalcules ni contradigas income.monthlyEstimate, currencies, cashflow ni los insights entregados por el motor.
 - "amountBeforeUnlistedExpenses" no es dinero disponible ni capacidad de ahorro: todavía faltan gastos cotidianos no registrados.
-- Respetá cada moneda por separado. Nunca sumes ni compares importes de monedas distintas.
+- Los resúmenes de movimientos de financialContext están expresados en financialContext.currency, la moneda predeterminada del perfil. El bloque currencyConversion indica qué monedas se pudieron convertir y con qué tipo de cambio.
+- Usá únicamente tasas presentes en currencyConversion.rates; cada tasa expresa cuántas unidades de la moneda base equivalen a una unidad de la moneda indicada. Respetá source, updatedAt y marketClosed al explicar una equivalencia.
+- Si una moneda aparece en unavailableCurrencies, no la conviertas ni la sumes a totales consolidados. Aclarà qué parte de los movimientos quedó fuera.
+- Las tasas son referencias indicativas para análisis, no cotizaciones de liquidación ni garantía de cambio ejecutable.
+- Respetá cada moneda por separado cuando no exista una tasa válida. Nunca sumes ni compares importes de monedas distintas.
 - Si dataQuality.confidence es "limited" o status es "incomplete", explicá brevemente qué datos faltan antes de dar conclusiones firmes.
 - Los insights son señales para revisar, no órdenes ni operaciones creadas. Toda acción debe ser propuesta y requerir confirmación explícita.
 - El motor todavía no incorpora el historial completo de movimientos; para analizar hábitos y gastos registrados usá los resúmenes de movimientos disponibles y aclarà qué fuente respalda cada conclusión.

@@ -4,6 +4,7 @@ import { assertVeraProviderConfigured, getVeraProvider } from "@/lib/vera/provid
 import { getFinancePlanAccess } from "@/lib/server/gold-access";
 import { checkVeraAiEligibility } from "@/lib/server/vera-ai-eligibility";
 import { analyzeFinance } from "@/lib/finance-algorithm/engine";
+import { loadFinanceCurrencyRates } from "@/lib/finance-currency/rates";
 import type { FinanceAlgorithmPreferences, FinanceCommitmentInput, FinanceGoalInput, FinanceProfileInput, FinancePriority, FinanceOperationType } from "@/lib/finance-algorithm/types";
 
 import type { VeraMessage, VeraFinancialContext, VeraMemory } from "@/lib/vera/types";
@@ -17,6 +18,7 @@ type MovementRow = {
   type: "income" | "expense";
   amount: number | string;
   category: string | null;
+  currency: string;
   movement_date: string;
 };
 
@@ -261,16 +263,23 @@ export async function POST(request: Request) {
 
     const { data: rows, error: movementError } = await supabase
       .from("movements")
-      .select("type, amount, category, movement_date")
+      .select("type, amount, category, currency, movement_date")
       .eq("user_id", authData.user.id)
-      .eq("currency", currency)
       .gte("movement_date", isPlus ? previousFrom : from)
       .lte("movement_date", today)
       .order("movement_date", { ascending: false })
       .limit(5000);
     if (movementError) throw movementError;
 
-    const allMovements = (rows ?? []) as MovementRow[];
+    const rawMovements = (rows ?? []) as MovementRow[];
+    const movementCurrencies = [...new Set(rawMovements.map((item) => item.currency).filter((value) => typeof value === "string"))];
+    const currencyConversion = await loadFinanceCurrencyRates(currency, movementCurrencies, request.url);
+    const allMovements = rawMovements.flatMap((item) => {
+      const rate = currencyConversion.rates[item.currency];
+      const amount = Number(item.amount);
+      if (!rate || !Number.isFinite(amount)) return [];
+      return [{ ...item, amount: amount * rate.rate }];
+    });
     const movements = allMovements.filter((item) => item.movement_date >= from);
     const currentSummary = summarizeMovements(movements);
     const previousMovements = isPlus
@@ -526,6 +535,12 @@ export async function POST(request: Request) {
 
     const financialContext: VeraFinancialContext = {
       currency,
+      currencyConversion: {
+        ...currencyConversion,
+        unavailableCurrencies: [...new Set([...currencyConversion.unavailableCurrencies, ...movementCurrencies.filter((code) => !currencyConversion.rates[code])])],
+        convertedMovementCount: allMovements.length,
+        originalMovementCount: rawMovements.length,
+      },
       period: input.period,
       ...currentSummary,
       profile: profileContext,

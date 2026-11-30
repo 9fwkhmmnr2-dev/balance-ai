@@ -21,6 +21,14 @@ import type { FinanceAlgorithmAnalysis } from "@/lib/finance-algorithm/types";
 
 export type VeraFinancialContext = {
   currency: string;
+  currencyConversion?: {
+    baseCurrency: string;
+    basis: "indicative";
+    rates: Record<string, { rate: number; source: string; updatedAt: string | null; stale: boolean; marketClosed?: boolean }>;
+    unavailableCurrencies: string[];
+    convertedMovementCount: number;
+    originalMovementCount: number;
+  };
   period: "daily" | "weekly" | "monthly" | "yearly";
   income: number;
   expenses: number;
