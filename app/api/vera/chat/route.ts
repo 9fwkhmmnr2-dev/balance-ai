@@ -294,22 +294,35 @@ export async function POST(request: Request) {
       sixMonthsAgo.setUTCDate(sixMonthsAgo.getUTCDate() - 179);
       const positionFrom = sixMonthsAgo.toISOString().slice(0, 10);
       const [{ data: accountRows, error: accountError }, { data: balanceRows, error: balanceError }] = await Promise.all([
-        supabase.from("financial_accounts").select("id, currency, initial_balance, is_archived").eq("user_id", authData.user.id).eq("currency", currency).eq("is_archived", false),
-        supabase.from("movements").select("account_id, type, amount, movement_date").eq("user_id", authData.user.id).eq("currency", currency).gte("movement_date", "2000-01-01").lte("movement_date", today).order("movement_date", { ascending: true }).limit(10000),
+        supabase.from("financial_accounts").select("id, currency, initial_balance, is_archived").eq("user_id", authData.user.id).eq("is_archived", false),
+        supabase.from("movements").select("account_id, type, amount, currency, movement_date").eq("user_id", authData.user.id).gte("movement_date", "2000-01-01").lte("movement_date", today).order("movement_date", { ascending: true }).limit(10000),
       ]);
       if (accountError) throw accountError;
       if (balanceError) throw balanceError;
 
       const accounts = accountRows ?? [];
-      const accountIds = new Set(accounts.map((account) => account.id));
+      const accountCurrencies = new Map(accounts.map((account) => [account.id, account.currency]));
       const balances = new Map<string, number>(accounts.map((account) => [account.id, Number(account.initial_balance)]));
       const accountMovements = balanceRows ?? [];
       accountMovements.forEach((movement) => {
-        if (!movement.account_id || !balances.has(movement.account_id)) return;
+        if (!movement.account_id || !balances.has(movement.account_id) ||
+            movement.currency !== accountCurrencies.get(movement.account_id)) return;
         balances.set(movement.account_id, (balances.get(movement.account_id) ?? 0) + (movement.type === "income" ? 1 : -1) * Number(movement.amount));
       });
-      const liquidBalance = accounts.length ? Array.from(balances.values()).reduce((sum, value) => sum + value, 0) : null;
-      const recentMovements = accountMovements.filter((movement) => movement.movement_date >= positionFrom);
+      const accountRateSet = await loadFinanceCurrencyRates(currency, accounts.map((account) => account.currency), request.url);
+      let convertedAccountCount = 0;
+      const liquidBalanceTotal = accounts.reduce((sum, account) => {
+        const rate = accountRateSet.rates[account.currency];
+        if (!rate) return sum;
+        convertedAccountCount += 1;
+        return sum + (balances.get(account.id) ?? 0) * rate.rate;
+      }, 0);
+      const liquidBalance = convertedAccountCount ? liquidBalanceTotal : null;
+      const recentMovements = accountMovements.filter((movement) => movement.movement_date >= positionFrom).flatMap((movement) => {
+        const rate = accountRateSet.rates[movement.currency];
+        const amount = Number(movement.amount);
+        return rate && Number.isFinite(amount) ? [{ ...movement, amount: amount * rate.rate }] : [];
+      });
       const oldest = recentMovements[0]?.movement_date;
       const sampleDays = oldest
         ? Math.max(1, Math.min(180, Math.ceil((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${oldest}T00:00:00Z`)) / 86400000) + 1))
@@ -334,7 +347,7 @@ export async function POST(request: Request) {
         monthlySurplusAverage: monthlyIncomeAverage - monthlyExpensesAverage,
         sampleDays,
         accountsCount: accounts.length,
-        balanceComplete: accountMovements.length < 10000,
+        balanceComplete: accountMovements.length < 10000 && convertedAccountCount === accounts.length,
         healthRating: health.label,
         savingsRatePercent: health.savingsRatePercent,
         expenseCoverageMonths: health.expenseCoverageMonths,
@@ -446,8 +459,12 @@ export async function POST(request: Request) {
       accountBalances.set(movement.account_id, (accountBalances.get(movement.account_id) ?? 0) + (movement.type === "income" ? 1 : -1) * Number(movement.amount));
     });
     (transferContextRows ?? []).forEach((transfer) => {
-      if (accountBalances.has(transfer.from_account_id)) accountBalances.set(transfer.from_account_id, (accountBalances.get(transfer.from_account_id) ?? 0) - Number(transfer.amount));
-      if (accountBalances.has(transfer.to_account_id)) accountBalances.set(transfer.to_account_id, (accountBalances.get(transfer.to_account_id) ?? 0) + Number(transfer.amount));
+      if (accountBalances.has(transfer.from_account_id) && transfer.currency === accountCurrencies.get(transfer.from_account_id)) {
+        accountBalances.set(transfer.from_account_id, (accountBalances.get(transfer.from_account_id) ?? 0) - Number(transfer.amount));
+      }
+      if (accountBalances.has(transfer.to_account_id) && transfer.currency === accountCurrencies.get(transfer.to_account_id)) {
+        accountBalances.set(transfer.to_account_id, (accountBalances.get(transfer.to_account_id) ?? 0) + Number(transfer.amount));
+      }
     });
     const accountContext = (accountContextRows ?? []).map((account) => {
       const balance = accountBalances.get(account.id) ?? Number(account.initial_balance);
@@ -582,7 +599,18 @@ export async function POST(request: Request) {
       accounts: accountContext,
       commitments: commitmentContext,
       transfers: transferContext,
-      ...(goalContext ? { goals: goalContext } : {}),
+      ...(goalContext ? { goals: goalContext.map((goal) => {
+        const rate = contextCurrencyConversion.rates[goal.currency];
+        return {
+          ...goal,
+          baseCurrency: currency,
+          targetAmountInBaseCurrency: rate ? goal.targetAmount * rate.rate : null,
+          savedAmountInBaseCurrency: rate ? goal.savedAmount * rate.rate : null,
+          remainingAmountInBaseCurrency: rate ? goal.remainingAmount * rate.rate : null,
+          conversionSource: rate?.source ?? null,
+          conversionUpdatedAt: rate?.updatedAt ?? null,
+        };
+      }) } : {}),
       experience: isPlus ? "plus" : "standard",
       ...(financialPosition ? { financialPosition } : {}),
       ...(decisionSimulation ? { decisionSimulation } : {}),

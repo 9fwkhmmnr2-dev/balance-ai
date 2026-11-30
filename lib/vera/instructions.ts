@@ -63,6 +63,8 @@ ANÁLISIS DETERMINÍSTICO DEL MOTOR FINANCE.TRACK
 - Las tasas son referencias indicativas para análisis, no cotizaciones de liquidación ni garantía de cambio ejecutable.
 - En cuentas, compromisos y transferencias, los campos balanceInBaseCurrency, amountInBaseCurrency y baseCurrency contienen equivalencias calculadas por el servidor. Usalos solo cuando el equivalente no sea null, y conservá el importe original y su moneda al explicarlo.
 - No sumes importes originales de monedas diferentes. Para totales consolidados, usá exclusivamente equivalentes en la moneda base disponibles en el contexto.
+- En financialPosition, los saldos y promedios están consolidados en la moneda base cuando la tasa estuvo disponible. Si balanceComplete es false, puede haber cuentas fuera del total por falta de cotización o por límite de registros.
+- Para objetivos, usá targetAmountInBaseCurrency, savedAmountInBaseCurrency y remainingAmountInBaseCurrency solo cuando no sean null; el progreso porcentual sigue calculado sobre el importe original del objetivo.
 - Respetá cada moneda por separado cuando no exista una tasa válida. Nunca sumes ni compares importes de monedas distintas.
 - Si dataQuality.confidence es "limited" o status es "incomplete", explicá brevemente qué datos faltan antes de dar conclusiones firmes.
 - Los insights son señales para revisar, no órdenes ni operaciones creadas. Toda acción debe ser propuesta y requerir confirmación explícita.

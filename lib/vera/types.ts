@@ -66,6 +66,12 @@ export type VeraFinancialContext = {
     targetDate: string | null;
     status: "active" | "paused" | "completed";
     contributionCount: number;
+    baseCurrency?: string;
+    targetAmountInBaseCurrency?: number | null;
+    savedAmountInBaseCurrency?: number | null;
+    remainingAmountInBaseCurrency?: number | null;
+    conversionSource?: string | null;
+    conversionUpdatedAt?: string | null;
   }>;
   experience?: "standard" | "plus";
   financialPosition?: {
