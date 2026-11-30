@@ -62,9 +62,11 @@ function projection(scenario: Scenario | null, refs: ReferenceValues, months: nu
 export function OperationsContent({
   embedded = false,
   section = "simulator",
+  onOpenCopilot,
 }: {
   embedded?: boolean;
   section?: "simulator" | "copilot";
+  onOpenCopilot?: () => void;
 }) {
   const currency = useProfileCurrency();
   const [goals, setGoals] = useState<Goal[]>([]);
@@ -443,7 +445,7 @@ export function OperationsContent({
                       <input className="sim-timeline-slider" type="range" min="0" max="24" step="1" value={timelineMonth} onChange={(event) => setTimelineMonth(Number(event.target.value))} aria-label="Desplazarse por meses de la proyección"/>
                       <div className="sim-timeline-controls"><button type="button" onClick={() => setTimelineMonth((month) => Math.max(0,month-1))} disabled={timelineMonth===0}>Mes anterior</button><button type="button" onClick={() => setTimelineMonth((month) => Math.min(24,month+1))} disabled={timelineMonth===24}>Mes siguiente</button></div>
                     </div>
-                    <div className="sim-vera-link"><div><strong>¿Querés evaluar esta evolución?</strong><span>VERA GOLD puede analizar el recorrido mensual y comparar riesgos.</span></div><a href="/planificacion?section=vera">Analizar con VERA GOLD</a></div>
+                    <div className="sim-vera-link"><div><strong>¿Querés evaluar esta evolución?</strong><span>VERA GOLD puede analizar el recorrido mensual y comparar riesgos.</span></div><button type="button" onClick={onOpenCopilot}>Analizar con VERA GOLD</button></div>
                     <div className="sim-bar-comparison">
                       <div><span>Sin operación</span><strong>{money(selectedProjection.baselineBalance, currency)}</strong></div>
                       <div className="sim-bar-track"><span style={{ width: `${Math.max(2, Math.min(100, Math.abs(selectedProjection.baselineBalance) / Math.max(1, Math.abs(selectedProjection.baselineBalance), Math.abs(selectedProjection.scenarioBalance)) * 100))}%` }} /></div>

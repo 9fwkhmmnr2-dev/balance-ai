@@ -59,7 +59,7 @@ function PlanningContent() {
           <FinancialGoalsView embedded />
         </section>
         <section id="planning-panel-simulator" className="planning-panel" role="tabpanel" aria-labelledby={activeTab === "copilot" ? "planning-tab-copilot" : "planning-tab-simulator"} hidden={activeTab === "goals"}>
-          <OperationsContent embedded section={activeTab === "copilot" ? "copilot" : "simulator"} />
+          <OperationsContent embedded section={activeTab === "copilot" ? "copilot" : "simulator"} onOpenCopilot={() => setActiveTab("copilot")} />
         </section>
 
       </main>
