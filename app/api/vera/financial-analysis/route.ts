@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { TERMS_VERSION, PRIVACY_VERSION, VERA_TERMS_VERSION, VERA_PRIVACY_VERSION } from "@/lib/legal-versions";
 import { analyzeFinance } from "@/lib/finance-algorithm/engine";
+import { loadFinanceCurrencyRates } from "@/lib/finance-currency/rates";
 import type {
   FinanceAlgorithmPreferences,
   FinanceCommitmentInput,
@@ -87,12 +88,20 @@ export async function GET(request: Request) {
       return NextResponse.json({ error: "No pudimos leer todos los datos financieros autorizados." }, { status: 503 });
     }
 
+    const baseCurrency = profileRow?.default_currency ?? profileRow?.currency ?? "ARS";
+    const currenciesToConvert = [
+      ...(profileRow?.currency ? [profileRow.currency] : []),
+      ...(commitmentRows ?? []).map((row) => row.currency),
+      ...(goalRows ?? []).map((row) => row.currency),
+    ];
+    const currencyConversion = await loadFinanceCurrencyRates(baseCurrency, currenciesToConvert, request.url);
+
     let profile: FinanceProfileInput | null = null;
     if (profileRow) {
       profile = {
         payFrequency: isOneOf(profileRow.pay_frequency, allowedPayFrequencies) ? profileRow.pay_frequency : "not_set",
-        typicalIncome: profileRow.typical_income == null ? null : Number(profileRow.typical_income),
-        currency: profileRow.currency,
+        typicalIncome: profileRow.typical_income == null ? null : Number(profileRow.typical_income) * (currencyConversion.rates[profileRow.currency]?.rate ?? 1),
+        currency: currencyConversion.rates[profileRow.currency] ? baseCurrency : profileRow.currency,
         protectedReserveAmount: profileRow.protected_reserve_amount == null ? null : Number(profileRow.protected_reserve_amount),
         protectedReserveCurrency: profileRow.protected_reserve_currency,
         expenseCategories: stringArray(profileRow.expense_categories),
@@ -104,7 +113,7 @@ export async function GET(request: Request) {
           !isOneOf(row.amount_type, ["exact", "approximate"] as const) ||
           !isOneOf(row.cost_type, ["fixed", "variable"] as const)) return [];
       return [{
-        id: row.id, name: row.name, amount: Number(row.amount), currency: row.currency,
+        id: row.id, name: row.name, amount: Number(row.amount) * (currencyConversion.rates[row.currency]?.rate ?? 1), currency: currencyConversion.rates[row.currency] ? baseCurrency : row.currency,
         frequency: row.frequency, amountType: row.amount_type, costType: row.cost_type, isActive: row.is_active,
       }];
     });
@@ -137,7 +146,8 @@ export async function GET(request: Request) {
     const analysis = analyzeFinance({ profile, commitments, goals, preferences });
     return NextResponse.json({
       analysis,
-      baseCurrency: profileRow?.default_currency ?? profileRow?.currency ?? "ARS",
+      baseCurrency,
+      currencyConversion,
       source: "finance.track",
       readOnly: true,
       generatedAt: analysis.analyzedAt,

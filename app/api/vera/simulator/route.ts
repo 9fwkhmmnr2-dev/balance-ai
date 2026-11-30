@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { getFinancePlanAccess } from "@/lib/server/gold-access";
 import { checkVeraAiEligibility } from "@/lib/server/vera-ai-eligibility";
+import { loadFinanceCurrencyRates } from "@/lib/finance-currency/rates";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,16 +43,21 @@ export async function GET(request: Request) {
 
     const { data: movements, error: movementsError } = await supabase
       .from("movements")
-      .select("type, amount, category, movement_date")
+      .select("type, amount, category, currency, movement_date")
       .eq("user_id", auth.user.id)
-      .eq("currency", currency)
       .gte("movement_date", from)
       .lte("movement_date", to)
       .order("movement_date", { ascending: true })
       .limit(5000);
     if (movementsError) throw movementsError;
 
-    const rows = movements ?? [];
+    const rawRows = movements ?? [];
+    const currencyConversion = await loadFinanceCurrencyRates(currency, rawRows.map((row) => row.currency), request.url);
+    const rows = rawRows.flatMap((row) => {
+      const rate = currencyConversion.rates[row.currency];
+      const amount = Number(row.amount);
+      return rate && Number.isFinite(amount) ? [{ ...row, amount: amount * rate.rate }] : [];
+    });
     const income = rows.filter((row) => row.type === "income").reduce((sum, row) => sum + Number(row.amount), 0);
     const expenses = rows.filter((row) => row.type === "expense").reduce((sum, row) => sum + Number(row.amount), 0);
     const categories = new Map<string, number>();
@@ -61,7 +67,8 @@ export async function GET(request: Request) {
     });
 
     return NextResponse.json({
-      currency, from, to, movementsCount: rows.length,
+      currency, from, to, movementsCount: rows.length, originalMovementsCount: rawRows.length,
+      currencyConversion,
       monthlyIncome: income / 3, monthlyExpenses: expenses / 3,
       monthlyNet: (income - expenses) / 3,
       topExpenses: Array.from(categories, ([category, amount]) => ({ category, monthlyAmount: amount / 3 }))
