@@ -86,7 +86,7 @@ function rankInsights(insights: FinanceAlgorithmInsight[], priorities: string[] 
 
 /**
  * Deterministic first-pass analysis.
- * It does not write data, move money, infer purchase intent, or convert currencies.
+ * It does not write data, move money, or infer purchase intent. Currency conversion requires explicit sourced rates.
  */
 export function analyzeFinance(input: FinanceAlgorithmInput): FinanceAlgorithmAnalysis {
   const analyzedAt = input.analyzedAt ?? new Date().toISOString();
@@ -133,12 +133,14 @@ export function analyzeFinance(input: FinanceAlgorithmInput): FinanceAlgorithmAn
     const monthly = monthlyCommitment(item);
     return monthly === null ? [] : [{ currency: item.currency, amount: monthly }];
   });
-  const unconvertedCurrencies = [...new Set(monthlyRows.filter((item) => rateFor(item.currency) === null).map((item) => item.currency))].sort();
+  const unconvertedCurrencySet = new Set(monthlyRows.filter((item) => rateFor(item.currency) === null).map((item) => item.currency));
+  const incomeRate = incomeCurrency ? rateFor(incomeCurrency) : null;
+  if (incomeCurrency && incomeRate === null) unconvertedCurrencySet.add(incomeCurrency);
+  const unconvertedCurrencies = [...unconvertedCurrencySet].sort();
   const convertedCommitmentTotal = monthlyRows.reduce((sum, item) => {
     const rate = rateFor(item.currency);
     return sum + (rate === null ? 0 : item.amount * rate);
   }, 0);
-  const incomeRate = incomeCurrency ? rateFor(incomeCurrency) : null;
   const incomeInBase = income.amount !== null && incomeRate !== null ? roundMoney(income.amount * incomeRate) : null;
   const convertedCommitments = {
     currency: baseCurrency,
