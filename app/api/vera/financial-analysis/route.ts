@@ -66,7 +66,7 @@ export async function GET(request: Request) {
       { data: preferenceRow, error: preferenceError },
     ] = await Promise.all([
       supabase.from("financial_profiles")
-        .select("pay_frequency, typical_income, currency, protected_reserve_amount, protected_reserve_currency, expense_categories")
+        .select("pay_frequency, typical_income, currency, default_currency, protected_reserve_amount, protected_reserve_currency, expense_categories")
         .eq("user_id", authData.user.id).maybeSingle(),
       supabase.from("financial_commitments")
         .select("id, name, amount, currency, frequency, amount_type, cost_type, is_active")
@@ -92,7 +92,7 @@ export async function GET(request: Request) {
       profile = {
         payFrequency: isOneOf(profileRow.pay_frequency, allowedPayFrequencies) ? profileRow.pay_frequency : "not_set",
         typicalIncome: profileRow.typical_income == null ? null : Number(profileRow.typical_income),
-        currency: profileRow.currency,
+        currency: profileRow.default_currency ?? profileRow.currency,
         protectedReserveAmount: profileRow.protected_reserve_amount == null ? null : Number(profileRow.protected_reserve_amount),
         protectedReserveCurrency: profileRow.protected_reserve_currency,
         expenseCategories: stringArray(profileRow.expense_categories),

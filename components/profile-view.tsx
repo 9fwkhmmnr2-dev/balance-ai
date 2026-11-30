@@ -124,7 +124,7 @@ export default function ProfileView() {
           }
         }
 
-        const preferredCurrency = profileData?.currency || "ARS";
+        const preferredCurrency = profileData?.default_currency || profileData?.currency || "ARS";
         setCurrency(preferredCurrency);
 
         const { data, error: movementsError } = await supabase

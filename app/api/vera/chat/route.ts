@@ -241,12 +241,12 @@ export async function POST(request: Request) {
 
     const { data: profile, error: profileError } = await supabase
       .from("financial_profiles")
-      .select("currency, pay_frequency, typical_income, income_sources, expense_categories, protected_reserve_amount, protected_reserve_currency")
+      .select("currency, default_currency, pay_frequency, typical_income, income_sources, expense_categories, protected_reserve_amount, protected_reserve_currency")
       .eq("user_id", authData.user.id)
       .maybeSingle();
     if (profileError) throw profileError;
 
-    const currency = typeof profile?.currency === "string" ? profile.currency : "ARS";
+    const currency = typeof profile?.default_currency === "string" ? profile.default_currency : typeof profile?.currency === "string" ? profile.currency : "ARS";
     const today = buenosAiresToday();
     const from = startDate(input.period, today);
     const planAccess = await getFinancePlanAccess(supabase, authData.user.id);

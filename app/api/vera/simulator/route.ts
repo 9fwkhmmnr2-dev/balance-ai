@@ -30,9 +30,9 @@ export async function GET(request: Request) {
     if (!planAccess.isPlus) return NextResponse.json({ error: "Esta herramienta requiere FINANCE PLUS." }, { status: 403 });
 
     const { data: profile, error: profileError } = await supabase
-      .from("financial_profiles").select("currency").eq("user_id", auth.user.id).maybeSingle();
+      .from("financial_profiles").select("currency, default_currency").eq("user_id", auth.user.id).maybeSingle();
     if (profileError) throw profileError;
-    const currency = typeof profile?.currency === "string" ? profile.currency : "ARS";
+    const currency = typeof profile?.default_currency === "string" ? profile.default_currency : typeof profile?.currency === "string" ? profile.currency : "ARS";
 
     const today = new Date();
     const fromDate = new Date(today);
