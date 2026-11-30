@@ -318,7 +318,7 @@ export async function POST(request: Request) {
         return sum + (balances.get(account.id) ?? 0) * rate.rate;
       }, 0);
       const liquidBalance = convertedAccountCount ? liquidBalanceTotal : null;
-      const recentMovements = accountMovements.filter((movement) => movement.movement_date >= positionFrom).flatMap((movement) => {
+      const recentMovements = accountMovements.filter((movement) => movement.movement_date >= positionFrom && Boolean(movement.account_id) && movement.currency === accountCurrencies.get(movement.account_id!)).flatMap((movement) => {
         const rate = accountRateSet.rates[movement.currency];
         const amount = Number(movement.amount);
         return rate && Number.isFinite(amount) ? [{ ...movement, amount: amount * rate.rate }] : [];

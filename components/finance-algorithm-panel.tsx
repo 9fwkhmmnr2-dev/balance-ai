@@ -122,7 +122,7 @@ export default function FinanceAlgorithmPanel() {
           <section style={{ padding: 18, border: "1px solid #3B3345", borderRadius: 14, background: "#17131D", marginBottom: 16 }}>
             <h2 style={{ fontSize: 18, margin: "0 0 12px" }}>Calidad de los datos</h2>
             <p style={{ margin: "0 0 8px", color: "#D7D0DE" }}>Confianza: {analysis.dataQuality.confidence === "high" ? "Alta" : analysis.dataQuality.confidence === "moderate" ? "Moderada" : "Limitada"}</p>
-            {[...analysis.dataQuality.caveats, ...analysis.dataQuality.missing.map((item) => `Falta: ${item.replaceAll("_", " ")}`)].map((item, index) => <p key={index} style={{ color: "#AAA7B0", fontSize: 13, margin: "6px 0" }}>{item}</p>)}
+            {[...analysis.dataQuality.caveats, ...analysis.dataQuality.missing.map((item) => `Falta: ${item.replace(/_/g, " ")}`)].map((item, index) => <p key={index} style={{ color: "#AAA7B0", fontSize: 13, margin: "6px 0" }}>{item}</p>)}
             {payload.currencyConversion.unavailableCurrencies.length ? <p style={{ color: "#E6C58C", fontSize: 13 }}>Sin cotización disponible para: {payload.currencyConversion.unavailableCurrencies.join(", ")}. Esos importes se mantienen separados.</p> : null}
           </section>
 
