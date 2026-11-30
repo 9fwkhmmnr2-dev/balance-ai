@@ -54,33 +54,35 @@ export async function getFinancialRateSnapshots(
   const globalHeaders: Record<string, string> = { Accept: "application/json" };
   if (process.env.EXCHANGERATE_API_KEY) globalHeaders.Authorization = `Bearer ${process.env.EXCHANGERATE_API_KEY}`;
 
-  const [localResult, ...globalResults] = await Promise.allSettled([
+  const [localQuotes, globalPayloads] = await Promise.all([
     fetch("https://monedapi.ar/api/v2/quotes", {
       headers: { Accept: "application/json" },
       next: { revalidate: 60 },
       signal: AbortSignal.timeout(8000),
-    }).then(async (response) => response.ok ? await response.json() as LocalQuotesPayload : []),
-    ...globalChunks.map((chunk) =>
+    }).then(async (response) => response.ok ? await response.json() as LocalQuotesPayload : [])
+      .catch(() => [] as LocalQuotesPayload),
+    Promise.all(globalChunks.map((chunk) =>
       fetch(`https://api.exchangerate.dev/v1/latest/ARS?symbols=${encodeURIComponent(chunk.join(","))}`, {
         headers: globalHeaders,
         next: { revalidate: 900 },
         signal: AbortSignal.timeout(9000),
       }).then(async (response) => response.ok ? await response.json() as GlobalRatesPayload : {})
-    ),
+        .catch(() => ({} as GlobalRatesPayload))
+    )),
   ]);
 
-  const localQuotes = localResult.status === "fulfilled" && Array.isArray(localResult.value) ? localResult.value : [];
   const global: GlobalRatesPayload = { result: "success", source: "ExchangeRate.dev", rates: {}, stale: {}, effective_at: {} };
-  for (const result of globalResults) {
-    if (result.status !== "fulfilled" || result.value.result !== "success" || !result.value.rates) continue;
-    Object.assign(global.rates!, result.value.rates);
-    Object.assign(global.stale!, result.value.stale ?? {});
-    Object.assign(global.effective_at!, result.value.effective_at ?? {});
-    if (result.value.data_updated_at && (!global.data_updated_at || result.value.data_updated_at > global.data_updated_at)) {
-      global.data_updated_at = result.value.data_updated_at;
+  for (const payload of globalPayloads) {
+    if (payload.result !== "success" || !payload.rates) continue;
+    Object.assign(global.rates!, payload.rates);
+    Object.assign(global.stale!, payload.stale ?? {});
+    Object.assign(global.effective_at!, payload.effective_at ?? {});
+    if (payload.data_updated_at && (!global.data_updated_at || payload.data_updated_at > global.data_updated_at)) {
+      global.data_updated_at = payload.data_updated_at;
     }
-    if (result.value.source) global.source = result.value.source;
+    if (payload.source) global.source = payload.source;
   }
+
   const arsPerUnit = new Map<string, { value: number; purchaseValue: number; source: string; updatedAt: string | null; stale: boolean }>();
   arsPerUnit.set("ARS", { value: 1, purchaseValue: 1, source: "Moneda base", updatedAt: null, stale: false });
 

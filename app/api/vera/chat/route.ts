@@ -344,7 +344,7 @@ export async function POST(request: Request) {
     ].filter((code): code is string => typeof code === "string" && /^[A-Z]{3}$/.test(code));
     const rateResult = await getFinancialRateSnapshots(currency, discoveredCurrencies);
     const exchangeRates = rateResult.rates;
-    const rateMap = new Map(exchangeRates.map((item) => [item.currency, item.rateToBase]));
+    const rateMap = new Map<string, number>(exchangeRates.map((item) => [item.currency, item.rateToBase] as const));
     const movements = allMovements.filter((item) => item.movement_date >= from);
     const currentSummary = summarizeMovements(movements, rateMap, currency);
     const previousMovements = isPlus
