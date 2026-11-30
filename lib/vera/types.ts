@@ -44,9 +44,9 @@ export type VeraFinancialContext = {
     protectedReserveAmount: number | null;
     protectedReserveCurrency: string | null;
   };
-  accounts?: Array<{ name: string; type: string; currency: string; balance: number; archived: boolean }>;
-  commitments?: Array<{ name: string; category: string; amount: number; currency: string; frequency: string; dueDate: string | null }>;
-  transfers?: Array<{ date: string; amount: number; currency: string; fromAccount: string; toAccount: string }>;
+  accounts?: Array<{ name: string; type: string; currency: string; balance: number; baseCurrency?: string; balanceInBaseCurrency?: number | null; conversionSource?: string | null; conversionUpdatedAt?: string | null; archived: boolean }>;
+  commitments?: Array<{ name: string; category: string; amount: number; currency: string; frequency: string; dueDate: string | null; baseCurrency?: string; amountInBaseCurrency?: number | null; conversionSource?: string | null; conversionUpdatedAt?: string | null }>;
+  transfers?: Array<{ date: string; amount: number; currency: string; baseCurrency?: string; amountInBaseCurrency?: number | null; conversionSource?: string | null; fromAccount: string; toAccount: string }>;
   previousPeriod?: {
     from: string;
     to: string;

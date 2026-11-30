@@ -427,6 +427,15 @@ export async function POST(request: Request) {
     if (accountMovementError) throw accountMovementError;
     if (preferenceError) throw preferenceError;
 
+    const contextCurrencies = [
+      ...movementCurrencies,
+      ...(accountContextRows ?? []).map((item) => item.currency),
+      ...(commitmentRows ?? []).map((item) => item.currency),
+      ...(transferContextRows ?? []).map((item) => item.currency),
+      ...(goalContext ?? []).map((item) => item.currency),
+    ];
+    const contextCurrencyConversion = await loadFinanceCurrencyRates(currency, contextCurrencies, request.url);
+
     const accountNames = new Map((accountContextRows ?? []).map((account) => [account.id, account.name]));
     const accountCurrencies = new Map((accountContextRows ?? []).map((account) => [account.id, account.currency]));
     const accountBalances = new Map((accountContextRows ?? []).map((account) => [account.id, Number(account.initial_balance)]));
@@ -440,25 +449,41 @@ export async function POST(request: Request) {
       if (accountBalances.has(transfer.from_account_id)) accountBalances.set(transfer.from_account_id, (accountBalances.get(transfer.from_account_id) ?? 0) - Number(transfer.amount));
       if (accountBalances.has(transfer.to_account_id)) accountBalances.set(transfer.to_account_id, (accountBalances.get(transfer.to_account_id) ?? 0) + Number(transfer.amount));
     });
-    const accountContext = (accountContextRows ?? []).map((account) => ({
-      name: account.name,
-      type: account.type,
-      currency: account.currency,
-      balance: accountBalances.get(account.id) ?? Number(account.initial_balance),
-      archived: account.is_archived,
-    }));
-    const commitmentContext = (commitmentRows ?? []).map((item) => ({
-      name: item.name, category: item.category, amount: Number(item.amount),
-      currency: item.currency, frequency: item.frequency, dueDate: item.due_date,
-    }));
+    const accountContext = (accountContextRows ?? []).map((account) => {
+      const balance = accountBalances.get(account.id) ?? Number(account.initial_balance);
+      const rate = contextCurrencyConversion.rates[account.currency];
+      return {
+        name: account.name,
+        type: account.type,
+        currency: account.currency,
+        balance,
+        baseCurrency: currency,
+        balanceInBaseCurrency: rate ? balance * rate.rate : null,
+        conversionSource: rate?.source ?? null,
+        conversionUpdatedAt: rate?.updatedAt ?? null,
+        archived: account.is_archived,
+      };
+    });
+    const commitmentContext = (commitmentRows ?? []).map((item) => {
+      const amount = Number(item.amount);
+      const rate = contextCurrencyConversion.rates[item.currency];
+      return {
+        name: item.name, category: item.category, amount,
+        currency: item.currency, frequency: item.frequency, dueDate: item.due_date,
+        baseCurrency: currency,
+        amountInBaseCurrency: rate && Number.isFinite(amount) ? amount * rate.rate : null,
+        conversionSource: rate?.source ?? null,
+        conversionUpdatedAt: rate?.updatedAt ?? null,
+      };
+    });
 
     const allowed = <T extends string>(value: unknown, values: readonly T[]): T[] =>
       Array.isArray(value) ? value.filter((item): item is T => typeof item === "string" && values.includes(item as T)) : [];
     const algorithmProfile: FinanceProfileInput | null = profile ? {
       payFrequency: ["monthly", "biweekly", "weekly", "daily", "variable", "none", "not_set"].includes(profile.pay_frequency)
         ? profile.pay_frequency as FinanceProfileInput["payFrequency"] : "not_set",
-      typicalIncome: profile.typical_income == null ? null : Number(profile.typical_income),
-      currency: profile.currency,
+      typicalIncome: profile.typical_income == null ? null : Number(profile.typical_income) * (contextCurrencyConversion.rates[profile.currency]?.rate ?? 1),
+      currency: contextCurrencyConversion.rates[profile.currency] ? currency : profile.currency,
       protectedReserveAmount: profile.protected_reserve_amount == null ? null : Number(profile.protected_reserve_amount),
       protectedReserveCurrency: profile.protected_reserve_currency,
       expenseCategories: Array.isArray(profile.expense_categories) ? profile.expense_categories : [],
@@ -468,7 +493,9 @@ export async function POST(request: Request) {
           !["exact", "approximate"].includes(item.amount_type) ||
           !["fixed", "variable"].includes(item.cost_type)) return [];
       return [{
-        id: item.id, name: item.name, amount: Number(item.amount), currency: item.currency,
+        id: item.id, name: item.name,
+        amount: Number(item.amount) * (contextCurrencyConversion.rates[item.currency]?.rate ?? 1),
+        currency: contextCurrencyConversion.rates[item.currency] ? currency : item.currency,
         frequency: item.frequency as FinanceCommitmentInput["frequency"],
         amountType: item.amount_type as FinanceCommitmentInput["amountType"],
         costType: item.cost_type as FinanceCommitmentInput["costType"],
@@ -501,13 +528,20 @@ export async function POST(request: Request) {
       goals: algorithmGoals,
       preferences: algorithmPreferences,
     });
-    const transferContext = (transferContextRows ?? []).map((item) => ({
-      date: item.created_at.slice(0, 10),
-      amount: Number(item.amount),
-      currency: item.currency,
-      fromAccount: accountNames.get(item.from_account_id) ?? "Cuenta de origen",
-      toAccount: accountNames.get(item.to_account_id) ?? "Cuenta de destino",
-    }));
+    const transferContext = (transferContextRows ?? []).map((item) => {
+      const amount = Number(item.amount);
+      const rate = contextCurrencyConversion.rates[item.currency];
+      return {
+        date: item.created_at.slice(0, 10),
+        amount,
+        currency: item.currency,
+        baseCurrency: currency,
+        amountInBaseCurrency: rate && Number.isFinite(amount) ? amount * rate.rate : null,
+        conversionSource: rate?.source ?? null,
+        fromAccount: accountNames.get(item.from_account_id) ?? "Cuenta de origen",
+        toAccount: accountNames.get(item.to_account_id) ?? "Cuenta de destino",
+      };
+    });
     const tomorrow = new Date(`${today}T00:00:00-03:00`);
     tomorrow.setDate(tomorrow.getDate() + 1);
     const currentTransferQuery = supabase.from("account_transfers").select("id", { count: "exact", head: true })
@@ -536,8 +570,8 @@ export async function POST(request: Request) {
     const financialContext: VeraFinancialContext = {
       currency,
       currencyConversion: {
-        ...currencyConversion,
-        unavailableCurrencies: [...new Set([...currencyConversion.unavailableCurrencies, ...movementCurrencies.filter((code) => !currencyConversion.rates[code])])],
+        ...contextCurrencyConversion,
+        unavailableCurrencies: [...new Set([...contextCurrencyConversion.unavailableCurrencies, ...movementCurrencies.filter((code) => !contextCurrencyConversion.rates[code])])],
         convertedMovementCount: allMovements.length,
         originalMovementCount: rawMovements.length,
       },

@@ -54,17 +54,18 @@ export async function loadFinanceCurrencyRates(
         for (const target of localTargets) {
           const sourceQuote = local.get(target);
           const baseQuote = local.get(base);
-          if (!sourceQuote || sourceQuote.stale || (base !== "ARS" && (!baseQuote || baseQuote.stale))) continue;
-          const pesosPerTarget = sourceQuote.buy;
+          if ((target !== "ARS" && (!sourceQuote || sourceQuote.stale)) ||
+              (base !== "ARS" && (!baseQuote || baseQuote.stale))) continue;
+          const pesosPerTarget = target === "ARS" ? 1 : sourceQuote!.buy;
           const pesosPerBase = base === "ARS" ? 1 : baseQuote!.sell;
           const rate = pesosPerTarget / pesosPerBase;
           if (Number.isFinite(rate) && rate > 0) {
             rates[target] = {
               rate,
               source: "MonedAPI · referencia oficial",
-              updatedAt: sourceQuote.lastScrapedAt,
+              updatedAt: sourceQuote?.lastScrapedAt ?? baseQuote?.lastScrapedAt ?? null,
               stale: false,
-              marketClosed: sourceQuote.marketClosed,
+              marketClosed: Boolean(sourceQuote?.marketClosed || baseQuote?.marketClosed),
             };
           }
         }
