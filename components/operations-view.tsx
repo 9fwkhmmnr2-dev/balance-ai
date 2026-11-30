@@ -195,7 +195,30 @@ export function OperationsContent({
       const response = await fetch("/api/vera/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ period: "monthly", messages: [{ role: "user", content: prompt }] }),
+        body: JSON.stringify({
+          period: "monthly",
+          messages: [{ role: "user", content: prompt }],
+          simulatorContext: {
+            baseCurrency: currency,
+            selectedMonth: timelineMonth,
+            scenarios: scenarios.map((item) => {
+              const result = projection(item, references, item.horizon);
+              return {
+                title: item.title,
+                type: typeLabels[item.type],
+                amount: item.amount,
+                currency: item.currency,
+                frequency: frequencyLabels[item.frequency],
+                horizon: item.horizon,
+                impact: result.impact,
+                projectedBalance: result.scenarioBalance,
+              };
+            }),
+            timelinePoints: timelinePoints.map((point) => ({
+              month: point.month, baseline: point.baseline, scenario: point.scenario,
+            })),
+          },
+        }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "VERA GOLD no pudo analizar los escenarios.");

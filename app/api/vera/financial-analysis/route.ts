@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { TERMS_VERSION, PRIVACY_VERSION, VERA_TERMS_VERSION, VERA_PRIVACY_VERSION } from "@/lib/legal-versions";
 import { analyzeFinance } from "@/lib/finance-algorithm/engine";
+import { getFinancialRateSnapshots } from "@/lib/currency/financial-rates";
 import type {
   FinanceAlgorithmPreferences,
   FinanceCommitmentInput,
@@ -66,7 +67,7 @@ export async function GET(request: Request) {
       { data: preferenceRow, error: preferenceError },
     ] = await Promise.all([
       supabase.from("financial_profiles")
-        .select("pay_frequency, typical_income, currency, protected_reserve_amount, protected_reserve_currency, expense_categories")
+        .select("pay_frequency, typical_income, currency, default_currency, favorite_currencies, protected_reserve_amount, protected_reserve_currency, expense_categories")
         .eq("user_id", authData.user.id).maybeSingle(),
       supabase.from("financial_commitments")
         .select("id, name, amount, currency, frequency, amount_type, cost_type, is_active")
@@ -92,7 +93,7 @@ export async function GET(request: Request) {
       profile = {
         payFrequency: isOneOf(profileRow.pay_frequency, allowedPayFrequencies) ? profileRow.pay_frequency : "not_set",
         typicalIncome: profileRow.typical_income == null ? null : Number(profileRow.typical_income),
-        currency: profileRow.currency,
+        currency: profileRow.default_currency || profileRow.currency,
         protectedReserveAmount: profileRow.protected_reserve_amount == null ? null : Number(profileRow.protected_reserve_amount),
         protectedReserveCurrency: profileRow.protected_reserve_currency,
         expenseCategories: stringArray(profileRow.expense_categories),
@@ -134,9 +135,22 @@ export async function GET(request: Request) {
       };
     }
 
-    const analysis = analyzeFinance({ profile, commitments, goals, preferences });
+    const baseCurrency = profile?.currency ?? "ARS";
+    const rateResult = await getFinancialRateSnapshots(baseCurrency, [
+      ...commitments.map((item) => item.currency),
+      ...goals.map((item) => item.currency),
+      ...(profileRow?.favorite_currencies ?? []),
+      baseCurrency, "ARS", "USD", "EUR",
+    ]);
+    const analysis = analyzeFinance({
+      profile, commitments, goals, preferences,
+      baseCurrency,
+      exchangeRates: rateResult.rates,
+    });
     return NextResponse.json({
       analysis,
+      exchangeRates: rateResult.rates,
+      unavailableCurrencies: rateResult.unavailableCurrencies,
       source: "finance.track",
       readOnly: true,
       generatedAt: analysis.analyzedAt,
