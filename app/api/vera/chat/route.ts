@@ -441,6 +441,30 @@ export async function POST(request: Request) {
     if (accountMovementError) throw accountMovementError;
     if (preferenceError) throw preferenceError;
 
+    // VERA solo recibe seguimientos si la persona habilitó asistencia de IA
+    // y el intercambio de información entre módulos.
+    let followUps: NonNullable<VeraFinancialContext["followUps"]> = [];
+    if (preferenceRow?.ai_assistance_consent === true && preferenceRow?.cross_module_data_consent === true) {
+      const { data: followUpRows, error: followUpError } = await supabase
+        .from("finance_followups")
+        .select("title, description, status, priority, due_at, source_module")
+        .eq("user_id", authData.user.id)
+        .in("status", ["pending", "in_progress", "snoozed"])
+        .order("due_at", { ascending: true, nullsFirst: false })
+        .limit(12);
+      if (followUpError && !["42P01", "PGRST205"].includes(followUpError.code || "")) throw followUpError;
+      if (!followUpError) {
+        followUps = (followUpRows ?? []).map((item) => ({
+          title: item.title,
+          description: item.description,
+          status: item.status as "pending" | "in_progress" | "snoozed",
+          priority: item.priority as "low" | "normal" | "high",
+          dueAt: item.due_at,
+          sourceModule: item.source_module,
+        }));
+      }
+    }
+
     const contextCurrencies = [
       ...movementCurrencies,
       ...(accountContextRows ?? []).map((item) => item.currency),
@@ -600,6 +624,7 @@ export async function POST(request: Request) {
       accounts: accountContext,
       commitments: commitmentContext,
       transfers: transferContext,
+      ...(followUps.length ? { followUps } : {}),
       ...(goalContext ? { goals: goalContext.map((goal) => {
         const rate = contextCurrencyConversion.rates[goal.currency];
         return {

@@ -98,6 +98,14 @@ export type VeraFinancialContext = {
     projections: Array<{ months: 3 | 6 | 12; baselineLiquidBalance: number | null; purchaseScenarioLiquidBalance: number | null; difference: number | null; differencePercent: number | null }>;
     assumptions: string[];
   };
+  followUps?: Array<{
+    title: string;
+    description: string;
+    status: "pending" | "in_progress" | "snoozed";
+    priority: "low" | "normal" | "high";
+    dueAt: string | null;
+    sourceModule: string | null;
+  }>;
 };
 
 export type VeraProviderResponse = {
