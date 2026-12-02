@@ -119,11 +119,33 @@ export async function GET(request: Request) {
       }];
     });
 
+    const goalIds = (goalRows ?? []).map((row) => row.id);
+    let goalMovementRows: Array<{ goal_id: string; type: "income" | "expense"; amount: number | string; status: "pending" | "posted" | "cancelled" }> = [];
+    if (goalIds.length > 0) {
+      const { data, error } = await supabase
+        .from("financial_goal_movements")
+        .select("goal_id, type, amount, status")
+        .eq("user_id", authData.user.id)
+        .in("goal_id", goalIds);
+      if (error) {
+        console.error("[VERA_FINANCIAL_ANALYSIS] goal movements read failed", { code: error.code });
+        return NextResponse.json({ error: "No pudimos leer los aportes de tus objetivos." }, { status: 503 });
+      }
+      goalMovementRows = (data ?? []) as typeof goalMovementRows;
+    }
+
     const goals: FinanceGoalInput[] = (goalRows ?? []).flatMap((row) => {
       if (!isOneOf(row.status, ["active", "paused", "completed", "archived"] as const)) return [];
+      const postedMovements = goalMovementRows.filter((movement) =>
+        movement.goal_id === row.id && movement.status === "posted"
+      );
+      const contributedAmount = Math.max(0, postedMovements.reduce((sum, movement) =>
+        sum + (movement.type === "income" ? Number(movement.amount) : -Number(movement.amount)), 0
+      ));
       return [{
         id: row.id, title: row.title, targetAmount: Number(row.target_amount), currency: row.currency,
         targetDate: row.target_date, status: row.status,
+        contributedAmount, contributionCount: postedMovements.length,
       }];
     });
 
