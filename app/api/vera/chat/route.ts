@@ -386,6 +386,7 @@ export async function POST(request: Request) {
     }
 
     let goalContext: NonNullable<VeraFinancialContext["goals"]> | undefined;
+    const goalProgressById = new Map<string, { contributedAmount: number; contributionCount: number }>();
     const { data: goalRows, error: goalRowsError } = await supabase
       .from("financial_goals")
       .select("id, title, target_amount, currency, target_date, status")
@@ -414,13 +415,18 @@ export async function POST(request: Request) {
         const targetAmount = Number(goal.target_amount);
         const savedAmount = posted.reduce((sum, entry) =>
           sum + (entry.type === "income" ? Number(entry.amount) : -Number(entry.amount)), 0);
+        const normalizedSavedAmount = Math.max(0, savedAmount);
+        goalProgressById.set(goal.id, {
+          contributedAmount: normalizedSavedAmount,
+          contributionCount: posted.length,
+        });
         return {
           title: goal.title,
           currency: goal.currency,
           targetAmount,
-          savedAmount: Math.max(0, savedAmount),
-          remainingAmount: Math.max(0, targetAmount - savedAmount),
-          progressPercent: Math.min(100, Math.max(0, Math.round((savedAmount / targetAmount) * 1000) / 10)),
+          savedAmount: normalizedSavedAmount,
+          remainingAmount: Math.max(0, targetAmount - normalizedSavedAmount),
+          progressPercent: Math.min(100, Math.max(0, Math.round((normalizedSavedAmount / targetAmount) * 1000) / 10)),
           targetDate: goal.target_date,
           status: goal.status as "active" | "paused" | "completed",
           contributionCount: posted.length,
@@ -546,9 +552,12 @@ export async function POST(request: Request) {
     });
     const algorithmGoals: FinanceGoalInput[] = (goalRows ?? []).flatMap((item) => {
       if (!["active", "paused", "completed", "archived"].includes(item.status)) return [];
+      const progress = goalProgressById.get(item.id);
       return [{
         id: item.id, title: item.title, targetAmount: Number(item.target_amount), currency: item.currency,
         targetDate: item.target_date, status: item.status as FinanceGoalInput["status"],
+        contributedAmount: progress?.contributedAmount ?? 0,
+        contributionCount: progress?.contributionCount ?? 0,
       }];
     });
     const algorithmPreferences: FinanceAlgorithmPreferences | undefined = preferenceRow ? {
