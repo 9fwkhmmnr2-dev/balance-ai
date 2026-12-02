@@ -74,12 +74,33 @@ export async function GET(request: Request) {
       goalRows = data ?? [];
     }
 
+    let accountRows: Array<{ id: string; currency: string; is_archived: boolean }> = [];
+    let movementRows: Array<{ id: string; type: string; amount: number; currency: string; category: string; movement_date: string }> = [];
+    if (crossModuleDataUsed) {
+      const since = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10);
+      const [{ data: accounts, error: accountError }, { data: movements, error: movementError }] = await Promise.all([
+        supabase.from("financial_accounts")
+          .select("id, currency, is_archived").eq("user_id", auth.user.id).eq("is_archived", false).limit(200),
+        supabase.from("movements")
+          .select("id, type, amount, currency, category, movement_date")
+          .eq("user_id", auth.user.id).gte("movement_date", since)
+          .order("movement_date", { ascending: false }).limit(1000),
+      ]);
+      if (accountError || movementError) {
+        return NextResponse.json({ error: "No pudimos leer las cuentas y movimientos autorizados." }, { status: 503 });
+      }
+      accountRows = accounts ?? [];
+      movementRows = movements ?? [];
+    }
+
     const preferredCurrency = profileRow?.default_currency ?? profileRow?.currency ?? "ARS";
     const baseCurrency = typeof preferredCurrency === "string" && /^[A-Z]{3}$/.test(preferredCurrency) ? preferredCurrency : "ARS";
     const currencyConversion = await loadFinanceCurrencyRates(baseCurrency, [
       ...(profileRow?.currency ? [profileRow.currency] : []),
       ...(commitmentRows ?? []).map((row) => row.currency),
       ...goalRows.map((row) => row.currency),
+      ...accountRows.map((row) => row.currency),
+      ...movementRows.map((row) => row.currency),
     ], request.url);
 
     const profile: FinanceProfileInput | null = profileRow ? {
@@ -132,7 +153,22 @@ export async function GET(request: Request) {
       };
     }
 
-    const analysis = analyzeFinance({ profile, commitments, goals, preferences });
+    const accounts = accountRows.map((row) => ({
+      id: row.id, currency: row.currency, isArchived: row.is_archived,
+    }));
+    const movements = movementRows.flatMap((row) => {
+      if (!isOneOf(row.type, ["income", "expense"] as const) || !/^[A-Z]{3}$/.test(row.currency)) return [];
+      const rate = currencyConversion.rates[row.currency];
+      return [{
+        id: row.id, type: row.type, amount: Number(row.amount) * (rate?.rate ?? 1),
+        currency: rate ? baseCurrency : row.currency,
+        category: row.category, movementDate: row.movement_date,
+      }];
+    });
+
+    const analysis = analyzeFinance({
+      profile, commitments, goals, accounts, movements, preferences,
+    });
     return NextResponse.json({
       analysis,
       baseCurrency,
