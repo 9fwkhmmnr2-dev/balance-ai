@@ -45,10 +45,27 @@ export type FinanceGoalInput = {
   status: "active" | "paused" | "completed" | "archived";
 };
 
+export type FinanceAccountInput = {
+  id: string;
+  currency: string;
+  isArchived: boolean;
+};
+
+export type FinanceMovementInput = {
+  id: string;
+  type: "income" | "expense";
+  amount: number;
+  currency: string;
+  category: string;
+  movementDate: string;
+};
+
 export type FinanceAlgorithmInput = {
   profile: FinanceProfileInput | null;
   commitments: FinanceCommitmentInput[];
   goals?: FinanceGoalInput[];
+  accounts?: FinanceAccountInput[];
+  movements?: FinanceMovementInput[];
   preferences?: FinanceAlgorithmPreferences;
   analyzedAt?: string;
 };
@@ -59,6 +76,16 @@ export type FinanceCurrencySummary = {
   exactMonthlyCommitments: number;
   approximateMonthlyCommitments: number;
   activeCommitmentCount: number;
+};
+
+export type FinanceMovementSummary = {
+  currency: string;
+  recentIncome: number;
+  recentExpenses: number;
+  previousIncome: number;
+  previousExpenses: number;
+  recentMovementCount: number;
+  previousMovementCount: number;
 };
 
 export type FinanceAlgorithmInsight = {
@@ -83,6 +110,14 @@ export type FinanceAlgorithmAnalysis = {
     monthlyEstimate: number | null;
     currency: string | null;
     basis: "reported_monthly" | "normalized_frequency" | "not_estimable" | "no_income_reported";
+  };
+  accounts: {
+    activeCount: number;
+    currencies: Record<string, number>;
+  };
+  movements: {
+    windowDays: 30;
+    summaries: FinanceMovementSummary[];
   };
   currencies: FinanceCurrencySummary[];
   cashflow: {
