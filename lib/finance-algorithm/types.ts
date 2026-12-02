@@ -43,6 +43,10 @@ export type FinanceGoalInput = {
   currency: string;
   targetDate?: string | null;
   status: "active" | "paused" | "completed" | "archived";
+  contributedAmount: number;
+  contributionCount: number;
+  firstContributionDate?: string | null;
+  lastContributionDate?: string | null;
 };
 
 export type FinanceAccountInput = {
@@ -88,6 +92,22 @@ export type FinanceMovementSummary = {
   previousMovementCount: number;
 };
 
+export type FinanceGoalSummary = {
+  id: string;
+  title: string;
+  currency: string;
+  targetAmount: number;
+  contributedAmount: number;
+  remainingAmount: number;
+  progressPercent: number;
+  contributionCount: number;
+  targetDate: string | null;
+  daysUntilTarget: number | null;
+  requiredMonthlyContribution: number | null;
+  status: "active" | "paused" | "completed" | "archived";
+  lastContributionDate: string | null;
+};
+
 export type FinanceAlgorithmInsight = {
   id: string;
   kind: "cashflow_review" | "data_gap" | "goal_follow_up";
@@ -103,7 +123,7 @@ export type FinanceAlgorithmInsight = {
 };
 
 export type FinanceAlgorithmAnalysis = {
-  version: "1.1.0";
+  version: "1.2.0";
   analyzedAt: string;
   status: "ready" | "incomplete";
   income: {
@@ -119,6 +139,7 @@ export type FinanceAlgorithmAnalysis = {
     windowDays: 30;
     summaries: FinanceMovementSummary[];
   };
+  goals: FinanceGoalSummary[];
   currencies: FinanceCurrencySummary[];
   cashflow: {
     currency: string;
