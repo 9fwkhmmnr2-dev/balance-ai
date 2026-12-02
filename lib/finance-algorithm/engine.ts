@@ -86,7 +86,7 @@ function rankInsights(insights: FinanceAlgorithmInsight[], priorities: string[] 
 
 /**
  * Deterministic first-pass analysis.
- * It does not write data, move money, infer purchase intent, or convert currencies.
+ * It does not write data, move money, infer purchase intent, or mix currencies.
  */
 export function analyzeFinance(input: FinanceAlgorithmInput): FinanceAlgorithmAnalysis {
   const analyzedAt = input.analyzedAt ?? new Date().toISOString();
@@ -268,18 +268,98 @@ export function analyzeFinance(input: FinanceAlgorithmInput): FinanceAlgorithmAn
     }
   }
 
-  const activeGoals = (input.goals ?? []).filter((goal) => goal.status === "active");
-  if (activeGoals.length > 0) {
-    insights.push(createInsight({
-      id: "review-active-goals",
-      kind: "goal_follow_up",
-      priority: "low",
-      title: "Hay objetivos activos para revisar",
-      explanation: "VERA puede relacionar tus objetivos con el presupuesto cuando estén disponibles sus aportes y los datos necesarios, sin asumir cuánto podés destinar.",
-      confidence: "limited",
-      evidence: [`${activeGoals.length} objetivo(s) activo(s) informado(s).`],
-      limitations: ["Esta primera versión no calcula progreso sin los aportes registrados.", "No se recomienda una contribución automática."],
-    }));
+  const goalSummaries = (input.goals ?? []).map((goal) => {
+    const targetAmount = isValidAmount(goal.targetAmount) ? goal.targetAmount : 0;
+    const contributedAmount = isValidAmount(goal.contributedAmount) ? goal.contributedAmount : 0;
+    const remainingAmount = roundMoney(Math.max(0, targetAmount - contributedAmount));
+    const progressPercent = targetAmount > 0
+      ? Math.min(100, roundMoney((contributedAmount / targetAmount) * 100))
+      : 0;
+    const targetDate = goal.targetDate ?? null;
+    let daysUntilTarget: number | null = null;
+    let requiredMonthlyContribution: number | null = null;
+    if (targetDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(targetDate)) {
+      const target = new Date(`${targetDate}T00:00:00.000Z`);
+      if (!Number.isNaN(target.getTime())) {
+        daysUntilTarget = Math.ceil((target.getTime() - Date.UTC(
+          nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate(),
+        )) / 86400000);
+        if (remainingAmount > 0 && daysUntilTarget > 0) {
+          requiredMonthlyContribution = roundMoney(remainingAmount / (daysUntilTarget / 30.4375));
+        }
+      }
+    }
+    return {
+      id: goal.id,
+      title: goal.title,
+      currency: goal.currency,
+      targetAmount,
+      contributedAmount: roundMoney(contributedAmount),
+      remainingAmount,
+      progressPercent,
+      contributionCount: Math.max(0, Math.floor(goal.contributionCount || 0)),
+      targetDate,
+      daysUntilTarget,
+      requiredMonthlyContribution,
+      status: goal.status,
+      lastContributionDate: goal.lastContributionDate ?? null,
+    };
+  });
+
+  for (const goal of goalSummaries.filter((item) => item.status === "active")) {
+    if (goal.targetAmount > 0 && goal.remainingAmount === 0) {
+      insights.push(createInsight({
+        id: `goal-target-reached-${goal.id}`,
+        kind: "goal_follow_up",
+        priority: "low",
+        title: `El objetivo “${goal.title}” alcanzó el monto`,
+        explanation: `Los aportes registrados suman ${goal.contributedAmount} ${goal.currency}, igualando o superando el objetivo de ${goal.targetAmount} ${goal.currency}. Revisá si querés actualizar su estado.`,
+        currency: goal.currency,
+        amount: goal.contributedAmount,
+        confidence: "moderate",
+        evidence: [
+          `Aportes registrados: ${goal.contributionCount}.`,
+          `Progreso calculado: ${goal.progressPercent}%.`,
+        ],
+        limitations: ["VERA no cambia el estado del objetivo ni modifica los aportes."],
+      }));
+    } else if (goal.remainingAmount > 0 && goal.daysUntilTarget !== null && goal.daysUntilTarget < 0) {
+      insights.push(createInsight({
+        id: `goal-date-passed-${goal.id}`,
+        kind: "goal_follow_up",
+        priority: "high",
+        title: `Revisá la fecha del objetivo “${goal.title}”`,
+        explanation: `La fecha objetivo ya pasó y todavía quedan ${goal.remainingAmount} ${goal.currency} según los aportes registrados. Podés revisar el plazo o el objetivo; VERA no cambiará nada automáticamente.`,
+        currency: goal.currency,
+        amount: goal.remainingAmount,
+        confidence: "moderate",
+        evidence: [
+          `Monto acumulado: ${goal.contributedAmount} de ${goal.targetAmount} ${goal.currency}.`,
+          `Fecha objetivo: ${goal.targetDate}.`,
+        ],
+        limitations: ["El cálculo solo contempla aportes cargados en FINANCE.TRACK.", "No estima capacidad de ahorro ni recomienda un aporte automático."],
+      }));
+    } else if (goal.remainingAmount > 0 && goal.daysUntilTarget !== null && goal.daysUntilTarget <= 30) {
+      insights.push(createInsight({
+        id: `goal-deadline-near-${goal.id}`,
+        kind: "goal_follow_up",
+        priority: "medium",
+        title: `Se acerca la fecha del objetivo “${goal.title}”`,
+        explanation: `Faltan ${goal.daysUntilTarget} día(s) para la fecha objetivo y quedan ${goal.remainingAmount} ${goal.currency} por reunir. El aporte mensual teórico para llegar a esa fecha sería de ${goal.requiredMonthlyContribution ?? 0} ${goal.currency}, sin evaluar si es asequible.`,
+        currency: goal.currency,
+        amount: goal.remainingAmount,
+        confidence: "moderate",
+        evidence: [
+          `Monto acumulado: ${goal.contributedAmount} de ${goal.targetAmount} ${goal.currency}.`,
+          `Aportes registrados: ${goal.contributionCount}.`,
+          `Fecha objetivo: ${goal.targetDate}.`,
+        ],
+        limitations: ["El aporte mensual es una división matemática del saldo pendiente por el tiempo restante.", "No evalúa ingresos, gastos ni capacidad real de ahorro.", "No realiza aportes ni modifica la fecha."],
+      }));
+    }
+  }
+  if (goalSummaries.length > 0) {
+    caveats.push("El progreso de objetivos se calcula con aportes registrados y se mantiene en la moneda propia de cada objetivo; no se mezclan monedas.");
   }
 
   if (input.preferences?.personalizationEnabled === false) {
@@ -307,7 +387,7 @@ export function analyzeFinance(input: FinanceAlgorithmInput): FinanceAlgorithmAn
       : "moderate";
 
   return {
-    version: "1.1.0",
+    version: "1.2.0",
     analyzedAt,
     status: missing.length > 0 ? "incomplete" : "ready",
     income: {
@@ -317,6 +397,7 @@ export function analyzeFinance(input: FinanceAlgorithmInput): FinanceAlgorithmAn
     },
     accounts: { activeCount: activeAccountCount, currencies: accountCurrencies },
     movements: { windowDays: 30, summaries: [...movementSummaries.values()].sort((a, b) => a.currency.localeCompare(b.currency)) },
+    goals: goalSummaries,
     currencies,
     cashflow,
     dataQuality: { confidence, missing, caveats },
