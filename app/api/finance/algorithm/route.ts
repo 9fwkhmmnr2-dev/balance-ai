@@ -107,7 +107,7 @@ export async function GET(request: Request) {
       }];
     });
 
-    const goals: FinanceGoalInput[] = (!goalError ? goalRows ?? [] : []).flatMap((row) => {
+    const goals: FinanceGoalInput[] = goalRows.flatMap((row) => {
       if (!isOneOf(row.status, ["active", "paused", "completed", "archived"] as const)) return [];
       return [{
         id: row.id, title: row.title, targetAmount: Number(row.target_amount),
