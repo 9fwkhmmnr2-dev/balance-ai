@@ -8,16 +8,16 @@ type Friendship = { id: string; requester_id: string; addressee_id: string; stat
 type Achievement = { achievement_id: string; unlocked_at: string; catalog: { id: string; name: string; description: string; tier: "bronze" | "silver" | "gold" } | null };
 
 const avatars = [
-  { id: "avatar-01", mark: "ZO", label: "Zorro" }, { id: "avatar-02", mark: "PA", label: "Panda" },
-  { id: "avatar-03", mark: "RA", label: "Rana" }, { id: "avatar-04", mark: "BU", label: "Búho" },
-  { id: "avatar-05", mark: "TI", label: "Tigre" }, { id: "avatar-06", mark: "PU", label: "Pulpo" },
-  { id: "avatar-07", mark: "PI", label: "Pingüino" }, { id: "avatar-08", mark: "OS", label: "Oso" },
-  { id: "avatar-09", mark: "LE", label: "León" }, { id: "avatar-10", mark: "KO", label: "Koala" },
-  { id: "avatar-11", mark: "MA", label: "Mariposa" }, { id: "avatar-12", mark: "DE", label: "Delfín" },
-  { id: "avatar-13", mark: "PE", label: "Perro" }, { id: "avatar-14", mark: "GA", label: "Gato" },
-  { id: "avatar-15", mark: "RA", label: "Ratón" }, { id: "avatar-16", mark: "HA", label: "Hámster" },
-  { id: "avatar-17", mark: "AL", label: "Alce" }, { id: "avatar-18", mark: "OR", label: "Orangután" },
-  { id: "avatar-19", mark: "FO", label: "Foca" }
+  { id: "avatar-01", mark: "🦊", label: "Zorro" }, { id: "avatar-02", mark: "🐼", label: "Panda" },
+  { id: "avatar-03", mark: "🐸", label: "Rana" }, { id: "avatar-04", mark: "🦉", label: "Búho" },
+  { id: "avatar-05", mark: "🐯", label: "Tigre" }, { id: "avatar-06", mark: "🐙", label: "Pulpo" },
+  { id: "avatar-07", mark: "🐧", label: "Pingüino" }, { id: "avatar-08", mark: "🐻", label: "Oso" },
+  { id: "avatar-09", mark: "🦁", label: "León" }, { id: "avatar-10", mark: "🐨", label: "Koala" },
+  { id: "avatar-11", mark: "🦋", label: "Mariposa" }, { id: "avatar-12", mark: "🐬", label: "Delfín" },
+  { id: "avatar-13", mark: "🐶", label: "Perro" }, { id: "avatar-14", mark: "🐱", label: "Gato" },
+  { id: "avatar-15", mark: "🐭", label: "Ratón" }, { id: "avatar-16", mark: "🐹", label: "Hámster" },
+  { id: "avatar-17", mark: "🫎", label: "Alce" }, { id: "avatar-18", mark: "🦧", label: "Orangután" },
+  { id: "avatar-19", mark: "🦭", label: "Foca" }
 ];
 
 const tierLabels = { bronze: "Bronce", silver: "Plata", gold: "Oro" };
@@ -210,7 +210,7 @@ export default function SocialProfilePanel() {
     setNotice("Solicitud o amistad eliminada."); await load();
   }
 
-  const myAvatar = avatars.find(item => item.id === profile?.avatar_id)?.mark ?? "US";
+  const myAvatar = avatars.find(item => item.id === profile?.avatar_id)?.mark ?? "👤";
 
   return <section className="card social-profile-panel" style={{ marginBottom: 20 }}>
     <div className="social-heading">
