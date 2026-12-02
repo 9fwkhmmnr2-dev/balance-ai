@@ -146,3 +146,71 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "No pudimos ejecutar el análisis del algoritmo." }, { status: 500 });
   }
 }
+
+export async function POST(request: Request) {
+  try {
+    const analysisResponse = await GET(request);
+    if (!analysisResponse.ok) return analysisResponse;
+    const result = await analysisResponse.json() as {
+      analysis?: {
+        analyzedAt?: string;
+        insights?: Array<{
+          id: string; kind: string; priority: "low" | "medium" | "high";
+          title: string; explanation: string; currency?: string; amount?: number;
+          confidence: string; evidence: string[]; limitations: string[];
+          requiresUserConfirmation: true;
+        }>;
+      };
+    };
+    const authorization = request.headers.get("authorization") || "";
+    const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+    if (!token) return NextResponse.json({ error: "Tu sesión no está disponible." }, { status: 401 });
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !key) return NextResponse.json({ error: "El servicio financiero no está configurado." }, { status: 503 });
+    const supabase = createClient(url, key, {
+      global: { headers: { Authorization: `Bearer ${token}` } },
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    });
+    const { data: auth, error: authError } = await supabase.auth.getUser(token);
+    if (authError || !auth.user) return NextResponse.json({ error: "Tu sesión venció." }, { status: 401 });
+
+    const insights = result.analysis?.insights ?? [];
+    const day = (result.analysis?.analyzedAt ?? new Date().toISOString()).slice(0, 10);
+    let created = 0;
+    let existing = 0;
+    for (const insight of insights) {
+      const dedupeKey = `algorithm:${insight.id}:${day}`;
+      const { error } = await supabase.from("finance_notifications").insert({
+        user_id: auth.user.id,
+        notification_type: "algorithm_insight",
+        title: insight.title,
+        body: insight.explanation,
+        severity: insight.priority === "high" ? "urgent" : insight.priority === "medium" ? "attention" : "info",
+        status: "unread",
+        source_module: "FINANCE.TRACK",
+        source_entity_type: "algorithm_insight",
+        source_entity_id: insight.id,
+        payload: {
+          kind: insight.kind, priority: insight.priority, currency: insight.currency ?? null,
+          amount: insight.amount ?? null, confidence: insight.confidence,
+          evidence: insight.evidence, limitations: insight.limitations,
+          requiresUserConfirmation: true,
+        },
+        dedupe_key: dedupeKey,
+      });
+      if (error?.code === "23505") { existing += 1; continue; }
+      if (error) {
+        console.error("[FINANCE_ALGORITHM_NOTIFICATION_CREATE_FAILED]", { code: error.code });
+        return NextResponse.json({ error: "No pudimos guardar las alertas del análisis." }, { status: 503 });
+      }
+      created += 1;
+    }
+    return NextResponse.json({
+      created, existing, evaluated: insights.length,
+      generatedAt: result.analysis?.analyzedAt ?? new Date().toISOString(),
+    }, { headers: { "Cache-Control": "no-store" } });
+  } catch {
+    return NextResponse.json({ error: "No pudimos sincronizar las alertas del análisis." }, { status: 500 });
+  }
+}
