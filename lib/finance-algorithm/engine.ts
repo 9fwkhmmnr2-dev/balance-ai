@@ -278,7 +278,7 @@ export function analyzeFinance(input: FinanceAlgorithmInput): FinanceAlgorithmAn
     const targetDate = goal.targetDate ?? null;
     let daysUntilTarget: number | null = null;
     let requiredMonthlyContribution: number | null = null;
-    if (targetDate && /^\\d{4}-\\d{2}-\\d{2}$/.test(targetDate)) {
+    if (targetDate && /^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
       const target = new Date(`${targetDate}T00:00:00.000Z`);
       if (!Number.isNaN(target.getTime())) {
         daysUntilTarget = Math.ceil((target.getTime() - Date.UTC(
