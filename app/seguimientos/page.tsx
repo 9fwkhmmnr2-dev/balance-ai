@@ -25,6 +25,11 @@ function FollowupsContent() {
       const { data } = await supabase.auth.getSession();
       const token = data.session?.access_token ?? "";
       if (!token) throw new Error("Tu sesión no está disponible.");
+      const syncResponse = await fetch("/api/finance/algorithm", {
+        method: "POST", headers: { Authorization: `Bearer ${token}` }, cache: "no-store",
+      });
+      const syncPayload = await syncResponse.json();
+      if (!syncResponse.ok) throw new Error(syncPayload.error || "No pude actualizar las alertas de VERA.");
       const [followupResponse, notificationResponse] = await Promise.all([
         fetch("/api/finance/followups", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
         fetch("/api/finance/notifications?status=unread", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
