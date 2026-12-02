@@ -64,6 +64,7 @@ export async function GET(request: Request) {
 
     const crossModuleDataUsed = preferenceRow?.cross_module_data_consent === true;
     let goalRows: Array<{ id: string; title: string; target_amount: number; currency: string; target_date: string | null; status: string }> = [];
+    let goalContributionRows: Array<{ goal_id: string; amount: number; contributed_at: string }> = [];
     if (crossModuleDataUsed) {
       const { data, error } = await supabase.from("financial_goals")
         .select("id, title, target_amount, currency, target_date, status")
@@ -72,6 +73,19 @@ export async function GET(request: Request) {
         return NextResponse.json({ error: "No pudimos leer los objetivos autorizados." }, { status: 503 });
       }
       goalRows = data ?? [];
+      if (goalRows.length > 0) {
+        const { data: contributions, error: contributionError } = await supabase
+          .from("financial_goal_contributions")
+          .select("goal_id, amount, contributed_at")
+          .eq("user_id", auth.user.id)
+          .in("goal_id", goalRows.map((goal) => goal.id))
+          .order("contributed_at", { ascending: true })
+          .limit(5000);
+        if (contributionError) {
+          return NextResponse.json({ error: "No pudimos leer los aportes de tus objetivos autorizados." }, { status: 503 });
+        }
+        goalContributionRows = contributions ?? [];
+      }
     }
 
     let accountRows: Array<{ id: string; currency: string; is_archived: boolean }> = [];
@@ -128,11 +142,31 @@ export async function GET(request: Request) {
       }];
     });
 
+    const contributionsByGoal = new Map<string, { amount: number; count: number; firstDate: string | null; lastDate: string | null }>();
+    for (const contribution of goalContributionRows) {
+      const amount = Number(contribution.amount);
+      if (!Number.isFinite(amount) || amount < 0) continue;
+      const current = contributionsByGoal.get(contribution.goal_id) ?? {
+        amount: 0, count: 0, firstDate: null, lastDate: null,
+      };
+      current.amount += amount;
+      current.count += 1;
+      current.firstDate ??= contribution.contributed_at;
+      current.lastDate = contribution.contributed_at;
+      contributionsByGoal.set(contribution.goal_id, current);
+    }
+
     const goals: FinanceGoalInput[] = goalRows.flatMap((row) => {
-      if (!isOneOf(row.status, ["active", "paused", "completed", "archived"] as const)) return [];
+      if (!isOneOf(row.status, ["active", "paused", "completed", "archived"] as const) ||
+          !/^[A-Z]{3}$/.test(row.currency)) return [];
+      const contributions = contributionsByGoal.get(row.id);
       return [{
         id: row.id, title: row.title, targetAmount: Number(row.target_amount),
         currency: row.currency, targetDate: row.target_date, status: row.status,
+        contributedAmount: contributions?.amount ?? 0,
+        contributionCount: contributions?.count ?? 0,
+        firstContributionDate: contributions?.firstDate ?? null,
+        lastContributionDate: contributions?.lastDate ?? null,
       }];
     });
 
