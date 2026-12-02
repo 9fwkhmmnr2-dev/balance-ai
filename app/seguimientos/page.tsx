@@ -7,11 +7,13 @@ import MobileMenu from "../../components/mobile-menu";
 import { supabase } from "../../lib/supabase";
 
 type Followup = { id: string; title: string; description: string; followup_type: string; status: string; priority: string; due_at: string | null; created_at: string };
+type TrackingNotification = { id: string; title: string; body: string; severity: string; status: string; created_at: string; source_module: string | null };
 const buttonStyle = { background: "#17171c", color: "#eee", border: "1px solid #383840", borderRadius: 9, padding: "9px 13px", cursor: "pointer" as const };
 const panelStyle = { background: "#111115", border: "1px solid #303038", borderRadius: 14, padding: 18, marginBottom: 10 };
 
 function FollowupsContent() {
   const [items, setItems] = useState<Followup[]>([]);
+  const [notifications, setNotifications] = useState<TrackingNotification[]>([]);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [dueAt, setDueAt] = useState("");
@@ -21,10 +23,17 @@ function FollowupsContent() {
     setLoading(true); setError("");
     try {
       const { data } = await supabase.auth.getSession();
-      const response = await fetch("/api/finance/followups", { headers: { Authorization: `Bearer ${data.session?.access_token ?? ""}` }, cache: "no-store" });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "No pude cargar los seguimientos.");
+      const token = data.session?.access_token ?? "";
+      if (!token) throw new Error("Tu sesión no está disponible.");
+      const [followupResponse, notificationResponse] = await Promise.all([
+        fetch("/api/finance/followups", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
+        fetch("/api/finance/notifications?status=unread", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
+      ]);
+      const [payload, notificationPayload] = await Promise.all([followupResponse.json(), notificationResponse.json()]);
+      if (!followupResponse.ok) throw new Error(payload.error || "No pude cargar los seguimientos.");
+      if (!notificationResponse.ok) throw new Error(notificationPayload.error || "No pude cargar las notificaciones.");
       setItems(payload.followups ?? []);
+      setNotifications(notificationPayload.notifications ?? []);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "No pude cargar los seguimientos."); }
     finally { setLoading(false); }
   }, []);
@@ -50,7 +59,17 @@ function FollowupsContent() {
   }
   return <div style={{ maxWidth: 920, margin: "0 auto", padding: "28px 20px", color: "var(--foreground, #f5f3ef)" }}>
     <p style={{ color: "#b7a477", letterSpacing: 2, fontSize: 11 }}>VERA · COPILOTO</p><h1 style={{ margin: "6px 0" }}>Seguimientos</h1>
-    <p style={{ color: "#9b9ba3" }}>Objetivos, compromisos y tareas que decidiste mantener bajo seguimiento. VERA no modifica tus cuentas ni toma decisiones financieras por su cuenta.</p>
+    <p style={{ color: "#9b9ba3" }}>Objetivos, compromisos y tareas que decidiste mantener bajo seguimiento. VERA Copilot interpreta las alertas y puede preparar propuestas; los cambios financieros siempre requieren tu aprobación.</p>
+    <section style={{ ...panelStyle, borderColor: "#79663e" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+        <div><h3 style={{ margin: 0 }}>Centro de notificaciones</h3><p style={{ color: "#b7a477", margin: "6px 0 0" }}>{notifications.length} alertas sin leer</p></div>
+        <a href="/notificaciones" style={{ ...buttonStyle, textDecoration: "none" }}>Ver todas</a>
+      </div>
+      {notifications.length === 0 ? <p style={{ color: "#9b9ba3", marginBottom: 0 }}>No hay alertas pendientes. Cuando exista un cambio relevante en tus datos, aparecerá acá.</p> : notifications.slice(0, 3).map(notification => <article key={notification.id} style={{ borderTop: "1px solid #383840", marginTop: 12, paddingTop: 12 }}><strong>{notification.title}</strong><p style={{ color: "#c5c3c8", margin: "6px 0" }}>{notification.body}</p><small style={{ color: "#b7a477" }}>{notification.source_module ?? "FINANCE.TRACK"} · {new Date(notification.created_at).toLocaleString("es-AR")}</small></article>)}
+    </section>
+    <section style={{ ...panelStyle, borderColor: "#514064" }}>
+      <strong>VERA Copilot</strong><p style={{ color: "#9b9ba3", margin: "6px 0 12px" }}>Consultá tus seguimientos y pedile a VERA que explique una alerta o prepare una propuesta de ajuste.</p><a href="/vera" style={{ ...buttonStyle, textDecoration: "none" }}>Abrir VERA</a>
+    </section>
     <form onSubmit={create} style={{ ...panelStyle, display: "grid", gap: 10 }}>
       <h3 style={{ margin: 0 }}>Nuevo seguimiento</h3>
       <input required maxLength={120} value={title} onChange={event => setTitle(event.target.value)} placeholder="Qué querés seguir" style={fieldStyle} />
