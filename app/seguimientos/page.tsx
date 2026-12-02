@@ -30,7 +30,7 @@ function periodStart(period: Period, now = new Date()) {
   if (period === "quarter") start.setMonth(start.getMonth() - 2);
   if (period === "semester") start.setMonth(start.getMonth() - 5);
   if (period === "year") start.setMonth(0);
-  return start.toISOString().slice(0, 10);
+  return `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-01`;
 }
 function monthLabel(key: string) {
   const [year, month] = key.split("-").map(Number);
@@ -97,6 +97,7 @@ function TrackingContent() {
   }, []);
 
   useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("tab") === "notificaciones") setTab("notifications");
     void load();
     const refresh = () => { void load(); };
     window.addEventListener("finance:movement-saved", refresh);
