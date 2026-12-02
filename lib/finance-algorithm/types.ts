@@ -103,7 +103,7 @@ export type FinanceAlgorithmInsight = {
 };
 
 export type FinanceAlgorithmAnalysis = {
-  version: "1.0.0";
+  version: "1.1.0";
   analyzedAt: string;
   status: "ready" | "incomplete";
   income: {
