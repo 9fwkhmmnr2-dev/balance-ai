@@ -3,6 +3,7 @@ import OnboardingGate from "../../components/onboarding-gate";
 import MobileMenu from "../../components/mobile-menu";
 import LogoutButton from "../../components/logout-button";
 import LegalConsentSettings from "../../components/legal-consent-settings";
+import FinanceAlgorithmPanel from "../../components/finance-algorithm-panel";
 
 export default function SettingsPage() {
   return (
@@ -20,6 +21,11 @@ export default function SettingsPage() {
               <h2 className="section-title">Cuenta</h2>
               <p className="card-note" style={{marginBottom:14}}>Cerrá tu sesión de FINANCE.TRACK desde acá.</p>
               <LogoutButton />
+            </section>
+            <section className="card" style={{marginBottom:20}}>
+              <h2 className="section-title">FINANCE: ALGORITMO</h2>
+              <p className="card-note" style={{marginBottom:14}}>Motor interno de análisis y coordinación. Consultá su funcionamiento y las señales calculadas con tus datos autorizados.</p>
+              <FinanceAlgorithmPanel />
             </section>
             <LegalConsentSettings />
           </main>
