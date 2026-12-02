@@ -106,6 +106,15 @@ export type VeraFinancialContext = {
     dueAt: string | null;
     sourceModule: string | null;
   }>;
+  notifications?: Array<{
+    notificationType: string;
+    title: string;
+    body: string;
+    severity: string;
+    status: "unread";
+    sourceModule: string | null;
+    createdAt: string;
+  }>;
 };
 
 export type VeraProviderResponse = {
