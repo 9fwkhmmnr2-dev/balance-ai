@@ -202,6 +202,72 @@ export function analyzeFinance(input: FinanceAlgorithmInput): FinanceAlgorithmAn
     }));
   }
 
+  const accountCurrencies: Record<string, number> = {};
+  for (const account of input.accounts ?? []) {
+    if (!account.isArchived && isCurrency(account.currency)) {
+      accountCurrencies[account.currency] = (accountCurrencies[account.currency] ?? 0) + 1;
+    }
+  }
+  const activeAccountCount = Object.values(accountCurrencies).reduce((sum, count) => sum + count, 0);
+
+  const nowDate = new Date(analyzedAt);
+  const recentStart = new Date(nowDate.getTime() - 30 * 86400000);
+  const previousStart = new Date(nowDate.getTime() - 60 * 86400000);
+  const movementSummaries = new Map<string, {
+    currency: string; recentIncome: number; recentExpenses: number;
+    previousIncome: number; previousExpenses: number;
+    recentMovementCount: number; previousMovementCount: number;
+  }>();
+  for (const movement of input.movements ?? []) {
+    if (!isCurrency(movement.currency) || !isValidAmount(movement.amount)) continue;
+    const date = new Date(`${movement.movementDate}T00:00:00.000Z`);
+    if (Number.isNaN(date.getTime()) || date < previousStart || date > nowDate) continue;
+    const summary = movementSummaries.get(movement.currency) ?? {
+      currency: movement.currency, recentIncome: 0, recentExpenses: 0,
+      previousIncome: 0, previousExpenses: 0,
+      recentMovementCount: 0, previousMovementCount: 0,
+    };
+    const recent = date >= recentStart;
+    if (recent) {
+      if (movement.type === "income") summary.recentIncome = roundMoney(summary.recentIncome + movement.amount);
+      else summary.recentExpenses = roundMoney(summary.recentExpenses + movement.amount);
+      summary.recentMovementCount += 1;
+    } else {
+      if (movement.type === "income") summary.previousIncome = roundMoney(summary.previousIncome + movement.amount);
+      else summary.previousExpenses = roundMoney(summary.previousExpenses + movement.amount);
+      summary.previousMovementCount += 1;
+    }
+    movementSummaries.set(movement.currency, summary);
+  }
+
+  for (const summary of movementSummaries.values()) {
+    if (summary.previousExpenses > 0 && summary.recentMovementCount >= 3 && summary.previousMovementCount >= 3) {
+      const change = (summary.recentExpenses - summary.previousExpenses) / summary.previousExpenses;
+      if (change >= 0.3) {
+        insights.push(createInsight({
+          id: `expense-trend-${summary.currency}`,
+          kind: "cashflow_review",
+          priority: change >= 0.5 ? "high" : "medium",
+          title: "Los gastos registrados aumentaron",
+          explanation: `Los gastos registrados en ${summary.currency} durante los últimos 30 días aumentaron un ${Math.round(change * 100)}% frente a los 30 días anteriores. Revisá las categorías y movimientos antes de decidir si necesitás ajustar algo.`,
+          currency: summary.currency,
+          amount: roundMoney(summary.recentExpenses - summary.previousExpenses),
+          confidence: "moderate",
+          evidence: [
+            `Gastos últimos 30 días: ${summary.recentExpenses} ${summary.currency}.`,
+            `Gastos 30 días anteriores: ${summary.previousExpenses} ${summary.currency}.`,
+            "Comparación basada en movimientos registrados y en la misma moneda.",
+          ],
+          limitations: [
+            "No incluye gastos que no estén registrados en FINANCE.TRACK.",
+            "Una variación no identifica por sí sola su causa ni implica que exista un problema.",
+            "No se mezclan monedas diferentes.",
+          ],
+        }));
+      }
+    }
+  }
+
   const activeGoals = (input.goals ?? []).filter((goal) => goal.status === "active");
   if (activeGoals.length > 0) {
     insights.push(createInsight({
@@ -246,6 +312,8 @@ export function analyzeFinance(input: FinanceAlgorithmInput): FinanceAlgorithmAn
       currency: incomeCurrency,
       basis: income.basis,
     },
+    accounts: { activeCount: activeAccountCount, currencies: accountCurrencies },
+    movements: { windowDays: 30, summaries: [...movementSummaries.values()].sort((a, b) => a.currency.localeCompare(b.currency)) },
     currencies,
     cashflow,
     dataQuality: { confidence, missing, caveats },
