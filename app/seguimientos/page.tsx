@@ -1,99 +1,238 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import AuthGuard from "../../components/auth-guard";
 import OnboardingGate from "../../components/onboarding-gate";
 import MobileMenu from "../../components/mobile-menu";
+import FinanceTrackLoader from "../../components/finance-track-loader";
 import { supabase } from "../../lib/supabase";
 
-type Followup = { id: string; title: string; description: string; followup_type: string; status: string; priority: string; due_at: string | null; created_at: string };
-type TrackingNotification = { id: string; title: string; body: string; severity: string; status: string; created_at: string; source_module: string | null };
-const buttonStyle = { background: "#17171c", color: "#eee", border: "1px solid #383840", borderRadius: 9, padding: "9px 13px", cursor: "pointer" as const };
-const panelStyle = { background: "#111115", border: "1px solid #303038", borderRadius: 14, padding: 18, marginBottom: 10 };
+type Movement = { id: string; account_id: string | null; type: "income" | "expense"; amount: number; currency: string; movement_date: string; description: string | null; category: string | null };
+type Account = { id: string; name: string; currency: string; is_archived: boolean };
+type Goal = { id: string; title: string; target_amount: number; currency: string; status: string; target_date: string | null };
+type Contribution = { goal_id: string; amount: number; contributed_at: string };
+type Notification = { id: string; title: string; body: string; severity: string; status: string; source_module: string | null; created_at: string };
+type Period = "month" | "quarter" | "semester" | "year" | "all";
+type Tab = "overview" | "activity" | "goals" | "notifications";
 
-function FollowupsContent() {
-  const [items, setItems] = useState<Followup[]>([]);
-  const [notifications, setNotifications] = useState<TrackingNotification[]>([]);
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
-  const [dueAt, setDueAt] = useState("");
-  const [error, setError] = useState("");
+const panel = { background: "#111115", border: "1px solid #303038", borderRadius: 16, padding: 18 };
+const button = { background: "#17171c", color: "#eee", border: "1px solid #383840", borderRadius: 9, padding: "9px 13px", cursor: "pointer" as const };
+const muted = { color: "#9b9ba3" };
+const gold = "#c5ad78";
+
+function formatMoney(value: number, currency: string) {
+  try { return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 0 }).format(value); }
+  catch { return currency + " " + Math.round(value).toLocaleString("es-AR"); }
+}
+function periodStart(period: Period, now = new Date()) {
+  if (period === "all") return "0000-01-01";
+  const start = new Date(now.getFullYear(), now.getMonth(), 1);
+  if (period === "quarter") start.setMonth(start.getMonth() - 2);
+  if (period === "semester") start.setMonth(start.getMonth() - 5);
+  if (period === "year") start.setMonth(0);
+  return start.toISOString().slice(0, 10);
+}
+function monthLabel(key: string) {
+  const [year, month] = key.split("-").map(Number);
+  return new Date(year, month - 1, 1).toLocaleDateString("es-AR", { month: "short", year: "2-digit" }).replace(".", "");
+}
+
+function TrackingContent() {
+  const [movements, setMovements] = useState<Movement[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [goals, setGoals] = useState<Goal[]>([]);
+  const [contributions, setContributions] = useState<Contribution[]>([]);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [currency, setCurrency] = useState("ARS");
+  const [currencies, setCurrencies] = useState<string[]>(["ARS"]);
+  const [period, setPeriod] = useState<Period>("semester");
+  const [tab, setTab] = useState<Tab>("overview");
+  const [notificationFilter, setNotificationFilter] = useState("all");
+  const [isPlus, setIsPlus] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token ?? "";
-      if (!token) throw new Error("Tu sesión no está disponible.");
-      const syncResponse = await fetch("/api/finance/algorithm", {
-        method: "POST", headers: { Authorization: `Bearer ${token}` }, cache: "no-store",
-      });
-      const syncPayload = await syncResponse.json();
-      if (!syncResponse.ok) throw new Error(syncPayload.error || "No pude actualizar las alertas de VERA.");
-      const [followupResponse, notificationResponse] = await Promise.all([
-        fetch("/api/finance/followups", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
-        fetch("/api/finance/notifications?status=unread", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }),
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error("Tu sesión no está disponible.");
+      const userId = auth.user.id;
+      const [profileResult, movementResult, accountResult, goalResult, notificationResult] = await Promise.all([
+        supabase.from("financial_profiles").select("currency, default_currency").eq("user_id", userId).maybeSingle(),
+        supabase.from("movements").select("id, account_id, type, amount, currency, movement_date, description, category").eq("user_id", userId).order("movement_date", { ascending: true }).limit(10000),
+        supabase.from("financial_accounts").select("id, name, currency, is_archived").eq("user_id", userId).order("created_at", { ascending: true }).limit(500),
+        supabase.from("financial_goals").select("id, title, target_amount, currency, status, target_date").eq("user_id", userId).neq("status", "archived").limit(500),
+        supabase.from("finance_notifications").select("id, title, body, severity, status, source_module, created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(100),
       ]);
-      const [payload, notificationPayload] = await Promise.all([followupResponse.json(), notificationResponse.json()]);
-      if (!followupResponse.ok) throw new Error(payload.error || "No pude cargar los seguimientos.");
-      if (!notificationResponse.ok) throw new Error(notificationPayload.error || "No pude cargar las notificaciones.");
-      setItems(payload.followups ?? []);
-      setNotifications(notificationPayload.notifications ?? []);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "No pude cargar los seguimientos."); }
-    finally { setLoading(false); }
+      if (movementResult.error) throw movementResult.error;
+      if (accountResult.error) throw accountResult.error;
+      if (goalResult.error && !["42P01", "PGRST205"].includes(goalResult.error.code || "")) throw goalResult.error;
+      if (notificationResult.error && !["42P01", "PGRST205"].includes(notificationResult.error.code || "")) throw notificationResult.error;
+      const rows = (movementResult.data ?? []) as Movement[];
+      const accountRows = (accountResult.data ?? []) as Account[];
+      const goalRows = (goalResult.data ?? []) as Goal[];
+      setMovements(rows); setAccounts(accountRows); setGoals(goalRows);
+      setNotifications((notificationResult.data ?? []) as Notification[]);
+      const preferred = profileResult.data?.default_currency || profileResult.data?.currency || "ARS";
+      const available = Array.from(new Set([preferred, ...rows.map(x => x.currency), ...accountRows.map(x => x.currency), ...goalRows.map(x => x.currency)].filter(Boolean)));
+      setCurrencies(available); setCurrency(current => available.includes(current) ? current : preferred);
+      if (goalRows.length) {
+        const contributionResult = await supabase.from("financial_goal_contributions").select("goal_id, amount, contributed_at").eq("user_id", userId).in("goal_id", goalRows.map(x => x.id)).order("contributed_at", { ascending: true }).limit(10000);
+        if (contributionResult.error) throw contributionResult.error;
+        setContributions((contributionResult.data ?? []) as Contribution[]);
+      } else setContributions([]);
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (token) {
+        const entitlementResponse = await fetch("/api/vera/entitlement", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+        if (entitlementResponse.ok) {
+          const entitlement = await entitlementResponse.json() as { isPlus?: boolean };
+          setIsPlus(Boolean(entitlement.isPlus));
+        }
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No pudimos cargar tu evolución financiera.");
+    } finally { setLoading(false); }
   }, []);
-  useEffect(() => { void load(); }, [load]);
-  async function create(event: FormEvent) {
-    event.preventDefault(); setError("");
+
+  useEffect(() => {
+    void load();
+    const refresh = () => { void load(); };
+    window.addEventListener("finance:movement-saved", refresh);
+    window.addEventListener("finance:transfer-saved", refresh);
+    return () => {
+      window.removeEventListener("finance:movement-saved", refresh);
+      window.removeEventListener("finance:transfer-saved", refresh);
+    };
+  }, [load]);
+
+  const start = periodStart(period);
+  const selected = useMemo(() => movements.filter(x => x.currency === currency && x.movement_date.slice(0, 10) >= start), [movements, currency, start]);
+  const income = selected.filter(x => x.type === "income").reduce((s, x) => s + Number(x.amount), 0);
+  const expenses = selected.filter(x => x.type === "expense").reduce((s, x) => s + Number(x.amount), 0);
+  const net = income - expenses;
+  const expenseRows = selected.filter(x => x.type === "expense");
+  const activeAccounts = accounts.filter(x => !x.is_archived && x.currency === currency);
+  const accountUsage = useMemo(() => activeAccounts.map(account => ({
+    ...account, count: selected.filter(m => m.account_id === account.id).length,
+    spent: selected.filter(m => m.account_id === account.id && m.type === "expense").reduce((s, m) => s + Number(m.amount), 0),
+  })).sort((a, b) => b.count - a.count), [activeAccounts, selected]);
+  const categories = useMemo(() => {
+    const totals = new Map<string, { amount: number; count: number }>();
+    expenseRows.forEach(m => {
+      const key = m.category?.trim() || "Sin categoría";
+      const current = totals.get(key) ?? { amount: 0, count: 0 };
+      current.amount += Number(m.amount); current.count += 1; totals.set(key, current);
+    });
+    return Array.from(totals, ([name, value]) => ({ name, ...value })).sort((a, b) => b.amount - a.amount).slice(0, 8);
+  }, [expenseRows]);
+  const monthly = useMemo(() => {
+    const buckets = new Map<string, { income: number; expenses: number; count: number }>();
+    selected.forEach(m => {
+      const key = m.movement_date.slice(0, 7);
+      const item = buckets.get(key) ?? { income: 0, expenses: 0, count: 0 };
+      if (m.type === "income") item.income += Number(m.amount); else item.expenses += Number(m.amount);
+      item.count += 1; buckets.set(key, item);
+    });
+    return Array.from(buckets, ([month, value]) => ({ month, ...value })).sort((a, b) => a.month.localeCompare(b.month));
+  }, [selected]);
+  const contributionTotals = useMemo(() => {
+    const totals = new Map<string, number>();
+    contributions.forEach(row => totals.set(row.goal_id, (totals.get(row.goal_id) ?? 0) + Number(row.amount)));
+    return totals;
+  }, [contributions]);
+  const currencyGoals = goals.filter(goal => goal.currency === currency);
+  const unreadCount = notifications.filter(n => n.status === "unread").length;
+  const visibleNotifications = notifications.filter(n => notificationFilter === "all" || n.status === notificationFilter);
+  const repeatedSmall = useMemo(() => {
+    const groups = new Map<string, { count: number; total: number }>();
+    expenseRows.forEach(m => {
+      const label = (m.description?.trim() || m.category?.trim() || "Gasto").toLocaleLowerCase();
+      const current = groups.get(label) ?? { count: 0, total: 0 };
+      current.count += 1; current.total += Number(m.amount); groups.set(label, current);
+    });
+    return Array.from(groups, ([name, value]) => ({ name, ...value })).filter(x => x.count >= 3).sort((a, b) => b.count - a.count).slice(0, 5);
+  }, [expenseRows]);
+
+  async function updateNotification(id: string, status: string) {
     try {
       const { data } = await supabase.auth.getSession();
-      const response = await fetch("/api/finance/followups", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` }, body: JSON.stringify({ title, description, followupType: "user_followup", sourceModule: "VERA", dueAt: dueAt ? new Date(dueAt).toISOString() : null }) });
+      const response = await fetch("/api/finance/notifications", {
+        method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` },
+        body: JSON.stringify({ id, status }),
+      });
       const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "No pude guardar el seguimiento.");
-      setItems(current => [payload.followup, ...current]); setTitle(""); setDescription(""); setDueAt("");
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "No pude guardar el seguimiento."); }
+      if (!response.ok) throw new Error(payload.error || "No pudimos actualizar la notificación.");
+      setNotifications(current => current.map(item => item.id === id ? { ...item, status } : item));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "No pudimos actualizar la notificación."); }
   }
-  async function setStatus(id: string, status: string) {
-    try {
-      const { data } = await supabase.auth.getSession();
-      const response = await fetch("/api/finance/followups", { method: "PATCH", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token ?? ""}` }, body: JSON.stringify({ id, status }) });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "No pude actualizar el seguimiento.");
-      setItems(current => current.map(item => item.id === id ? { ...item, status } : item));
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "No pude actualizar el seguimiento."); }
-  }
-  return <div style={{ maxWidth: 920, margin: "0 auto", padding: "28px 20px", color: "var(--foreground, #f5f3ef)" }}>
-    <p style={{ color: "#b7a477", letterSpacing: 2, fontSize: 11 }}>VERA · COPILOTO</p><h1 style={{ margin: "6px 0" }}>Seguimientos</h1>
-    <p style={{ color: "#9b9ba3" }}>Objetivos, compromisos y tareas que decidiste mantener bajo seguimiento. VERA Copilot interpreta las alertas y puede preparar propuestas; los cambios financieros siempre requieren tu aprobación.</p>
-    <section style={{ ...panelStyle, borderColor: "#79663e" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-        <div><h3 style={{ margin: 0 }}>Centro de notificaciones</h3><p style={{ color: "#b7a477", margin: "6px 0 0" }}>{notifications.length} alertas sin leer</p></div>
-        <a href="/notificaciones" style={{ ...buttonStyle, textDecoration: "none" }}>Ver todas</a>
+
+  if (loading) return <FinanceTrackLoader message="Preparando tu evolución financiera" />;
+  if (error && !movements.length && !notifications.length) return <section style={panel}><p>{error}</p><button style={button} onClick={() => void load()}>Reintentar</button></section>;
+
+  const periodOptions: Array<{ value: Period; label: string }> = [
+    { value: "month", label: "Mes" }, { value: "quarter", label: "Trimestre" }, { value: "semester", label: "Semestre" },
+    { value: "year", label: "Año" }, { value: "all", label: "Todo el uso" },
+  ];
+  const maxBar = Math.max(1, ...monthly.flatMap(x => [x.income, x.expenses]));
+  const maxCategory = Math.max(1, ...categories.map(x => x.amount));
+
+  return <div style={{ maxWidth: 1120, margin: "0 auto", padding: "28px 20px 48px", color: "var(--foreground, #f5f3ef)" }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
+      <div><p style={{ color: gold, letterSpacing: 2, fontSize: 11, margin: 0 }}>FINANCE.TRACK · INTELIGENCIA FINANCIERA</p><h1 style={{ margin: "7px 0" }}>Seguimiento</h1><p style={{ ...muted, margin: 0 }}>Tu evolución financiera, actividad y avisos en un solo lugar.</p></div>
+      <button style={button} onClick={() => void load()}>Actualizar datos</button>
+    </div>
+
+    <section style={{ ...panel, marginTop: 22, display: "flex", justifyContent: "space-between", gap: 14, flexWrap: "wrap", alignItems: "center" }}>
+      <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
+        {periodOptions.map(option => <button key={option.value} onClick={() => setPeriod(option.value)} style={{ ...button, borderColor: period === option.value ? gold : "#383840", color: period === option.value ? gold : "#eee" }}>{option.label}</button>)}
       </div>
-      {notifications.length === 0 ? <p style={{ color: "#9b9ba3", marginBottom: 0 }}>No hay alertas pendientes. Cuando exista un cambio relevante en tus datos, aparecerá acá.</p> : notifications.slice(0, 3).map(notification => <article key={notification.id} style={{ borderTop: "1px solid #383840", marginTop: 12, paddingTop: 12 }}><strong>{notification.title}</strong><p style={{ color: "#c5c3c8", margin: "6px 0" }}>{notification.body}</p><small style={{ color: "#b7a477" }}>{notification.source_module ?? "FINANCE.TRACK"} · {new Date(notification.created_at).toLocaleString("es-AR")}</small></article>)}
+      <label style={{ ...muted, display: "flex", gap: 8, alignItems: "center" }}>Moneda <select value={currency} onChange={e => setCurrency(e.target.value)} style={{ background: "#09090c", color: "#eee", border: "1px solid #383840", borderRadius: 8, padding: "9px 12px" }}>{currencies.map(c => <option key={c}>{c}</option>)}</select></label>
     </section>
-    <section style={{ ...panelStyle, borderColor: "#514064" }}>
-      <strong>VERA Copilot</strong><p style={{ color: "#9b9ba3", margin: "6px 0 12px" }}>Consultá tus seguimientos y pedile a VERA que explique una alerta o prepare una propuesta de ajuste.</p><a href="/vera" style={{ ...buttonStyle, textDecoration: "none" }}>Abrir VERA</a>
-    </section>
-    <form onSubmit={create} style={{ ...panelStyle, display: "grid", gap: 10 }}>
-      <h3 style={{ margin: 0 }}>Nuevo seguimiento</h3>
-      <input required maxLength={120} value={title} onChange={event => setTitle(event.target.value)} placeholder="Qué querés seguir" style={fieldStyle} />
-      <textarea maxLength={1000} value={description} onChange={event => setDescription(event.target.value)} placeholder="Detalle (opcional)" rows={3} style={fieldStyle} />
-      <label style={{ color: "#aaa" }}>Fecha objetivo (opcional)<input type="date" value={dueAt} onChange={event => setDueAt(event.target.value)} style={fieldStyle} /></label>
-      <button type="submit" style={{ ...buttonStyle, borderColor: "#8c774a", justifySelf: "start" }}>Guardar seguimiento</button>
-    </form>
+
+    <nav style={{ display: "flex", gap: 8, overflowX: "auto", margin: "18px 0" }}>
+      {([{ value: "overview", label: "Resumen" }, { value: "activity", label: "Actividad" }, { value: "goals", label: "Objetivos" }, { value: "notifications", label: `Notificaciones ${unreadCount ? `· ${unreadCount}` : ""}` }] as Array<{ value: Tab; label: string }>).map(item =>
+        <button key={item.value} onClick={() => setTab(item.value)} style={{ ...button, whiteSpace: "nowrap", borderColor: tab === item.value ? gold : "#383840", color: tab === item.value ? gold : "#eee" }}>{item.label}</button>)}
+    </nav>
+
     {error && <p role="alert" style={{ color: "#e6a2a2" }}>{error}</p>}
-    {loading ? <p style={{ color: "#9b9ba3" }}>Cargando…</p> : items.length === 0 ? <div style={panelStyle}><strong>Todavía no hay seguimientos.</strong><p style={{ color: "#9b9ba3" }}>Podés crear uno y conservar su progreso entre sesiones.</p></div> : items.map(item => <article key={item.id} style={panelStyle}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}><strong>{item.title}</strong><small style={{ color: "#b7a477" }}>{item.priority} · {item.status}</small></div>
-      {item.description && <p style={{ color: "#c5c3c8" }}>{item.description}</p>}
-      {item.due_at && <small style={{ color: "#9b9ba3" }}>Fecha objetivo: {new Date(item.due_at).toLocaleDateString("es-AR")}</small>}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-        {item.status !== "in_progress" && item.status !== "completed" && <button style={buttonStyle} onClick={() => void setStatus(item.id, "in_progress")}>En curso</button>}
-        {item.status !== "completed" && <button style={buttonStyle} onClick={() => void setStatus(item.id, "completed")}>Completar</button>}
-        {item.status !== "dismissed" && <button style={buttonStyle} onClick={() => void setStatus(item.id, "dismissed")}>Descartar</button>}
+
+    {tab === "overview" && <>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(190px,1fr))", gap: 10 }}>
+        {[{ label: "Ingresos", value: income, color: "#9cc9a5" }, { label: "Gastos", value: expenses, color: "#d99a9a" }, { label: "Balance del período", value: net, color: net >= 0 ? gold : "#d99a9a" }, { label: "Movimientos", value: selected.length, color: "#c7c3d8", count: true }].map(metric =>
+          <article key={metric.label} style={panel}><p style={{ ...muted, margin: 0 }}>{metric.label}</p><strong style={{ display: "block", fontSize: 23, marginTop: 10, color: metric.color }}>{metric.count ? metric.value : formatMoney(metric.value, currency)}</strong></article>)}
       </div>
-    </article>)}
+      <section style={{ ...panel, marginTop: 12 }}>
+        <h2 style={{ fontSize: 17, marginTop: 0 }}>Evolución mensual</h2>
+        {monthly.length === 0 ? <p style={muted}>Todavía no hay movimientos en este período. Cuando registres actividad, vas a ver la evolución acá.</p> : <div style={{ display: "grid", gap: 14 }}>
+          {monthly.slice(-12).map(item => <div key={item.month} style={{ display: "grid", gridTemplateColumns: "58px 1fr", gap: 10, alignItems: "center" }}>
+            <small style={muted}>{monthLabel(item.month)}</small><div style={{ display: "grid", gap: 5 }}>
+              <div style={{ height: 8, background: "#24242b", borderRadius: 8, overflow: "hidden" }}><div style={{ width: `${item.income / maxBar * 100}%`, height: "100%", background: "#9cc9a5", borderRadius: 8 }} /></div>
+              <div style={{ height: 8, background: "#24242b", borderRadius: 8, overflow: "hidden" }}><div style={{ width: `${item.expenses / maxBar * 100}%`, height: "100%", background: "#bd8585", borderRadius: 8 }} /></div>
+              <small style={muted}>{formatMoney(item.income, currency)} ingresos · {formatMoney(item.expenses, currency)} gastos</small>
+            </div>
+          </div>)}
+          <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}><small style={{ color: "#9cc9a5" }}>● Ingresos</small><small style={{ color: "#bd8585" }}>● Gastos</small></div>
+        </div>}
+      </section>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: 12, marginTop: 12 }}>
+        <section style={panel}><h2 style={{ fontSize: 17, marginTop: 0 }}>Distribución de gastos</h2>{categories.length === 0 ? <p style={muted}>No hay gastos registrados en este período.</p> : categories.map(item => <div key={item.name} style={{ margin: "13px 0" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 8, fontSize: 13 }}><span>{item.name} <small style={muted}>({item.count})</small></span><strong>{formatMoney(item.amount, currency)}</strong></div><div style={{ height: 6, background: "#292930", borderRadius: 6, marginTop: 7 }}><div style={{ width: `${item.amount / maxCategory * 100}%`, height: "100%", background: gold, borderRadius: 6 }} /></div></div>)}</section>
+        <section style={panel}><h2 style={{ fontSize: 17, marginTop: 0 }}>Cuentas más utilizadas</h2>{accountUsage.length === 0 ? <p style={muted}>No hay cuentas activas en {currency}.</p> : accountUsage.slice(0, 6).map((item, index) => <div key={item.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "11px 0", borderBottom: "1px solid #292930" }}><span>{index + 1}. {item.name}</span><span style={muted}>{item.count} mov.</span></div>)}</section>
+      </div>
+      <section style={{ ...panel, marginTop: 12 }}><h2 style={{ fontSize: 17, marginTop: 0 }}>Gastos recurrentes de bajo importe</h2><p style={muted}>Identificamos descripciones o conceptos repetidos al menos tres veces. No los clasificamos automáticamente como innecesarios.</p>{repeatedSmall.length === 0 ? <p style={muted}>Todavía no hay suficientes repeticiones para mostrar patrones.</p> : repeatedSmall.map(item => <div key={item.name} style={{ display: "flex", justifyContent: "space-between", gap: 10, padding: "9px 0", borderBottom: "1px solid #292930" }}><span>{item.name} <small style={muted}>· {item.count} veces</small></span><strong>{formatMoney(item.total, currency)}</strong></div>)}</section>
+    </>}
+
+    {tab === "activity" && <section style={panel}><h2 style={{ fontSize: 18, marginTop: 0 }}>Actividad registrada</h2><p style={muted}>{selected.length} movimientos en el período seleccionado.</p>{selected.length === 0 ? <p style={muted}>No hay actividad para mostrar todavía.</p> : [...selected].sort((a,b) => b.movement_date.localeCompare(a.movement_date)).slice(0, 100).map(item => <div key={item.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "12px 0", borderBottom: "1px solid #292930" }}><div><strong>{item.description || item.category || (item.type === "income" ? "Ingreso" : "Gasto")}</strong><div style={{ ...muted, fontSize: 12, marginTop: 4 }}>{new Date(item.movement_date + "T12:00:00").toLocaleDateString("es-AR")} · {item.category || "Sin categoría"}</div></div><strong style={{ color: item.type === "income" ? "#9cc9a5" : "#d99a9a", whiteSpace: "nowrap" }}>{item.type === "income" ? "+" : "−"}{formatMoney(Number(item.amount), currency)}</strong></div>)}</section>}
+
+    {tab === "goals" && <section style={panel}><h2 style={{ fontSize: 18, marginTop: 0 }}>Evolución de objetivos</h2>{currencyGoals.length === 0 ? <p style={muted}>No hay objetivos activos o pausados registrados en {currency}.</p> : currencyGoals.map(goal => { const saved = contributionTotals.get(goal.id) ?? 0; const target = Number(goal.target_amount) || 0; const progress = target > 0 ? Math.min(100, saved / target * 100) : 0; return <article key={goal.id} style={{ padding: "14px 0", borderBottom: "1px solid #292930" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><strong>{goal.title}</strong><small style={muted}>{goal.status}</small></div><div style={{ height: 8, background: "#292930", borderRadius: 8, margin: "12px 0 8px", overflow: "hidden" }}><div style={{ width: `${progress}%`, height: "100%", background: gold }} /></div><div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}><span>{formatMoney(saved, currency)} aportados</span><strong>{formatMoney(target, currency)}</strong></div><small style={muted}>{progress.toFixed(1)}% del objetivo{goal.target_date ? ` · fecha objetivo ${new Date(goal.target_date + "T12:00:00").toLocaleDateString("es-AR")}` : ""}</small></article>; })}</section>}
+
+    {tab === "notifications" && <section style={panel}><div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}><div><h2 style={{ fontSize: 18, margin: 0 }}>Centro de notificaciones</h2><p style={muted}>{unreadCount} sin leer · avisos generados por los módulos de FINANCE.TRACK</p></div><button style={button} onClick={() => void load()}>Actualizar</button></div><div style={{ display: "flex", gap: 7, flexWrap: "wrap", margin: "16px 0" }}>{[{value:"all",label:"Todas"},{value:"unread",label:"Sin leer"},{value:"read",label:"Leídas"},{value:"archived",label:"Archivadas"}].map(x => <button key={x.value} onClick={() => setNotificationFilter(x.value)} style={{ ...button, borderColor: notificationFilter === x.value ? gold : "#383840" }}>{x.label}</button>)}</div>{visibleNotifications.length === 0 ? <p style={muted}>No hay notificaciones en esta categoría.</p> : visibleNotifications.map(item => <article key={item.id} style={{ borderTop: "1px solid #303038", padding: "14px 0" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}><strong>{item.title}</strong><small style={muted}>{new Date(item.created_at).toLocaleString("es-AR")}</small></div><p style={{ color: "#c5c3c8", lineHeight: 1.5 }}>{item.body}</p><small style={{ color: gold }}>{item.source_module || "FINANCE.TRACK"} · {item.severity}</small><div style={{ display: "flex", gap: 8, marginTop: 12 }}>{item.status !== "read" && <button style={button} onClick={() => void updateNotification(item.id, "read")}>Marcar leída</button>}{item.status !== "archived" && <button style={button} onClick={() => void updateNotification(item.id, "archived")}>Archivar</button>}</div></article>)}</section>}
+
+    <p style={{ ...muted, fontSize: 12, marginTop: 18 }}>Los períodos sin movimientos no se completan con estimaciones. Las métricas reflejan únicamente información registrada. {isPlus ? "FINANCE PLUS: análisis avanzados disponibles en VERA Copilot." : "FINANCE PLUS amplía este resumen con análisis y proyecciones avanzadas."}</p>
   </div>;
 }
-const fieldStyle = { width: "100%", boxSizing: "border-box" as const, background: "#09090c", color: "#eee", border: "1px solid #383840", borderRadius: 9, padding: "11px 12px" };
-export default function FollowupsPage() { return <AuthGuard><OnboardingGate><div className="dashboard"><MobileMenu /><main className="main-content"><FollowupsContent /></main></div></OnboardingGate></AuthGuard>; }
+
+export default function TrackingPage() {
+  return <AuthGuard><OnboardingGate><div className="dashboard"><MobileMenu /><main className="main-content"><TrackingContent /></main></div></OnboardingGate></AuthGuard>;
+}
