@@ -295,7 +295,10 @@ export function analyzeFinance(input: FinanceAlgorithmInput): FinanceAlgorithmAn
     insights.splice(0, insights.length, ...rankInsights(visible, input.preferences?.priorities));
   }
 
-  caveats.push("Esta versión solo considera compromisos registrados; todavía no incorpora el historial completo de movimientos ni todos los gastos cotidianos.");
+  caveats.push("El análisis de movimientos cubre como máximo los últimos 60 días disponibles y solo incluye datos registrados; no representa gastos que no se hayan cargado.");
+  if (input.preferences?.crossModuleDataConsent !== true) {
+    caveats.push("No se consultaron cuentas, movimientos ni objetivos porque no está habilitado el consentimiento de datos entre módulos.");
+  }
 
   const confidence: FinanceConfidence = missing.length > 1 || caveats.length > 1
     ? "limited"
@@ -304,7 +307,7 @@ export function analyzeFinance(input: FinanceAlgorithmInput): FinanceAlgorithmAn
       : "moderate";
 
   return {
-    version: "1.0.0",
+    version: "1.1.0",
     analyzedAt,
     status: missing.length > 0 ? "incomplete" : "ready",
     income: {
