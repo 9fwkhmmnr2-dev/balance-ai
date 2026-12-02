@@ -447,26 +447,47 @@ export async function POST(request: Request) {
     if (accountMovementError) throw accountMovementError;
     if (preferenceError) throw preferenceError;
 
-    // VERA solo recibe seguimientos si la persona habilitó asistencia de IA
-    // y el intercambio de información entre módulos.
+    // VERA solo recibe seguimientos y alertas si la persona habilitó
+    // asistencia de IA y el intercambio de información entre módulos.
     let followUps: NonNullable<VeraFinancialContext["followUps"]> = [];
+    let trackingNotifications: NonNullable<VeraFinancialContext["notifications"]> = [];
     if (preferenceRow?.ai_assistance_consent === true && preferenceRow?.cross_module_data_consent === true) {
-      const { data: followUpRows, error: followUpError } = await supabase
-        .from("finance_followups")
-        .select("title, description, status, priority, due_at, source_module")
-        .eq("user_id", authData.user.id)
-        .in("status", ["pending", "in_progress", "snoozed"])
-        .order("due_at", { ascending: true, nullsFirst: false })
-        .limit(12);
-      if (followUpError && !["42P01", "PGRST205"].includes(followUpError.code || "")) throw followUpError;
-      if (!followUpError) {
-        followUps = (followUpRows ?? []).map((item) => ({
+      const [followUpsResult, notificationsResult] = await Promise.all([
+        supabase.from("finance_followups")
+          .select("title, description, status, priority, due_at, source_module")
+          .eq("user_id", authData.user.id)
+          .in("status", ["pending", "in_progress", "snoozed"])
+          .order("due_at", { ascending: true, nullsFirst: false })
+          .limit(12),
+        supabase.from("finance_notifications")
+          .select("notification_type, title, body, severity, status, source_module, created_at")
+          .eq("user_id", authData.user.id)
+          .eq("status", "unread")
+          .order("created_at", { ascending: false })
+          .limit(10),
+      ]);
+      const missingTableCodes = ["42P01", "PGRST205"];
+      if (followUpsResult.error && !missingTableCodes.includes(followUpsResult.error.code || "")) throw followUpsResult.error;
+      if (notificationsResult.error && !missingTableCodes.includes(notificationsResult.error.code || "")) throw notificationsResult.error;
+      if (!followUpsResult.error) {
+        followUps = (followUpsResult.data ?? []).map((item) => ({
           title: item.title,
           description: item.description,
           status: item.status as "pending" | "in_progress" | "snoozed",
           priority: item.priority as "low" | "normal" | "high",
           dueAt: item.due_at,
           sourceModule: item.source_module,
+        }));
+      }
+      if (!notificationsResult.error) {
+        trackingNotifications = (notificationsResult.data ?? []).map((item) => ({
+          notificationType: item.notification_type,
+          title: item.title,
+          body: item.body,
+          severity: item.severity,
+          status: "unread" as const,
+          sourceModule: item.source_module,
+          createdAt: item.created_at,
         }));
       }
     }
@@ -634,6 +655,7 @@ export async function POST(request: Request) {
       commitments: commitmentContext,
       transfers: transferContext,
       ...(followUps.length ? { followUps } : {}),
+      ...(trackingNotifications.length ? { notifications: trackingNotifications } : {}),
       ...(goalContext ? { goals: goalContext.map((goal) => {
         const rate = contextCurrencyConversion.rates[goal.currency];
         return {
