@@ -27,36 +27,46 @@ const NOTIFICATION_CATALOG: Record<string, Record<string, "free" | "plus">> = {
   system: {
     account_setup_incomplete: "free",
     income_profile_incomplete: "free",
+    profile_country_currency_missing: "plus",
+    profile_pay_frequency_missing: "plus",
   },
   accounts: {
     accounts_not_configured: "free",
     account_negative_balance: "free",
+    account_without_activity: "plus",
+    accounts_multiple_currencies: "plus",
   },
   movements: {
     movement_first_entry_reminder: "free",
     movement_uncategorized_entries: "free",
     movement_tracking_inactive: "plus",
+    movement_expense_spike: "plus",
   },
   objectives: {
     goal_deadline_approaching: "free",
     goal_deadline_passed: "free",
     goal_progress_milestone: "plus",
+    goal_without_recent_contribution: "plus",
   },
   operations: {
     commitment_overdue: "free",
     commitment_due_soon: "free",
     recurring_rule_due_soon: "plus",
+    commitment_missing_due_date: "plus",
+    recurring_rule_missing_next_date: "plus",
   },
   organizer: {
     organizer_event_overdue: "free",
     organizer_event_approaching: "free",
     organizer_business_account_due: "plus",
     organizer_budget_threshold: "plus",
+    organizer_event_without_date: "plus",
   },
   algorithm: {
     monthly_cashflow_negative: "free",
     monthly_expense_concentration: "free",
     monthly_expense_increase: "plus",
+    monthly_income_decrease: "plus",
   },
 };
 
@@ -136,7 +146,7 @@ export async function POST(request: Request) {
         .select("from_account_id,to_account_id,amount,currency")
         .eq("user_id", userId).limit(3000)),
       optionalRows<any>(supabase.from("financial_goals")
-        .select("id,title,target_amount,currency,status,target_date")
+        .select("id,title,target_amount,currency,status,target_date,created_at")
         .eq("user_id", userId).in("status", ["active","paused"]).limit(300)),
       optionalRows<any>(supabase.from("finance_recurring_rules")
         .select("id,title,event_type,amount,currency,next_due_date,is_active")
@@ -169,12 +179,7 @@ export async function POST(request: Request) {
     // Cuenta y configuración: solo se señalan campos realmente ausentes.
     const missingSetup: string[] = [];
     if (!profile) missingSetup.push("perfil financiero");
-    else {
-      if (!profile.onboarding_completed) missingSetup.push("configuración inicial");
-      if (!profile.country_code) missingSetup.push("país");
-      if (!profile.default_currency) missingSetup.push("moneda principal");
-      if (!profile.pay_frequency || profile.pay_frequency === "not_set") missingSetup.push("frecuencia de ingresos");
-    }
+    else if (!profile.onboarding_completed) missingSetup.push("configuración inicial");
     if (missingSetup.length) {
       candidates.push({
         type: "account_setup_incomplete", module: "system",
@@ -189,7 +194,23 @@ export async function POST(request: Request) {
         type: "income_profile_incomplete", module: "system",
         title: "Completá tu referencia de ingresos",
         body: "Todavía no hay un ingreso de referencia configurado. Podés agregarlo en tu perfil para mejorar el seguimiento.",
-        key: "income-reference-missing", tier: "plus",
+        key: "income-reference-missing",
+      });
+    }
+    if (profile?.onboarding_completed && (!profile.country_code || !profile.default_currency)) {
+      candidates.push({
+        type: "profile_country_currency_missing", module: "system",
+        title: "Personalizá tu configuración regional",
+        body: "Completá tu país y moneda principal para que los formatos y las comparaciones coincidan con tu configuración.",
+        key: "profile-country-currency-missing",
+      });
+    }
+    if (profile?.onboarding_completed && (!profile.pay_frequency || profile.pay_frequency === "not_set")) {
+      candidates.push({
+        type: "profile_pay_frequency_missing", module: "system",
+        title: "Configurá la frecuencia de tus ingresos",
+        body: "Indicar cada cuánto recibís ingresos ayuda a ordenar el seguimiento de tu flujo de dinero.",
+        key: "profile-pay-frequency-missing",
       });
     }
 
@@ -219,7 +240,28 @@ export async function POST(request: Request) {
       if (from && from.currency === transfer.currency) accountBalances.set(from.id, (accountBalances.get(from.id) ?? 0) - amount);
       if (to && to.currency === transfer.currency) accountBalances.set(to.id, (accountBalances.get(to.id) ?? 0) + amount);
     });
+    const activeCurrencySet = new Set(activeAccounts.map(account => String(account.currency || "")).filter(Boolean));
+    if (activeCurrencySet.size > 1) candidates.push({
+      type: "accounts_multiple_currencies", module: "accounts",
+      title: "Tenés cuentas en distintas monedas",
+      body: "Mantené presente la moneda de cada cuenta al comparar saldos: los importes se muestran por separado y no representan una conversión automática.",
+      key: `accounts-multiple-currencies:${[...activeCurrencySet].sort().join("-")}`,
+      payload: { currencies: [...activeCurrencySet].sort() },
+    });
+    const activeMovementAccountIds = new Set(movements.map(row => row.account_id).filter(Boolean));
+    const activeTransferAccountIds = new Set(transfers.flatMap(row => [row.from_account_id, row.to_account_id]).filter(Boolean));
     activeAccounts.forEach(account => {
+      const createdAt = account.created_at ? new Date(account.created_at).getTime() : now.getTime();
+      if (!activeMovementAccountIds.has(account.id) && !activeTransferAccountIds.has(account.id) &&
+          now.getTime() - createdAt >= 30 * 24 * 60 * 60 * 1000) {
+        candidates.push({
+          type: "account_without_activity", module: "accounts",
+          title: `Todavía no registraste actividad en “${account.name}”`,
+          body: "Si usás esta cuenta, podés registrar sus movimientos para mantener actualizado el saldo calculado.",
+          key: `account-without-activity:${account.id}:${month}`,
+          entityType: "financial_account", entityId: account.id,
+        });
+      }
       const balance = accountBalances.get(account.id) ?? 0;
       if (balance < 0) candidates.push({
         type: "account_negative_balance", module: "accounts",
@@ -248,9 +290,45 @@ export async function POST(request: Request) {
         type: "movement_tracking_inactive", module: "movements",
         title: "Hace un tiempo que no actualizás tus movimientos",
         body: "Tu último movimiento registrado tiene más de 30 días. Si hubo actividad nueva, podés actualizarla para mantener el seguimiento al día.",
-        key: `movement-inactive:${month}`, tier: "plus",
+        key: `movement-inactive:${month}`,
       });
     }
+
+    const uncategorizedMovements = movements.filter(row => !String(row.category ?? "").trim());
+    if (uncategorizedMovements.length >= 3) {
+      candidates.push({
+        type: "movement_uncategorized_entries", module: "movements",
+        title: "Tenés movimientos sin categoría",
+        body: `Hay ${uncategorizedMovements.length} movimientos sin categoría. Organizarlos mejora la lectura de tus gastos.`,
+        severity: "info", key: `movement-uncategorized:${month}:${uncategorizedMovements.length}`,
+        payload: { count: uncategorizedMovements.length },
+      });
+    }
+    const recentExpenses = movements.filter(row => row.type === "expense" && String(row.movement_date) >= shiftDay(today, -60) && String(row.movement_date) < today);
+    const expenseGroups = new Map<string, number[]>();
+    recentExpenses.forEach(row => {
+      const group = expenseGroups.get(String(row.currency)) ?? [];
+      group.push(Number(row.amount) || 0);
+      expenseGroups.set(String(row.currency), group);
+    });
+    const median = (values: number[]) => {
+      const sorted = [...values].sort((a, b) => a - b);
+      const middle = Math.floor(sorted.length / 2);
+      return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2;
+    };
+    movements.filter(row => row.type === "expense" && String(row.movement_date) === today).forEach(row => {
+      const history = expenseGroups.get(String(row.currency)) ?? [];
+      const amount = Number(row.amount) || 0;
+      const baseline = history.length >= 5 ? median(history) : 0;
+      if (baseline > 0 && amount >= baseline * 2.5) candidates.push({
+        type: "movement_expense_spike", module: "movements",
+        title: "Registraste un gasto mayor a tu referencia reciente",
+        body: `Este gasto en ${row.currency} supera 2,5 veces la mediana de tus gastos de los últimos 60 días. Revisá el registro por si necesitás corregirlo.`,
+        severity: "attention", key: `movement-expense-spike:${row.id}`,
+        entityType: "movement", entityId: row.id,
+        payload: { amount, currency: row.currency, baseline, sample_size: history.length },
+      });
+    });
 
     // Objetivos: fechas y progreso se calculan con aportes reales.
     const contributions = goals.length
@@ -282,6 +360,22 @@ export async function POST(request: Request) {
       }
       const target = Number(goal.target_amount) || 0;
       const saved = savedByGoal.get(goal.id) ?? 0;
+      const goalCreatedAt = goal.created_at ? new Date(goal.created_at).getTime() : now.getTime();
+      const goalContributions = contributions.filter(row => row.goal_id === goal.id);
+      const latestContribution = goalContributions.reduce((latest, row) => {
+        const timestamp = new Date(row.contributed_at).getTime();
+        return Number.isFinite(timestamp) ? Math.max(latest, timestamp) : latest;
+      }, 0);
+      if (goal.status === "active" && now.getTime() - goalCreatedAt >= 30 * 24 * 60 * 60 * 1000 &&
+          (!latestContribution || now.getTime() - latestContribution >= 30 * 24 * 60 * 60 * 1000)) {
+        candidates.push({
+          type: "goal_without_recent_contribution", module: "objectives",
+          title: `Hace tiempo que no actualizás “${goal.title}”`,
+          body: "No hay aportes registrados durante los últimos 30 días. Si avanzaste por fuera de FINANCE.TRACK, podés actualizar el progreso.",
+          severity: "info", key: `goal-no-recent-contribution:${goal.id}:${month}`,
+          entityType: "financial_goal", entityId: goal.id,
+        });
+      }
       if (planAccess.isPlus && target > 0) {
         [25, 50, 75, 100].forEach(milestone => {
           if (saved / target * 100 >= milestone) candidates.push({
@@ -289,7 +383,7 @@ export async function POST(request: Request) {
             title: milestone === 100 ? `Completaste “${goal.title}”` : `“${goal.title}” alcanzó el ${milestone}%`,
             body: `El progreso registrado llegó al ${milestone}% de tu objetivo.`,
             severity: milestone === 100 ? "info" : "info",
-            key: `goal-milestone:${goal.id}:${milestone}`, tier: "plus",
+            key: `goal-milestone:${goal.id}:${milestone}`,
             entityType: "financial_goal", entityId: goal.id,
             payload: { milestone, saved, target, currency: goal.currency },
           });
@@ -299,7 +393,16 @@ export async function POST(request: Request) {
 
     // Operaciones: compromisos y reglas recurrentes existentes.
     commitments.forEach(item => {
-      if (!item.due_date) return;
+      if (!item.due_date) {
+        candidates.push({
+          type: "commitment_missing_due_date", module: "operations",
+          title: `Completá el vencimiento de “${item.name}”`,
+          body: "Este compromiso está activo, pero no tiene una fecha de vencimiento registrada.",
+          severity: "info", key: `commitment-missing-due:${item.id}`,
+          entityType: "financial_commitment", entityId: item.id,
+        });
+        return;
+      }
       const due = String(item.due_date);
       if (due < today) candidates.push({
         type: "commitment_overdue", module: "operations",
@@ -317,6 +420,16 @@ export async function POST(request: Request) {
       });
     });
     recurringRules.forEach(rule => {
+      if (!rule.next_due_date) {
+        candidates.push({
+          type: "recurring_rule_missing_next_date", module: "operations",
+          title: `Revisá la próxima fecha de “${rule.title}”`,
+          body: "La regla recurrente está activa, pero no tiene una próxima fecha configurada.",
+          severity: "info", key: `recurring-missing-next-date:${rule.id}`,
+          entityType: "finance_recurring_rule", entityId: rule.id,
+        });
+        return;
+      }
       const due = String(rule.next_due_date);
       if (due >= today && due <= shiftDay(today, 3)) candidates.push({
         type: "recurring_rule_due_soon", module: "operations",
@@ -329,6 +442,16 @@ export async function POST(request: Request) {
 
     // Seguimiento del Organizador: eventos y cuentas comerciales con vencimientos.
     calendarEvents.forEach(event => {
+      if (!event.due_date) {
+        candidates.push({
+          type: "organizer_event_without_date", module: "organizer",
+          title: `Agregá una fecha a “${event.title}”`,
+          body: "Este evento sigue pendiente, pero no tiene una fecha asignada en el Organizador.",
+          severity: "info", key: `organizer-event-no-date:${event.id}`,
+          entityType: "organizer_calendar_event", entityId: event.id,
+        });
+        return;
+      }
       const due = String(event.due_date);
       if (due < today) candidates.push({
         type: "organizer_event_overdue", module: "organizer",
@@ -353,7 +476,7 @@ export async function POST(request: Request) {
         title: `${item.account_type === "receivable" ? "Cobro" : "Pago"} próximo: “${item.title}”`,
         body: `La fecha registrada es ${new Date(due + "T12:00:00").toLocaleDateString("es-AR")}.`,
         severity: due < today ? "attention" : "info",
-        key: `organizer-business-due:${item.id}:${due}`, tier: "plus",
+        key: `organizer-business-due:${item.id}:${due}`,
         entityType: "organizer_business_account", entityId: item.id,
       });
     });
@@ -376,13 +499,49 @@ export async function POST(request: Request) {
           type: "monthly_expense_increase", module: "algorithm",
           title: "Tus gastos vienen por encima del mes anterior",
           body: `En ${currency}, los gastos registrados de este mes superan en al menos un 30% el total del mes anterior. Es una comparación parcial si el mes todavía no terminó.`,
-          severity: "attention", key: `expense-increase:${month}:${currency}`, tier: "plus",
+          severity: "attention", key: `expense-increase:${month}:${currency}`,
           payload: { currency, current: current.total, previous: previous.total },
         });
       }
     }
+    for (const [key, current] of expenseByMonthCurrency) {
+      const [period, currency] = key.split(":");
+      if (period !== month || current.count < 5 || current.total <= 0) continue;
+      const categoryTotals = new Map<string, number>();
+      movements.filter(row => row.type === "expense" && String(row.movement_date).slice(0, 7) === month && row.currency === currency)
+        .forEach(row => {
+          const category = String(row.category || "Sin categoría");
+          categoryTotals.set(category, (categoryTotals.get(category) ?? 0) + (Number(row.amount) || 0));
+        });
+      if (categoryTotals.size < 2) continue;
+      const [category, categoryTotal] = [...categoryTotals.entries()].sort((a, b) => b[1] - a[1])[0];
+      if (categoryTotal / current.total >= 0.6) candidates.push({
+        type: "monthly_expense_concentration", module: "algorithm",
+        title: "Una categoría concentra gran parte de tus gastos",
+        body: `“${category}” representa al menos el 60% de tus gastos registrados en ${currency} este mes. Revisá si refleja tus prioridades actuales.`,
+        severity: "info", key: `expense-concentration:${month}:${currency}:${category}`,
+        payload: { currency, category, category_total: categoryTotal, total: current.total },
+      });
+    }
     const currentExpenses = movements.filter(row => row.type === "expense" && String(row.movement_date).slice(0, 7) === month);
     const currentIncome = movements.filter(row => row.type === "income" && String(row.movement_date).slice(0, 7) === month);
+    const previousIncome = movements.filter(row => row.type === "income" && String(row.movement_date).slice(0, 7) === previousMonth);
+    const incomeCurrencies = new Set([...currentIncome, ...previousIncome].map(row => row.currency));
+    incomeCurrencies.forEach(currency => {
+      const currentTotal = currentIncome.filter(row => row.currency === currency).reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+      const previousTotal = previousIncome.filter(row => row.currency === currency).reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+      const currentCount = currentIncome.filter(row => row.currency === currency).length;
+      const previousCount = previousIncome.filter(row => row.currency === currency).length;
+      if (previousCount >= 2 && currentCount >= 1 && previousTotal > 0 && currentTotal <= previousTotal * 0.7) {
+        candidates.push({
+          type: "monthly_income_decrease", module: "algorithm",
+          title: "Tus ingresos registrados bajaron frente al mes anterior",
+          body: `En ${currency}, los ingresos cargados este mes están al menos un 30% por debajo del mes anterior. La comparación es parcial si el mes todavía no terminó.`,
+          severity: "attention", key: `income-decrease:${month}:${currency}`,
+          payload: { currency, current: currentTotal, previous: previousTotal },
+        });
+      }
+    });
     const currencies = new Set([...currentExpenses, ...currentIncome].map(row => row.currency));
     currencies.forEach(currency => {
       const spent = currentExpenses.filter(row => row.currency === currency).reduce((sum, row) => sum + Number(row.amount || 0), 0);
@@ -404,7 +563,7 @@ export async function POST(request: Request) {
         title: `El presupuesto de “${budget.category}” está cerca del límite`,
         body: `Registraste el ${Math.round(spent / limit * 100)}% del importe definido para este período.`,
         severity: spent >= limit ? "attention" : "info",
-        key: `budget-threshold:${budget.id}:${month}`, tier: "plus",
+        key: `budget-threshold:${budget.id}:${month}`,
         entityType: "finance_organizer_budget", entityId: budget.id,
         payload: { spent, limit, currency: budget.currency },
       });
