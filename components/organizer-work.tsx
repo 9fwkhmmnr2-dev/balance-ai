@@ -2,6 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { getOrganizerLimitMessage } from "@/lib/organizer/limit-messages";
 
 type Client = { id: string; name: string; email: string | null; phone: string | null; status: "active" | "archived" };
 type Project = {
@@ -83,7 +84,7 @@ export default function OrganizerWork({ workspaceId, workspaceType }: { workspac
       user_id: auth.user.id, workspace_id: workspaceId, name: clientForm.name.trim(), email: clientForm.email.trim() || null,
       phone: clientForm.phone.trim() || null, notes: clientForm.notes.trim() || null,
     });
-    if (insertError) setError("No pudimos guardar el cliente. " + insertError.message);
+    if (insertError) setError(getOrganizerLimitMessage(insertError.message) ?? ("No pudimos guardar el cliente. " + insertError.message));
     else { setClientForm({ name: "", email: "", phone: "", notes: "" }); setShowClientForm(false); setNotice("Cliente guardado."); await load(); }
     setSaving(false);
   };
@@ -99,7 +100,7 @@ export default function OrganizerWork({ workspaceId, workspaceType }: { workspac
       description: projectForm.description.trim() || null, currency: projectForm.currency, agreed_amount: agreed,
       start_date: projectForm.start_date || null, payment_due_date: projectForm.payment_due_date || null,
     }).select("id").single();
-    if (insertError) setError("No pudimos guardar el proyecto. " + insertError.message);
+    if (insertError) setError(getOrganizerLimitMessage(insertError.message) ?? ("No pudimos guardar el proyecto. " + insertError.message));
     else {
       if (projectForm.payment_due_date && agreed && agreed > 0) {
         const { error: calendarError } = await supabase.from("finance_organizer_calendar_events").insert({
@@ -138,7 +139,7 @@ export default function OrganizerWork({ workspaceId, workspaceType }: { workspac
   const updateStatus = async (project: Project, status: Project["status"]) => {
     setError(""); setNotice("");
     const { error: updateError } = await supabase.from("finance_organizer_projects").update({ status, updated_at: new Date().toISOString() }).eq("id", project.id);
-    if (updateError) setError("No pudimos actualizar el proyecto. " + updateError.message);
+    if (updateError) setError(getOrganizerLimitMessage(updateError.message) ?? ("No pudimos actualizar el proyecto. " + updateError.message));
     else { setNotice("Estado del proyecto actualizado."); await load(); }
   };
 
