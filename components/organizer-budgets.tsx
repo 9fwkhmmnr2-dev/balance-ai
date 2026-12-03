@@ -45,7 +45,7 @@ export default function OrganizerBudgets({ workspaceId, workspaceType }: { works
       setBudgets([]);
     } else setBudgets((budgetResult.data ?? []) as Budget[]);
     if (movementResult.error) {
-      setError("No pudimos leer los gastos de Movimientos. " + movementResult.error.message);
+      setError("No pudimos leer los gastos registrados. " + movementResult.error.message);
       setMovements([]);
     } else setMovements((movementResult.data ?? []) as Movement[]);
     setLoading(false);
@@ -88,7 +88,7 @@ export default function OrganizerBudgets({ workspaceId, workspaceType }: { works
     }, { onConflict: "user_id,workspace_id,month_start,category,currency" });
     if (saveError) setError("No pudimos guardar el presupuesto. " + saveError.message);
     else {
-      setNotice("Presupuesto guardado y vinculado con Movimientos.");
+      setNotice("Presupuesto guardado y vinculado con los gastos del espacio activo.");
       setForm(current => ({ ...current, amount_limit: "" }));
       setShowForm(false);
       await load();
@@ -108,7 +108,7 @@ export default function OrganizerBudgets({ workspaceId, workspaceType }: { works
 
   return <div className="organizer-budgets">
     <div className="organizer-budget-toolbar">
-      <div><h4>{monthTitle}</h4><p>Los gastos se actualizan desde tus movimientos registrados.</p></div>
+      <div><h4>{monthTitle}</h4><p>{workspaceType === "business" ? "Los gastos se actualizan desde el registro empresarial." : "Los gastos se actualizan desde Movimientos."}</p></div>
       <div className="organizer-calendar-actions">
         <div className="organizer-calendar-period">
           <button type="button" aria-label="Mes anterior" onClick={() => changeMonth(-1)}>‹</button>
