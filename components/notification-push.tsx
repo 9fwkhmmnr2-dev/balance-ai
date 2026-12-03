@@ -62,19 +62,19 @@ export default function NotificationPush() {
       ? (data as IncomingNotification[]).filter(item => modules[moduleKey(item.source_module)] !== false)
       : [];
     if (preference?.in_app_enabled === false) {
-      allowed.forEach(item => knownIds.current.add(item.id));
+      data.forEach(item => knownIds.current.add(item.id));
       initialized.current = true;
       return;
     }
     if (!initialized.current) {
-      allowed.forEach(item => knownIds.current.add(item.id));
+      data.forEach(item => knownIds.current.add(item.id));
       initialized.current = true;
       return;
     }
     const fresh = allowed
       .filter(item => !knownIds.current.has(item.id))
       .reverse();
-    fresh.forEach(item => knownIds.current.add(item.id));
+    data.forEach(item => knownIds.current.add(item.id));
     if (fresh.length) setQueue(current => [...current, ...fresh]);
   }, []);
 
