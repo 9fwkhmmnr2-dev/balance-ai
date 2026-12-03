@@ -4,9 +4,8 @@ import OnboardingGate from "../components/onboarding-gate";
 import DashboardStats from "../components/dashboard-stats";
 import QuickMovement from "../components/quick-movement";
 import NavigationIcon, { type NavigationIconName } from "../components/navigation-icon";
-import NotificationPush from "../components/notification-push";
 
-const navigation: Array<{ label: string; href: string; icon: NavigationIconName }> = [{ label: "Inicio", href: "/", icon: "home" }, { label: "Movimientos", href: "/movimientos", icon: "receipt" }, { label: "Mis cuentas", href: "/cuentas", icon: "wallet" }, { label: "Organizador", href: "/organizador", icon: "activity" }, { label: "Objetivos", href: "/objetivos", icon: "target" }, { label: "Transferencias", href: "/transferencias", icon: "transfer" }, { label: "Conversor", href: "/conversor", icon: "exchange" }, { label: "Mercados", href: "/mercados", icon: "markets" }, { label: "Seguimiento", href: "/seguimientos", icon: "chart" }, { label: "FINANCE WRAPPED", href: "/wrapped", icon: "sparkles" }, { label: "VERA IA", href: "/vera", icon: "vera" }];
+const navigation: Array<{ label: string; href: string; icon: NavigationIconName }> = [{ label: "Inicio", href: "/", icon: "home" }, { label: "Movimientos", href: "/movimientos", icon: "receipt" }, { label: "Mis cuentas", href: "/cuentas", icon: "wallet" }, { label: "Organizador", href: "/organizador", icon: "activity" }, { label: "Objetivos", href: "/objetivos", icon: "target" }, { label: "Transferencias", href: "/transferencias", icon: "transfer" }, { label: "Conversor", href: "/conversor", icon: "exchange" }, { label: "Seguimiento", href: "/seguimientos", icon: "chart" }, { label: "FINANCE WRAPPED", href: "/wrapped", icon: "sparkles" }, { label: "VERA IA", href: "/vera", icon: "vera" }];
 
 export default function Home() {
   return (
