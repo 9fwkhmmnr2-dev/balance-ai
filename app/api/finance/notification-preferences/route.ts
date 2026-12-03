@@ -37,7 +37,7 @@ export async function GET(request: Request) {
   }
   return NextResponse.json({
     email: auth.user.email ?? null,
-    preferences: data ?? {
+    preferences: data ? { ...data, phone_channel: "sms" } : {
       in_app_enabled: true, email_enabled: false, phone_enabled: false,
       phone_number: "", phone_channel: "sms", delivery_frequency: "immediate",
       module_preferences: DEFAULT_MODULES,
