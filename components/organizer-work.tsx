@@ -43,8 +43,8 @@ export default function OrganizerWork() {
       supabase.from("finance_organizer_projects").select("id,client_id,title,description,status,currency,agreed_amount,start_date,end_date,payment_due_date,client:finance_organizer_clients(name)").order("created_at", { ascending: false }),
       supabase.from("financial_accounts").select("id,name,currency").eq("is_archived", false).order("name"),
     ]);
-    if (clientResult.error || projectResult.error) {
-      const issue = clientResult.error || projectResult.error;
+    if (clientResult.error || projectResult.error || accountResult.error) {
+      const issue = clientResult.error || projectResult.error || accountResult.error;
       setError("No pudimos cargar la actividad laboral. " + issue!.message);
       setClients([]); setProjects([]); setLoading(false); return;
     }
@@ -209,6 +209,7 @@ export default function OrganizerWork() {
           <label>Tipo<select value={movementForm.type} onChange={e=>setMovementForm(v=>({...v,type:e.target.value as "income"|"expense"}))}><option value="income">Cobro / ingreso</option><option value="expense">Gasto laboral</option></select></label>
           <label>Importe<input required type="number" min="0.01" step="0.01" value={movementForm.amount} onChange={e=>setMovementForm(v=>({...v,amount:e.target.value}))} /></label>
           <label>Moneda<select value={movementForm.currency} onChange={e=>setMovementForm(v=>({...v,currency:e.target.value}))}>{currencies.map(c=><option key={c}>{c}</option>)}</select></label>
+          <label>Cuenta<select value={movementForm.account_id} onChange={e=>setMovementForm(v=>({...v,account_id:e.target.value}))}><option value="">Sin asignar</option>{accounts.filter(a=>a.currency===movementForm.currency).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
           <label>Fecha<input required type="date" value={movementForm.movement_date} onChange={e=>setMovementForm(v=>({...v,movement_date:e.target.value}))} /></label>
         </div>
         <label>Descripción<input required maxLength={160} value={movementForm.description} onChange={e=>setMovementForm(v=>({...v,description:e.target.value}))} placeholder="Ej. Segundo pago, materiales, transporte" /></label>
