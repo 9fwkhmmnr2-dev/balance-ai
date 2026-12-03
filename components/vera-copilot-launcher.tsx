@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { usePathname } from "next/navigation";
 import { supabase } from "../lib/supabase";
 import VeraIsotype from "./vera-isotype";
@@ -70,7 +70,7 @@ export default function VeraCopilotLauncher() {
     return () => { active = false; };
   }, []);
 
-  function handlePointerDown(event: React.PointerEvent<HTMLButtonElement>) {
+  function handlePointerDown(event: PointerEvent<HTMLButtonElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
     drag.current = {
       pointerId: event.pointerId,
@@ -83,7 +83,7 @@ export default function VeraCopilotLauncher() {
     event.currentTarget.setPointerCapture(event.pointerId);
   }
 
-  function handlePointerMove(event: React.PointerEvent<HTMLButtonElement>) {
+  function handlePointerMove(event: PointerEvent<HTMLButtonElement>) {
     const current = drag.current;
     if (!current || current.pointerId !== event.pointerId) return;
     const dx = event.clientX - current.startX;
@@ -96,7 +96,7 @@ export default function VeraCopilotLauncher() {
     });
   }
 
-  function handlePointerUp(event: React.PointerEvent<HTMLButtonElement>) {
+  function handlePointerUp(event: PointerEvent<HTMLButtonElement>) {
     const current = drag.current;
     if (!current || current.pointerId !== event.pointerId) return;
     if (current.moved) {
@@ -119,7 +119,7 @@ export default function VeraCopilotLauncher() {
 
   if (!visible) return null;
 
-  const style: React.CSSProperties = {
+  const style: CSSProperties = {
     position: "fixed",
     zIndex: 1150,
     ...(position ? { left: position.x, top: position.y } : { right: 20, bottom: 112 }),
