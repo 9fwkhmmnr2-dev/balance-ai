@@ -17,19 +17,19 @@ create policy "Users can read their organizer preferences"
   on public.finance_organizer_preferences
   for select
   to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 create policy "Users can insert their organizer preferences"
   on public.finance_organizer_preferences
   for insert
   to authenticated
-  with check (auth.uid() = user_id);
+  with check ((select auth.uid()) = user_id);
 
 create policy "Users can update their organizer preferences"
   on public.finance_organizer_preferences
   for update
   to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 grant select, insert, update on public.finance_organizer_preferences to authenticated;
