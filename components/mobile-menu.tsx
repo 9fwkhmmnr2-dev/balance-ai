@@ -6,15 +6,15 @@ import NavigationIcon, { type NavigationIconName } from "./navigation-icon";
 
 const navigation: Array<{ label: string; href: string; icon: NavigationIconName }> = [
   { label: "Inicio", href: "/", icon: "home" },
-  { label: "Movimientos", href: "/movimientos", icon: "activity" },
+  { label: "Movimientos", href: "/movimientos", icon: "receipt" },
   { label: "Mis cuentas", href: "/cuentas", icon: "wallet" },
   { label: "Planificación", href: "/planificacion", icon: "target" },
   { label: "Transferencias", href: "/transferencias", icon: "transfer" },
   { label: "Conversor", href: "/conversor", icon: "exchange" },
   { label: "Mercados", href: "/mercados", icon: "markets" },
-  { label: "Plan ahorro", href: "/plan-ahorro", icon: "wallet" },
-  { label: "FINANCE WRAPPED", href: "/wrapped", icon: "activity" },
-  { label: "Seguimiento", href: "/seguimientos", icon: "activity" },
+  { label: "Plan ahorro", href: "/plan-ahorro", icon: "piggy-bank" },
+  { label: "FINANCE WRAPPED", href: "/wrapped", icon: "sparkles" },
+  { label: "Seguimiento", href: "/seguimientos", icon: "chart" },
   { label: "VERA IA", href: "/vera", icon: "vera" },
   { label: "Perfil", href: "/perfil", icon: "user" },
   { label: "Configuración", href: "/configuracion", icon: "settings" }
