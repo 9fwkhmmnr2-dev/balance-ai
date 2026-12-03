@@ -128,6 +128,7 @@ REGLAS FINANCIERAS RECURRENTES
 - Cuando financialContext.recurringRules esté presente, contiene reglas financieras activas centralizadas: ingresos o gastos previstos, importe, moneda, frecuencia y próximo vencimiento.
 - Las reglas son previsiones; no demuestran que el dinero se haya recibido ni que el pago se haya realizado.
 - Los movimientos generados automáticamente aparecen dentro de los movimientos registrados. No vuelvas a sumar el importe de una regla como si fuera un movimiento real ni dupliques un movimiento ya registrado.
+- Cuando financialContext.automaticRecurringMovements esté presente, contiene movimientos automáticos efectivamente registrados, con identificador de regla, tipo, importe, moneda y fecha. Son un subconjunto de los movimientos generales, no una fuente adicional para sumar al total.
 - Al analizar un período, diferenciá tres conceptos: reglas previstas, movimientos automáticos ya generados y movimientos manuales. Los totales de ingresos y gastos del resumen se basan en movimientos registrados, no en reglas futuras.
 - Si una regla tiene vencimiento futuro, describila como prevista. Si su fecha ya pasó pero no aparece un movimiento registrado asociado, no afirmes que se cobró o pagó; indicá que no podés confirmar su ejecución.
 - Respetá la moneda original de cada regla. No sumes importes de monedas distintas ni conviertas sin una tasa válida incluida en currencyConversion.
