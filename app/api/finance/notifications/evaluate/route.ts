@@ -18,14 +18,19 @@ type Candidate = {
   payload?: Record<string, unknown>;
 };
 
-const dayKey = (date: Date) => date.toISOString().slice(0, 10);
-const monthKey = (date: Date) => date.toISOString().slice(0, 7);
-const addDays = (date: Date, days: number) => {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
+const dayKey = (date: Date) => {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Argentina/Buenos_Aires",
+    year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: string) => parts.find(item => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
 };
-
+const shiftDay = (key: string, days: number) => {
+  const [year, month, day] = key.split("-").map(Number);
+  const shifted = new Date(Date.UTC(year, month - 1, day + days));
+  return shifted.toISOString().slice(0, 10);
+};
 async function optionalRows<T>(query: PromiseLike<{ data: T[] | null; error: { code?: string } | null }>) {
   const result = await query;
   if (result.error) {
@@ -66,8 +71,9 @@ export async function POST(request: Request) {
     const now = new Date();
     const today = dayKey(now);
     const month = monthKey(now);
-    const previousMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const previousMonth = monthKey(previousMonthDate);
+    const [year, monthNumber] = month.split("-").map(Number);
+    const previousMonthDate = new Date(Date.UTC(year, monthNumber - 2, 1));
+    const previousMonth = previousMonthDate.toISOString().slice(0, 7);
     const candidates: Candidate[] = [];
 
     const [
@@ -247,7 +253,7 @@ export async function POST(request: Request) {
         severity: "urgent", key: `commitment-overdue:${item.id}:${due}`,
         entityType: "financial_commitment", entityId: item.id,
       });
-      else if (due <= dayKey(addDays(now, 7))) candidates.push({
+      else if (due <= shiftDay(today, 7)) candidates.push({
         type: "commitment_due_soon", module: "operations",
         title: `Se acerca “${item.name}”`,
         body: `El vencimiento está previsto para el ${new Date(due + "T12:00:00").toLocaleDateString("es-AR")}.`,
@@ -287,7 +293,7 @@ export async function POST(request: Request) {
     businessAccounts.forEach(item => {
       if (!item.due_date) return;
       const due = String(item.due_date);
-      if (due <= dayKey(addDays(now, 3))) candidates.push({
+      if (due <= shiftDay(today, 3)) candidates.push({
         type: "organizer_business_account_due", module: "organizer",
         title: `${item.account_type === "receivable" ? "Cobro" : "Pago"} próximo: “${item.title}”`,
         body: `La fecha registrada es ${new Date(due + "T12:00:00").toLocaleDateString("es-AR")}.`,
