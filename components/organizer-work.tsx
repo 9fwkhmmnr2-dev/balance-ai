@@ -219,7 +219,7 @@ export default function OrganizerWork({ workspaceId, workspaceType }: { workspac
       </div>
       <div className="organizer-work-detail-actions"><button type="button" className="organizer-primary-button" onClick={()=>setShowMovementForm(value=>!value)}>{showMovementForm?"Cerrar":"Registrar ingreso o gasto"}</button></div>
       {showMovementForm && <form className="organizer-calendar-form" onSubmit={addMovement}>
-        <div className="organizer-calendar-form-heading"><strong>Registrar movimiento del proyecto</strong><span>{workspaceType === "personal" ? "Se guarda en Movimientos y queda vinculado a este proyecto. Podés asignarlo a una cuenta personal." : "Se guarda en Movimientos y queda vinculado a este proyecto, dentro de este espacio empresarial."}</span></div>
+        <div className="organizer-calendar-form-heading"><strong>Registrar movimiento del proyecto</strong><span>{workspaceType === "personal" ? "Se guarda en Movimientos y queda vinculado a este proyecto. Podés asignarlo a una cuenta personal." : "Se guarda en el registro empresarial, separado de tus movimientos personales, y queda vinculado a este proyecto."}</span></div>
         <div className="organizer-form-grid">
           <label>Tipo<select value={movementForm.type} onChange={e=>setMovementForm(v=>({...v,type:e.target.value as "income"|"expense"}))}><option value="income">Cobro / ingreso</option><option value="expense">Gasto laboral</option></select></label>
           <label>Importe<input required type="number" min="0.01" step="0.01" value={movementForm.amount} onChange={e=>setMovementForm(v=>({...v,amount:e.target.value}))} /></label>
