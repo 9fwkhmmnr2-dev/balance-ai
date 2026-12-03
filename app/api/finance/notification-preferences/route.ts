@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 const DEFAULT_MODULES = {
   objectives: true, accounts: true, movements: true, savings: true,
-  operations: true, algorithm: true, system: true,
+  operations: true, organizer: true, algorithm: true, system: true,
 };
 
 async function getUser(request: Request) {
