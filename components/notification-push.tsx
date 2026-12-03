@@ -12,7 +12,18 @@ type IncomingNotification = {
   created_at: string;
 };
 
-function moduleKey(source: string | null) {\n  const value = (source ?? "").toLocaleLowerCase();\n  if (value.includes("goal") || value.includes("objet")) return "objectives";\n  if (value.includes("account") || value.includes("cuenta")) return "accounts";\n  if (value.includes("movement") || value.includes("movim")) return "movements";\n  if (value.includes("saving") || value.includes("ahorro")) return "savings";\n  if (value.includes("operation") || value.includes("operac")) return "operations";\n  if (value.includes("algorithm") || value.includes("algorit")) return "algorithm";\n  return "system";\n}\n\nfunction moduleLabel(source: string | null) {
+function moduleKey(source: string | null) {
+  const value = (source ?? "").toLocaleLowerCase();
+  if (value.includes("goal") || value.includes("objet")) return "objectives";
+  if (value.includes("account") || value.includes("cuenta")) return "accounts";
+  if (value.includes("movement") || value.includes("movim")) return "movements";
+  if (value.includes("saving") || value.includes("ahorro")) return "savings";
+  if (value.includes("operation") || value.includes("operac")) return "operations";
+  if (value.includes("algorithm") || value.includes("algorit")) return "algorithm";
+  return "system";
+}
+
+function moduleLabel(source: string | null) {
   const value = (source ?? "").toLocaleLowerCase();
   if (value.includes("goal") || value.includes("objet")) return "Objetivos";
   if (value.includes("account") || value.includes("cuenta")) return "Mis cuentas";
