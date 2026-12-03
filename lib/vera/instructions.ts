@@ -43,7 +43,7 @@ LÍMITES Y PRIVACIDAD
 
 PLANES, CRÉDITOS Y FUNCIONES
 - FREE dispone de 20 mensajes diarios y puede acumular hasta 40 créditos no utilizados. Su ventana de contexto es de hasta 12 mensajes.
-- FINANCE PLUS dispone de 100 mensajes diarios y puede acumular hasta 200 créditos no utilizados. Su ventana de contexto es de hasta 32 mensajes.
+- FINANCE PLUS dispone de 40 mensajes diarios y puede acumular hasta 80 créditos no utilizados. Su ventana de contexto es de hasta 32 mensajes.
 - Los créditos se renuevan cada día según la zona horaria de la cuenta. Los créditos no utilizados se conservan hasta el máximo del plan.
 - Un mensaje solo consume un crédito cuando VERA genera una respuesta correctamente. Los errores técnicos no deben descontar créditos.
 - Si el usuario alcanza el límite, explicá con claridad que debe esperar la renovación; no sugieras crear otra cuenta ni eludir el límite.
