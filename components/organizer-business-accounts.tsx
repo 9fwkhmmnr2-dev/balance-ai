@@ -195,13 +195,17 @@ export default function OrganizerBusinessAccounts({ workspaceId }: { workspaceId
       {accounts.filter(a=>a.account_type===type&&a.status==="open").length?<div className="organizer-work-ledger">{accounts.filter(a=>a.account_type===type&&a.status==="open").map(a=>{
         const paid=paidByAccount.get(a.id)??0,remaining=Math.max(0,Number(a.amount)-paid),status=getStatus(a);
         const counterparty=a.organizer_client_id?clientNames.get(a.organizer_client_id):a.organizer_supplier_id?supplierNames.get(a.organizer_supplier_id):null;
-        return <div key={a.id}><span><strong>{a.title}</strong><small>{counterparty?counterparty+" · ":""}{a.organizer_project_id?(projectNames.get(a.organizer_project_id)??"Proyecto")+" · ":""}Vence {new Date(a.due_date+"T12:00:00").toLocaleDateString("es-AR")} · {a.reference??"Sin referencia"} · {status}{paid>0?" · Abonado: "+money(paid,a.currency):""}</small><small>Original: {money(Number(a.amount),a.currency)} · Pendiente: {money(remaining,a.currency)}</small></span>
-          {remaining>0&&<button type="button" className="organizer-text-button" onClick={()=>{setPaying(a);setPaymentForm({amount:"",payment_date:today(),notes:""});}}>Registrar pago</button>}
-          <button type="button" className="organizer-text-button" onClick={()=>startEdit(a)}>Editar</button>
-          <button type="button" className="organizer-text-button" disabled={saving} onClick={()=>void voidAccount(a)}>Anular</button>
-          <button type="button" className="organizer-text-button" onClick={()=>setExpandedHistory(current=>current===a.id?null:a.id)}>{expandedHistory===a.id?"Ocultar historial":"Historial ("+payments.filter(p=>p.account_id===a.id).length+")"}</button>
+        return <div className="organizer-business-account-row" key={a.id}>
+          <div className="organizer-business-account-main"><span><strong>{a.title}</strong><small>{counterparty?counterparty+" · ":""}{a.organizer_project_id?(projectNames.get(a.organizer_project_id)??"Proyecto")+" · ":""}Vence {new Date(a.due_date+"T12:00:00").toLocaleDateString("es-AR")} · {a.reference??"Sin referencia"} · {status}{paid>0?" · Abonado: "+money(paid,a.currency):""}</small><small>Original: {money(Number(a.amount),a.currency)} · Pendiente: {money(remaining,a.currency)}</small></span>
+            <div className="organizer-calendar-actions">
+              {remaining>0&&<button type="button" className="organizer-text-button" onClick={()=>{setPaying(a);setPaymentForm({amount:"",payment_date:today(),notes:""});}}>Registrar pago</button>}
+              <button type="button" className="organizer-text-button" onClick={()=>startEdit(a)}>Editar</button>
+              <button type="button" className="organizer-text-button" disabled={saving} onClick={()=>void voidAccount(a)}>Anular</button>
+              <button type="button" className="organizer-text-button" onClick={()=>setExpandedHistory(current=>current===a.id?null:a.id)}>{expandedHistory===a.id?"Ocultar historial":"Historial ("+payments.filter(p=>p.account_id===a.id).length+")"}</button>
+            </div>
+          </div>
+          {expandedHistory===a.id&&<div className="organizer-account-payment-history"><strong>Historial de pagos</strong>{payments.filter(p=>p.account_id===a.id).length?payments.filter(p=>p.account_id===a.id).map(payment=><div key={payment.id}><span>{new Date(payment.payment_date+"T12:00:00").toLocaleDateString("es-AR")}{payment.notes?" · "+payment.notes:""}</span><strong>{money(Number(payment.amount),a.currency)}</strong></div>):<p className="organizer-overview-empty">Todavía no hay pagos registrados.</p>}</div>}
         </div>;
-        {expandedHistory===a.id&&<div className="organizer-account-payment-history"><strong>Historial de pagos</strong>{payments.filter(p=>p.account_id===a.id).length?payments.filter(p=>p.account_id===a.id).map(payment=><div key={payment.id}><span>{new Date(payment.payment_date+"T12:00:00").toLocaleDateString("es-AR")}{payment.notes?" · "+payment.notes:""}</span><strong>{money(Number(payment.amount),a.currency)}</strong></div>):<p className="organizer-overview-empty">Todavía no hay pagos registrados.</p>}</div>}
       })}</div>:<p className="organizer-overview-empty">No hay registros activos en esta sección.</p>}
     </section>)}
     <p className="organizer-calendar-footnote">El seguimiento de pagos parciales no crea ingresos ni gastos en Operaciones empresariales. Para reflejar dinero efectivamente recibido o pagado, registrá el movimiento por separado y así evitamos duplicaciones.</p>
