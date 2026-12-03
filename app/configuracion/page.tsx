@@ -4,7 +4,7 @@ import MobileMenu from "../../components/mobile-menu";
 import LogoutButton from "../../components/logout-button";
 import LegalConsentSettings from "../../components/legal-consent-settings";
 import FinanceAlgorithmPanel from "../../components/finance-algorithm-panel";
-import NotificationPreferences from "../../components/notification-preferences";
+import NotificationPreferences from "../../components/notification-preferences";\nimport AccountSetupReminder from "../../components/account-setup-reminder";
 
 export default function SettingsPage() {
   return (
@@ -12,7 +12,7 @@ export default function SettingsPage() {
       <OnboardingGate>
         <div className="dashboard">
           <MobileMenu />
-          <main className="main-content" style={{maxWidth:900,margin:"0 auto",width:"100%"}}>
+          <main className="main-content" style={{maxWidth:900,margin:"0 auto",width:"100%"}}>\n            <AccountSetupReminder />
             <header style={{marginBottom:24}}>
               <p style={{fontSize:11,fontWeight:700,letterSpacing:1.5,color:"#8d78b4"}}>FINANCE.TRACK</p>
               <h1 style={{fontSize:30,marginTop:6,color:"#211a2d"}}>Configuración</h1>
