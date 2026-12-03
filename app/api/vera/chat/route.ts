@@ -473,8 +473,9 @@ export async function POST(request: Request) {
     let followUps: NonNullable<VeraFinancialContext["followUps"]> = [];
     let trackingNotifications: NonNullable<VeraFinancialContext["notifications"]> = [];
     let centralRecurringRules: NonNullable<VeraFinancialContext["recurringRules"]> = [];
+    let automaticRecurringMovements: NonNullable<VeraFinancialContext["automaticRecurringMovements"]> = [];
     if (preferenceRow?.ai_assistance_consent === true && preferenceRow?.cross_module_data_consent === true) {
-      const [followUpsResult, notificationsResult, recurringRulesResult] = await Promise.all([
+      const [followUpsResult, notificationsResult, recurringRulesResult, automaticMovementsResult] = await Promise.all([
         supabase.from("finance_followups")
           .select("title, description, status, priority, due_at, source_module")
           .eq("user_id", authData.user.id)
@@ -493,11 +494,19 @@ export async function POST(request: Request) {
           .eq("is_active", true)
           .order("next_due_date", { ascending: true })
           .limit(100),
+        supabase.from("movements")
+          .select("recurring_rule_id, type, amount, currency, movement_date")
+          .eq("user_id", authData.user.id)
+          .eq("workspace_id", personalWorkspaceId)
+          .not("recurring_rule_id", "is", null)
+          .order("movement_date", { ascending: false })
+          .limit(100),
       ]);
       const missingTableCodes = ["42P01", "PGRST205"];
       if (followUpsResult.error && !missingTableCodes.includes(followUpsResult.error.code || "")) throw followUpsResult.error;
       if (notificationsResult.error && !missingTableCodes.includes(notificationsResult.error.code || "")) throw notificationsResult.error;
       if (recurringRulesResult.error && !missingTableCodes.includes(recurringRulesResult.error.code || "")) throw recurringRulesResult.error;
+      if (automaticMovementsResult.error && !missingTableCodes.includes(automaticMovementsResult.error.code || "")) throw automaticMovementsResult.error;
       if (!followUpsResult.error) {
         followUps = (followUpsResult.data ?? []).map((item) => ({
           title: item.title,
@@ -529,6 +538,15 @@ export async function POST(request: Request) {
           frequency: item.frequency,
           nextDueDate: item.next_due_date,
           endDate: item.end_date,
+        }));
+      }
+      if (!automaticMovementsResult.error) {
+        automaticRecurringMovements = (automaticMovementsResult.data ?? []).map((item) => ({
+          recurringRuleId: item.recurring_rule_id,
+          type: item.type as "income" | "expense",
+          amount: Number(item.amount),
+          currency: item.currency,
+          movementDate: item.movement_date,
         }));
       }
     }
@@ -698,6 +716,7 @@ export async function POST(request: Request) {
       ...(followUps.length ? { followUps } : {}),
       ...(trackingNotifications.length ? { notifications: trackingNotifications } : {}),
       ...(centralRecurringRules.length ? { recurringRules: centralRecurringRules } : {}),
+      ...(automaticRecurringMovements.length ? { automaticRecurringMovements } : {}),
       ...(goalContext ? { goals: goalContext.map((goal) => {
         const rate = contextCurrencyConversion.rates[goal.currency];
         return {
