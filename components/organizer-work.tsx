@@ -56,11 +56,15 @@ export default function OrganizerWork({ workspaceId, workspaceType }: { workspac
     setAccounts(workspaceType === "personal" ? (accountResult.data ?? []) as Account[] : []);
     const ids = nextProjects.map(project => project.id);
     if (ids.length) {
-      const { data, error: movementError } = await supabase.from("movements")
-        .select("id,organizer_project_id,type,amount,currency,description,movement_date")
-        .in("organizer_project_id", ids).eq("workspace_id", workspaceId);
-      if (movementError) setError("Los proyectos cargaron, pero no pudimos consultar sus movimientos. " + movementError.message);
-      else setMovements((data ?? []) as Movement[]);
+      const movementResult = workspaceType === "business"
+        ? await supabase.from("finance_organizer_business_movements")
+          .select("id,organizer_project_id,type,amount,currency,description,movement_date")
+          .in("organizer_project_id", ids).eq("workspace_id", workspaceId)
+        : await supabase.from("movements")
+          .select("id,organizer_project_id,type,amount,currency,description,movement_date")
+          .in("organizer_project_id", ids).eq("workspace_id", workspaceId);
+      if (movementResult.error) setError("Los proyectos cargaron, pero no pudimos consultar sus movimientos. " + movementResult.error.message);
+      else setMovements((movementResult.data ?? []) as Movement[]);
     } else setMovements([]);
     setLoading(false);
   }, [workspaceId, workspaceType]);
@@ -118,11 +122,14 @@ export default function OrganizerWork({ workspaceId, workspaceType }: { workspac
     if (!Number.isFinite(amount) || amount <= 0) { setError("El importe debe ser mayor que cero."); setSaving(false); return; }
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); setSaving(false); return; }
-    const { error: insertError } = await supabase.from("movements").insert({
+    const movementPayload = {
       user_id: auth.user.id, workspace_id: workspaceId, organizer_project_id: selectedProject, type: movementForm.type,
       description: movementForm.description.trim(), amount, currency: movementForm.currency,
-      movement_date: movementForm.movement_date, category: "Trabajo", account_id: movementForm.account_id || null,
-    });
+      movement_date: movementForm.movement_date, category: "Trabajo",
+    };
+    const { error: insertError } = workspaceType === "business"
+      ? await supabase.from("finance_organizer_business_movements").insert(movementPayload)
+      : await supabase.from("movements").insert({ ...movementPayload, account_id: movementForm.account_id || null });
     if (insertError) setError("No pudimos registrar el movimiento. " + insertError.message);
     else { setMovementForm({ type: "income", description: "", amount: "", currency: "ARS", movement_date: today(), account_id: "" }); setShowMovementForm(false); setNotice(workspaceType === "personal" && movementForm.account_id ? "Movimiento registrado y vinculado. También aparece en Movimientos y actualiza el balance de la cuenta." : "Movimiento registrado y vinculado al espacio activo."); await load(); }
     setSaving(false);
