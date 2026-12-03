@@ -14,7 +14,7 @@ export default function OrganizerPage() {
             <header className="organizer-page-heading">
               <p className="organizer-eyebrow">FINANCE.TRACK / ORGANIZACIÓN</p>
               <h1>Organizador</h1>
-              <p>Planificá tus finanzas personales y tu actividad laboral desde un solo espacio.</p>
+              <p>Planificá tus finanzas personales y tu actividad laboral.</p>
             </header>
             <OrganizerWorkspace />
           </main>
