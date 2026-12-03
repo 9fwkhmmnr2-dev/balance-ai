@@ -51,6 +51,7 @@ export default function OrganizerWork({ workspaceId, workspaceType }: { workspac
     const nextProjects = (projectResult.data ?? []) as unknown as Project[];
     setClients((clientResult.data ?? []) as Client[]);
     setProjects(nextProjects);
+    setAccounts(workspaceType === "personal" ? (accountResult.data ?? []) as Account[] : []);
     const ids = nextProjects.map(project => project.id);
     if (ids.length) {
       const { data, error: movementError } = await supabase.from("movements")
@@ -62,6 +63,11 @@ export default function OrganizerWork({ workspaceId, workspaceType }: { workspac
     setLoading(false);
   }, [workspaceId, workspaceType]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    setSelectedProject("");
+    setShowMovementForm(false);
+    setMovementForm({ type: "income", description: "", amount: "", currency: "ARS", movement_date: today(), account_id: "" });
+  }, [workspaceId, workspaceType]);
 
   const createClient = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setSaving(true); setError(""); setNotice("");
@@ -116,7 +122,7 @@ export default function OrganizerWork({ workspaceId, workspaceType }: { workspac
       movement_date: movementForm.movement_date, category: "Trabajo", account_id: movementForm.account_id || null,
     });
     if (insertError) setError("No pudimos registrar el movimiento. " + insertError.message);
-    else { setMovementForm({ type: "income", description: "", amount: "", currency: "ARS", movement_date: today(), account_id: "" }); setShowMovementForm(false); setNotice(workspaceType === "personal" && movementForm.account_id ? "Movimiento registrado y vinculado. También aparece en Movimientos y actualiza el balance de la cuenta." : "Movimiento registrado y vinculado al espacio empresarial."); await load(); }
+    else { setMovementForm({ type: "income", description: "", amount: "", currency: "ARS", movement_date: today(), account_id: "" }); setShowMovementForm(false); setNotice(workspaceType === "personal" && movementForm.account_id ? "Movimiento registrado y vinculado. También aparece en Movimientos y actualiza el balance de la cuenta." : "Movimiento registrado y vinculado al espacio activo."); await load(); }
     setSaving(false);
   };
 
@@ -209,7 +215,7 @@ export default function OrganizerWork({ workspaceId, workspaceType }: { workspac
           <label>Tipo<select value={movementForm.type} onChange={e=>setMovementForm(v=>({...v,type:e.target.value as "income"|"expense"}))}><option value="income">Cobro / ingreso</option><option value="expense">Gasto laboral</option></select></label>
           <label>Importe<input required type="number" min="0.01" step="0.01" value={movementForm.amount} onChange={e=>setMovementForm(v=>({...v,amount:e.target.value}))} /></label>
           <label>Moneda<select value={movementForm.currency} onChange={e=>setMovementForm(v=>({...v,currency:e.target.value}))}>{currencies.map(c=><option key={c}>{c}</option>)}</select></label>
-          <label>Cuenta<select value={movementForm.account_id} onChange={e=>setMovementForm(v=>({...v,account_id:e.target.value}))}><option value="">Sin asignar</option>{accounts.filter(a=>a.currency===movementForm.currency).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+          {workspaceType === "personal" && <label>Cuenta<select value={movementForm.account_id} onChange={e=>setMovementForm(v=>({...v,account_id:e.target.value}))}><option value="">Sin asignar</option>{accounts.filter(a=>a.currency===movementForm.currency).map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>}
           <label>Fecha<input required type="date" value={movementForm.movement_date} onChange={e=>setMovementForm(v=>({...v,movement_date:e.target.value}))} /></label>
         </div>
         <label>Descripción<input required maxLength={160} value={movementForm.description} onChange={e=>setMovementForm(v=>({...v,description:e.target.value}))} placeholder="Ej. Segundo pago, materiales, transporte" /></label>
