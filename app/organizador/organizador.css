@@ -276,3 +276,14 @@
 .organizer-vera-form-footer>span{font-size:10px;color:var(--muted-foreground,#9d99a3)}
 .organizer-vera-form-footer>div{display:flex;align-items:center;gap:10px}
 @media(max-width:600px){.organizer-vera-toggle{padding:12px}.organizer-vera-panel{padding:0 12px 12px}.organizer-vera-message{max-width:100%}}
+
+
+.organizer-business-operations{display:grid;gap:16px}
+.organizer-business-suppliers,.organizer-business-ledger{display:grid;gap:10px;padding:15px;border:1px solid #343943;border-radius:11px;background:#171A20}
+.organizer-business-suppliers>.organizer-section-heading,.organizer-business-ledger>.organizer-section-heading{margin:0}
+.organizer-business-suppliers>.organizer-section-heading>span{font-size:10px;color:#B99A62;white-space:nowrap}
+.organizer-business-operations .organizer-overview-panel{display:grid;gap:12px;padding:15px;border:1px solid #343943;border-radius:11px;background:#171A20}
+.organizer-business-operations .organizer-overview-kpis{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+.organizer-business-operations .organizer-overview-kpis article small{font-size:10px;color:#A6A8B0}
+.organizer-business-operations .organizer-work-ledger>div>span strong{font-size:11px;color:#ECE9E2}
+@media(max-width:650px){.organizer-business-operations .organizer-calendar-actions{width:100%;justify-content:space-between}.organizer-business-operations .organizer-calendar-actions button{flex:1}.organizer-business-operations .organizer-overview-kpis{grid-template-columns:1fr}}
