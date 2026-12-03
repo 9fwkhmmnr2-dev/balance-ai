@@ -3,18 +3,35 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { getOrganizerLimitMessage } from "@/lib/organizer/limit-messages";
+import { useFinanceRecurringRules } from "@/components/recurring-rules-provider";
 
 type Budget = { id: string; month_start: string; category: string; amount_limit: number; currency: string };
 type Movement = { category: string; amount: number; currency: string; movement_date: string };
 const currencies = ["ARS", "USD", "EUR", "BRL", "UYU", "CLP", "MXN"];
 const suggestedCategories = ["Alimentación", "Vivienda", "Servicios", "Transporte", "Salud", "Educación", "Suscripciones", "Impuestos", "Trabajo", "Otros"];
 const monthKey = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), "01"].join("-");
+const advanceRecurringDate = (value: string, startDate: string, frequency: "weekly" | "biweekly" | "monthly" | "yearly") => {
+  const date = new Date(value + "T12:00:00");
+  if (frequency === "weekly") date.setDate(date.getDate() + 7);
+  if (frequency === "biweekly") date.setDate(date.getDate() + 14);
+  if (frequency === "monthly") {
+    const day = Number(startDate.slice(8, 10));
+    date.setDate(1); date.setMonth(date.getMonth() + 1);
+    date.setDate(Math.min(day, new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate()));
+  }
+  if (frequency === "yearly") {
+    const month = Number(startDate.slice(5, 7)) - 1, day = Number(startDate.slice(8, 10));
+    date.setDate(1); date.setFullYear(date.getFullYear() + 1); date.setMonth(month);
+    date.setDate(Math.min(day, new Date(date.getFullYear(), month + 1, 0).getDate()));
+  }
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
+};
 const money = (amount: number, currency: string) => {
   try { return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount); }
   catch { return amount.toLocaleString("es-AR") + " " + currency; }
 };
 
-export default function OrganizerBudgets({ workspaceId, workspaceType }: { workspaceId: string; workspaceType: "personal" | "business" }) {
+export default function OrganizerBudgets({ workspaceId, workspaceType }: { workspaceId: string; workspaceType: "personal" | "business" }) {\n  const { rules: recurringRules } = useFinanceRecurringRules();
   const [cursor, setCursor] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
@@ -55,7 +72,7 @@ export default function OrganizerBudgets({ workspaceId, workspaceType }: { works
   useEffect(() => { void load(); }, [load]);
 
   const categories = useMemo(() => [...new Set([...suggestedCategories, ...movements.map(item => item.category).filter(Boolean), ...budgets.map(item => item.category)])].sort((a, b) => a.localeCompare(b, "es")), [movements, budgets]);
-  const totals = useMemo(() => budgets.map(budget => {
+  const expectedRecurring = useMemo(() => {\n    if (workspaceType !== "personal") return [];\n    const grouped = new Map<string, { category: string; currency: string; amount: number; occurrences: number }>();\n    for (const rule of recurringRules) {\n      if (!rule.is_active || rule.event_type !== "expense") continue;\n      let due = rule.next_due_date;\n      let guard = 0;\n      while (due < period.start && guard < 1000) { due = advanceRecurringDate(due, rule.start_date, rule.frequency); guard++; }\n      while (due >= period.start && due < period.end && (!rule.end_date || due <= rule.end_date) && guard < 1100) {\n        const key = rule.currency + "|" + rule.category;\n        const item = grouped.get(key) ?? { category: rule.category, currency: rule.currency, amount: 0, occurrences: 0 };\n        item.amount += Number(rule.amount); item.occurrences += 1; grouped.set(key, item);\n        due = advanceRecurringDate(due, rule.start_date, rule.frequency); guard++;\n      }\n    }\n    return Array.from(grouped.values()).sort((a, b) => a.currency.localeCompare(b.currency) || a.category.localeCompare(b.category));\n  }, [recurringRules, period, workspaceType]);\n\n  const totals = useMemo(() => budgets.map(budget => {
     const spent = movements.filter(item => item.category === budget.category && item.currency === budget.currency)
       .reduce((sum, item) => sum + Number(item.amount), 0);
     const limit = Number(budget.amount_limit);
@@ -140,7 +157,7 @@ export default function OrganizerBudgets({ workspaceId, workspaceType }: { works
       </div>
     </form>}
 
-    {error && <p className="organizer-message organizer-error" role="alert">{error}</p>}
+    {workspaceType === "personal" && expectedRecurring.length > 0 && <section style={{ border: "1px solid #383840", borderRadius: 12, padding: 14, marginBottom: 14, background: "#111115" }}>\n      <strong style={{ color: "#e0ca98" }}>Compromisos recurrentes previstos</strong>\n      <p style={{ color: "#9b9ba3", fontSize: 12, margin: "5px 0 10px" }}>Estimación del mes según tus reglas centrales. No se suma a los gastos realizados hasta que se genere el movimiento en su fecha.</p>\n      <div style={{ display: "grid", gap: 7 }}>{expectedRecurring.map(item => <div key={item.currency + item.category} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}><span>{item.category} · {item.occurrences} {item.occurrences === 1 ? "vencimiento" : "vencimientos"}</span><strong>{money(item.amount, item.currency)}</strong></div>)}</div>\n    </section>}\n    {error && <p className="organizer-message organizer-error" role="alert">{error}</p>}
     {notice && <p className="organizer-message organizer-success" role="status">{notice}</p>}
     {loading ? <div className="organizer-state">Actualizando presupuestos…</div> : totals.length ? <div className="organizer-budget-list">
       {totals.map(item => {
