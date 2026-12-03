@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import CurrencyPicker from "./currency-picker";
+import CurrencyQuotesView from "./currency-quotes-view";
 import { useProfileCurrency } from "../lib/use-profile-currency";
 
 const comparisonSources = [
@@ -56,10 +57,14 @@ function formatDate(value: string): string {
 
 export default function CurrencyConverterView() {
   const [mode, setMode] = useState<"quick" | "advanced">("quick");
+  const [activeSection, setActiveSection] = useState<"converter" | "quotes">("converter");
   const [amount, setAmount] = useState("1000");
   const [from, setFrom] = useState("ARS");
   const profileCurrency = useProfileCurrency();
   useEffect(() => { setFrom(profileCurrency); }, [profileCurrency]);
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("section") === "cotizaciones") setActiveSection("quotes");
+  }, []);
   const [to, setTo] = useState("USD");
   const [usdSource, setUsdSource] = useState<"oficial" | "mep" | "blue">("oficial");
   const [selectedSources, setSelectedSources] = useState<string[]>(["oficial", "mep", "blue"]);
@@ -233,11 +238,17 @@ export default function CurrencyConverterView() {
         <header className="converter-heading">
           <div>
             <p className="eyebrow">HERRAMIENTAS FINANCIERAS</p>
-            <h1>Conversor de monedas</h1>
-            <p>Consultá equivalencias y compará distintas cotizaciones.</p>
+            <h1>{activeSection === "converter" ? "Conversor de monedas" : "Cotizaciones"}</h1>
+            <p>{activeSection === "converter" ? "Convertí importes y compará referencias de cambio." : "Seguimiento diario de monedas y sus variaciones recientes."}</p>
           </div>
         </header>
 
+        <div className="currency-tool-tabs" role="tablist" aria-label="Secciones del conversor">
+          <button type="button" role="tab" aria-selected={activeSection === "converter"} className={activeSection === "converter" ? "active" : ""} onClick={() => setActiveSection("converter")}>Conversor</button>
+          <button type="button" role="tab" aria-selected={activeSection === "quotes"} className={activeSection === "quotes" ? "active" : ""} onClick={() => setActiveSection("quotes")}>Cotizaciones</button>
+        </div>
+        {activeSection === "converter" ? (
+          <>
         <div className="converter-mode-switch" role="tablist" aria-label="Modalidad de conversión">
           <button type="button" role="tab" aria-selected={mode === "quick"} className={mode === "quick" ? "selected" : ""} onClick={() => setMode("quick")}>
             <span aria-hidden="true">⇄</span>
@@ -374,6 +385,10 @@ export default function CurrencyConverterView() {
           </section>
         )}
 
+          </>
+        ) : (
+          <CurrencyQuotesView />
+        )}
         <p className="converter-disclaimer">Las conversiones son informativas y no modifican los saldos de tus cuentas ni registran movimientos. Las cotizaciones pueden variar según la fuente y el momento de consulta.</p>
       </main>
     </div>
