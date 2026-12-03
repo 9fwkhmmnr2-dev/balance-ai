@@ -1,4 +1,11 @@
 .organizer-page{min-height:100vh;background:#0D0F13;color:#F3F1ED}
+.organizer-page .mobile-menu{background:#111318;border-color:#343943}
+.organizer-page .mobile-brand{color:#F3F1ED}
+.organizer-page .mobile-brand span{color:#C6A86D}
+.organizer-page .mobile-menu-button{background:#20232A;border-color:#424751;color:#D6BE91}
+.organizer-page .mobile-menu-panel{background:#111318}
+.organizer-page .mobile-nav-item{color:#C7C8CE}
+.organizer-page .mobile-nav-item.active{background:#28231C;color:#E2C990}
 .organizer-main{width:min(1120px,100%);margin:0 auto;padding:34px 24px 64px}
 .organizer-page-heading{margin-bottom:26px}
 .organizer-eyebrow{color:#B99A62;font-size:10px;font-weight:800;letter-spacing:1.7px;margin-bottom:9px}
