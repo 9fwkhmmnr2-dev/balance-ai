@@ -472,8 +472,9 @@ export async function POST(request: Request) {
     // asistencia de IA y el intercambio de información entre módulos.
     let followUps: NonNullable<VeraFinancialContext["followUps"]> = [];
     let trackingNotifications: NonNullable<VeraFinancialContext["notifications"]> = [];
+    let centralRecurringRules: NonNullable<VeraFinancialContext["recurringRules"]> = [];
     if (preferenceRow?.ai_assistance_consent === true && preferenceRow?.cross_module_data_consent === true) {
-      const [followUpsResult, notificationsResult] = await Promise.all([
+      const [followUpsResult, notificationsResult, recurringRulesResult] = await Promise.all([
         supabase.from("finance_followups")
           .select("title, description, status, priority, due_at, source_module")
           .eq("user_id", authData.user.id)
@@ -486,10 +487,17 @@ export async function POST(request: Request) {
           .eq("status", "unread")
           .order("created_at", { ascending: false })
           .limit(10),
+        supabase.from("finance_recurring_rules")
+          .select("title, event_type, amount, currency, category, frequency, next_due_date, end_date")
+          .eq("user_id", authData.user.id)
+          .eq("is_active", true)
+          .order("next_due_date", { ascending: true })
+          .limit(100),
       ]);
       const missingTableCodes = ["42P01", "PGRST205"];
       if (followUpsResult.error && !missingTableCodes.includes(followUpsResult.error.code || "")) throw followUpsResult.error;
       if (notificationsResult.error && !missingTableCodes.includes(notificationsResult.error.code || "")) throw notificationsResult.error;
+      if (recurringRulesResult.error && !missingTableCodes.includes(recurringRulesResult.error.code || "")) throw recurringRulesResult.error;
       if (!followUpsResult.error) {
         followUps = (followUpsResult.data ?? []).map((item) => ({
           title: item.title,
@@ -509,6 +517,18 @@ export async function POST(request: Request) {
           status: "unread" as const,
           sourceModule: item.source_module,
           createdAt: item.created_at,
+        }));
+      }
+      if (!recurringRulesResult.error) {
+        centralRecurringRules = (recurringRulesResult.data ?? []).map((item) => ({
+          title: item.title,
+          eventType: item.event_type as "income" | "expense",
+          amount: Number(item.amount),
+          currency: item.currency,
+          category: item.category,
+          frequency: item.frequency,
+          nextDueDate: item.next_due_date,
+          endDate: item.end_date,
         }));
       }
     }
@@ -677,6 +697,7 @@ export async function POST(request: Request) {
       transfers: transferContext,
       ...(followUps.length ? { followUps } : {}),
       ...(trackingNotifications.length ? { notifications: trackingNotifications } : {}),
+      ...(centralRecurringRules.length ? { recurringRules: centralRecurringRules } : {}),
       ...(goalContext ? { goals: goalContext.map((goal) => {
         const rate = contextCurrencyConversion.rates[goal.currency];
         return {
