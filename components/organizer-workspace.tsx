@@ -178,7 +178,7 @@ export default function OrganizerWorkspace() {
       </div>
       {activeWorkspace?.workspace_type === "business" && <p className="organizer-workspace-context">Estás trabajando en <strong>{activeWorkspace.name}</strong>. Los movimientos y compromisos de Personal no se incluyen en este espacio.</p>}
       {!canCreateBusinessWorkspace && <small className="organizer-workspace-limit">Free incluye un espacio empresarial. Plus permite crear espacios adicionales.</small>}
-      <small className="organizer-workspace-limit">{isPlus ? "Plus: espacios, clientes, proyectos, presupuestos y reglas sin estos límites." : "Free: 1 espacio empresarial, 5 clientes activos, 3 proyectos activos, 5 proveedores activos, 3 presupuestos por mes y 3 reglas recurrentes activas."}</small>
+      <small className="organizer-workspace-limit">{isPlus ? "Plus: espacios, clientes, proyectos, proveedores, presupuestos y reglas sin estos límites." : "Free: 1 espacio empresarial, 5 clientes activos, 3 proyectos activos, 5 proveedores activos, 3 presupuestos por mes y 3 reglas recurrentes activas."}</small>
       {showWorkspaceForm && <form className="organizer-workspace-form" onSubmit={createBusinessWorkspace}>
         <label>Nombre del espacio<input required maxLength={100} value={workspaceForm.name} onChange={event => setWorkspaceForm(current => ({ ...current, name: event.target.value }))} placeholder="Ej. Estudio creativo, Mi emprendimiento" /></label>
         <div className="organizer-form-grid">
