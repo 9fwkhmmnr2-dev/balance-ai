@@ -251,3 +251,28 @@
 .organizer-workspace-context strong{color:#d9c49e}
 .organizer-workspace-form{display:flex;flex-direction:column;gap:12px;padding:14px;border:1px solid rgba(255,255,255,.09);border-radius:13px;background:rgba(0,0,0,.18)}
 @media(max-width:600px){.organizer-workspace-switcher{padding:14px}.organizer-workspace-switcher-heading{flex-direction:column}.organizer-workspace-switcher-controls{align-items:stretch;flex-direction:column}.organizer-workspace-switcher-controls>*{width:100%}}
+
+
+/* VERA Organizer contextual assistant */
+.organizer-vera-assistant{border:1px solid rgba(143,116,208,.28);border-radius:18px;overflow:hidden;background:linear-gradient(145deg,rgba(108,76,163,.12),rgba(255,255,255,.018))}
+.organizer-vera-toggle{display:flex;align-items:center;gap:12px;width:100%;padding:14px 16px;border:0;background:transparent;color:inherit;text-align:left;cursor:pointer}
+.organizer-vera-mark{display:grid;place-items:center;width:38px;height:38px;flex:0 0 38px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#b29ae9,#6d4eb2 62%,#35254f);color:#fff;font-weight:700;box-shadow:0 0 22px rgba(140,104,208,.22)}
+.organizer-vera-toggle-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.organizer-vera-toggle-copy strong{font-size:13px;letter-spacing:.07em;color:#d9c9fa}
+.organizer-vera-toggle-copy small{font-size:11px;color:var(--muted-foreground,#a19aa9);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.organizer-vera-toggle-action{font-size:12px;color:#c9b5f0}
+.organizer-vera-panel{display:flex;flex-direction:column;gap:12px;padding:0 16px 16px}
+.organizer-vera-intro strong{font-size:14px;color:var(--foreground,#f4f0e8)}
+.organizer-vera-intro p,.organizer-vera-footnote{margin:4px 0 0;color:var(--muted-foreground,#9d99a3);font-size:11px;line-height:1.5}
+.organizer-vera-messages{display:flex;max-height:340px;min-height:88px;flex-direction:column;gap:9px;overflow:auto;padding:10px;border:1px solid rgba(255,255,255,.07);border-radius:13px;background:rgba(0,0,0,.18)}
+.organizer-vera-empty{align-self:center;margin:auto;color:var(--muted-foreground,#9d99a3);font-size:12px;text-align:center;line-height:1.55}
+.organizer-vera-message{max-width:92%;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.055)}
+.organizer-vera-message.user{align-self:flex-end;background:rgba(125,94,184,.2)}
+.organizer-vera-message span{font-size:10px;font-weight:700;letter-spacing:.04em;color:#cbb8ed}
+.organizer-vera-message p{margin:5px 0 0;color:var(--foreground,#f4f0e8);font-size:13px;line-height:1.55;white-space:pre-wrap}
+.organizer-vera-form{display:flex;flex-direction:column;gap:8px}
+.organizer-vera-form textarea{width:100%;resize:vertical;min-height:64px;border:1px solid rgba(255,255,255,.12);border-radius:11px;background:#121217;color:#f4f0e8;padding:11px 12px;font:inherit;font-size:13px}
+.organizer-vera-form-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.organizer-vera-form-footer>span{font-size:10px;color:var(--muted-foreground,#9d99a3)}
+.organizer-vera-form-footer>div{display:flex;align-items:center;gap:10px}
+@media(max-width:600px){.organizer-vera-toggle{padding:12px}.organizer-vera-panel{padding:0 12px 12px}.organizer-vera-message{max-width:100%}}
