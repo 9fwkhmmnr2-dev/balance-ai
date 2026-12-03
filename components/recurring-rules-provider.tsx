@@ -19,6 +19,7 @@ export type FinanceRecurringRule = {
   source_id: string | null;
   notes: string | null;
   is_active: boolean;
+  account_id: string | null;
 };
 
 type RecurringRulesContextValue = {
@@ -37,7 +38,7 @@ export function RecurringRulesProvider({ children }: { children: ReactNode }) {
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { setRules([]); setLoading(false); return; }
     const { data, error } = await supabase.from("finance_recurring_rules")
-      .select("id,user_id,title,event_type,amount,currency,category,frequency,start_date,next_due_date,end_date,source_type,source_id,notes,is_active")
+      .select("id,user_id,title,event_type,amount,currency,category,frequency,start_date,next_due_date,end_date,source_type,source_id,notes,is_active,account_id")
       .eq("user_id", auth.user.id).order("next_due_date", { ascending: true }).limit(1000);
     if (!error) setRules((data ?? []) as FinanceRecurringRule[]);
     setLoading(false);
