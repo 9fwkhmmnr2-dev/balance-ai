@@ -115,6 +115,16 @@ export type VeraFinancialContext = {
     sourceModule: string | null;
     createdAt: string;
   }>;
+  recurringRules?: Array<{
+    title: string;
+    eventType: "income" | "expense";
+    amount: number;
+    currency: string;
+    category: string;
+    frequency: string;
+    nextDueDate: string;
+    endDate: string | null;
+  }>;
   organizer?: {
     workspace: { name: string; type: "personal" | "business"; businessProfile: "freelancer" | "venture" | "company" | null; description: string | null };
     asOfDate: string;
