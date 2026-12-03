@@ -25,6 +25,9 @@ export default function OrganizerBusinessAccounts({ workspaceId }: { workspaceId
   const [kind, setKind] = useState<"receivable" | "payable">("receivable");
   const [showForm, setShowForm] = useState(false);
   const [paying, setPaying] = useState<Account | null>(null);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+  const [expandedHistory, setExpandedHistory] = useState<string | null>(null);
+  const [editForm, setEditForm] = useState({ title: "", reference: "", category: "", due_date: "", notes: "" });
   const [form, setForm] = useState({ title: "", reference: "", amount: "", currency: "ARS", issue_date: today(), due_date: today(), category: "General", client: "", supplier: "", project: "", notes: "" });
   const [paymentForm, setPaymentForm] = useState({ amount: "", payment_date: today(), notes: "" });
   const [loading, setLoading] = useState(true);
@@ -89,6 +92,43 @@ export default function OrganizerBusinessAccounts({ workspaceId }: { workspaceId
     await load(); setSaving(false);
   };
 
+  const startEdit=(account:Account)=>{setEditingAccount(account);setEditForm({title:account.title,reference:account.reference??"",category:account.category,due_date:account.due_date,notes:account.notes??""});setPaying(null);setError("");setNotice("");};
+  const saveEdit=async(e:FormEvent<HTMLFormElement>)=>{
+    e.preventDefault();if(!editingAccount)return;setSaving(true);setError("");setNotice("");
+    if(!editForm.title.trim()){setError("El concepto es obligatorio.");setSaving(false);return;}
+    if(editForm.due_date<editingAccount.issue_date){setError("El vencimiento no puede ser anterior a la emisión.");setSaving(false);return;}
+    const {data:auth}=await supabase.auth.getUser();
+    if(!auth.user){setError("Tu sesión venció. Volvé a iniciar sesión.");setSaving(false);return;}
+    const {error:updateError}=await supabase.from("finance_organizer_business_accounts").update({
+      title:editForm.title.trim(),reference:editForm.reference.trim()||null,category:editForm.category.trim()||"General",due_date:editForm.due_date,notes:editForm.notes.trim()||null,updated_at:new Date().toISOString()
+    }).eq("id",editingAccount.id).eq("user_id",auth.user.id).eq("workspace_id",workspaceId).eq("status","open");
+    if(updateError){setError("No pudimos actualizar el registro. "+updateError.message);setSaving(false);return;}
+    if(editingAccount.calendar_event_id){
+      const {error:calendarUpdateError}=await supabase.from("finance_organizer_calendar_events").update({
+        title:(editingAccount.account_type==="receivable"?"Cobro: ":"Pago: ")+editForm.title.trim(),category:editForm.category.trim()||"General",due_date:editForm.due_date,
+        notes:"Vinculado al seguimiento de cuentas empresariales. No crea un movimiento automáticamente."
+      }).eq("id",editingAccount.calendar_event_id).eq("workspace_id",workspaceId);
+      if(calendarUpdateError)setNotice("Cuenta actualizada, pero no se pudo actualizar su recordatorio en Calendario.");
+      else setNotice("Cuenta y recordatorio actualizados.");
+    }else setNotice("Cuenta actualizada.");
+    setEditingAccount(null);await load();setSaving(false);
+  };
+  const voidAccount=async(account:Account)=>{
+    const hasPayments=payments.some(payment=>payment.account_id===account.id);
+    if(hasPayments){setError("Este registro ya tiene pagos asociados. Para conservar el historial, no se puede anular desde acá.");return;}
+    if(!window.confirm("¿Anular este registro? Se conservará en la base de datos y dejará de figurar como pendiente."))return;
+    setSaving(true);setError("");setNotice("");
+    const {data:auth}=await supabase.auth.getUser();
+    if(!auth.user){setError("Tu sesión venció. Volvé a iniciar sesión.");setSaving(false);return;}
+    const {error:voidError}=await supabase.from("finance_organizer_business_accounts").update({status:"void",updated_at:new Date().toISOString()}).eq("id",account.id).eq("user_id",auth.user.id).eq("workspace_id",workspaceId).eq("status","open");
+    if(voidError)setError("No pudimos anular el registro. "+voidError.message);
+    else{
+      if(account.calendar_event_id)await supabase.from("finance_organizer_calendar_events").update({status:"cancelled"}).eq("id",account.calendar_event_id).eq("workspace_id",workspaceId);
+      setNotice("Registro anulado. Se conservó el historial y se canceló su recordatorio vinculado.");await load();
+    }
+    setSaving(false);
+  };
+
   const addPayment=async(e:FormEvent<HTMLFormElement>)=>{
     e.preventDefault(); if(!paying)return; setSaving(true);setError("");setNotice("");
     const amount=Number(paymentForm.amount);
@@ -128,6 +168,17 @@ export default function OrganizerBusinessAccounts({ workspaceId }: { workspaceId
       <label>Notas (opcional)<textarea rows={2} value={form.notes} onChange={e=>setForm(v=>({...v,notes:e.target.value}))}/></label>
       <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={()=>setShowForm(false)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving?"Guardando…":"Guardar registro"}</button></div>
     </form>}
+    {editingAccount&&<form className="organizer-calendar-form" onSubmit={saveEdit}>
+      <div className="organizer-calendar-form-heading"><strong>Editar registro</strong><span>El importe original y la moneda quedan bloqueados para preservar los pagos ya registrados.</span></div>
+      <div className="organizer-form-grid">
+        <label>Concepto<input required maxLength={160} value={editForm.title} onChange={e=>setEditForm(v=>({...v,title:e.target.value}))}/></label>
+        <label>Referencia<input maxLength={80} value={editForm.reference} onChange={e=>setEditForm(v=>({...v,reference:e.target.value}))}/></label>
+        <label>Categoría<input maxLength={80} value={editForm.category} onChange={e=>setEditForm(v=>({...v,category:e.target.value}))}/></label>
+        <label>Vencimiento<input required type="date" min={editingAccount.issue_date} value={editForm.due_date} onChange={e=>setEditForm(v=>({...v,due_date:e.target.value}))}/></label>
+      </div>
+      <label>Notas<textarea rows={2} value={editForm.notes} onChange={e=>setEditForm(v=>({...v,notes:e.target.value}))}/></label>
+      <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={()=>setEditingAccount(null)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving?"Guardando…":"Guardar cambios"}</button></div>
+    </form>}
     {paying&&<form className="organizer-calendar-form" onSubmit={addPayment}>
       <div className="organizer-calendar-form-heading"><strong>Registrar pago o cobro parcial</strong><span>{paying.title} · Pendiente: {money(Math.max(0,Number(paying.amount)-(paidByAccount.get(paying.id)??0)),paying.currency)}</span></div>
       <div className="organizer-form-grid"><label>Importe recibido o pagado<input required type="number" min="0.01" step="0.01" value={paymentForm.amount} onChange={e=>setPaymentForm(v=>({...v,amount:e.target.value}))}/></label><label>Fecha<input required type="date" value={paymentForm.payment_date} onChange={e=>setPaymentForm(v=>({...v,payment_date:e.target.value}))}/></label></div>
@@ -146,7 +197,11 @@ export default function OrganizerBusinessAccounts({ workspaceId }: { workspaceId
         const counterparty=a.organizer_client_id?clientNames.get(a.organizer_client_id):a.organizer_supplier_id?supplierNames.get(a.organizer_supplier_id):null;
         return <div key={a.id}><span><strong>{a.title}</strong><small>{counterparty?counterparty+" · ":""}{a.organizer_project_id?(projectNames.get(a.organizer_project_id)??"Proyecto")+" · ":""}Vence {new Date(a.due_date+"T12:00:00").toLocaleDateString("es-AR")} · {a.reference??"Sin referencia"} · {status}{paid>0?" · Abonado: "+money(paid,a.currency):""}</small><small>Original: {money(Number(a.amount),a.currency)} · Pendiente: {money(remaining,a.currency)}</small></span>
           {remaining>0&&<button type="button" className="organizer-text-button" onClick={()=>{setPaying(a);setPaymentForm({amount:"",payment_date:today(),notes:""});}}>Registrar pago</button>}
+          <button type="button" className="organizer-text-button" onClick={()=>startEdit(a)}>Editar</button>
+          <button type="button" className="organizer-text-button" disabled={saving} onClick={()=>void voidAccount(a)}>Anular</button>
+          <button type="button" className="organizer-text-button" onClick={()=>setExpandedHistory(current=>current===a.id?null:a.id)}>{expandedHistory===a.id?"Ocultar historial":"Historial ("+payments.filter(p=>p.account_id===a.id).length+")"}</button>
         </div>;
+        {expandedHistory===a.id&&<div className="organizer-account-payment-history"><strong>Historial de pagos</strong>{payments.filter(p=>p.account_id===a.id).length?payments.filter(p=>p.account_id===a.id).map(payment=><div key={payment.id}><span>{new Date(payment.payment_date+"T12:00:00").toLocaleDateString("es-AR")}{payment.notes?" · "+payment.notes:""}</span><strong>{money(Number(payment.amount),a.currency)}</strong></div>):<p className="organizer-overview-empty">Todavía no hay pagos registrados.</p>}</div>}
       })}</div>:<p className="organizer-overview-empty">No hay registros activos en esta sección.</p>}
     </section>)}
     <p className="organizer-calendar-footnote">El seguimiento de pagos parciales no crea ingresos ni gastos en Operaciones empresariales. Para reflejar dinero efectivamente recibido o pagado, registrá el movimiento por separado y así evitamos duplicaciones.</p>
