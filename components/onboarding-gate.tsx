@@ -474,16 +474,6 @@ export default function OnboardingGate({
       } finally { setSaving(false); }
       return;
     }
-    if (step === 6) {
-      setSaving(true);
-      try {
-        const { error: statusError } = await supabase.from("finance_recurring_rule_settings").upsert({ user_id: userId, setup_status: "none", updated_at: new Date().toISOString() }, { onConflict: "user_id" });
-        if (statusError) throw statusError;
-        await finish();
-      } catch { setError("No pudimos guardar que no tenés reglas recurrentes."); }
-      finally { setSaving(false); }
-      return;
-    }
     if (step === 0) {
       setFrequency("none");
       setIncome("");
@@ -697,7 +687,6 @@ export default function OnboardingGate({
           <button type="button" className="onboarding-submit" disabled={saving} onClick={next}>{saving ? "Guardando..." : step === 5 ? "Guardar preferencias y continuar" : step === 6 ? "Finalizar configuración" : "Guardar y continuar"}</button>
         </div>
         {step < 5 && <button type="button" className="onboarding-skip" disabled={saving} onClick={skipStep}>Completar esta etapa más tarde</button>}
-        {step === 6 && <button type="button" className="onboarding-skip" disabled={saving} onClick={skipStep}>No tengo reglas recurrentes</button>}
         {mode === "edit" && <a className="onboarding-skip" href="/perfil">Volver al perfil</a>}
         <p className="onboarding-privacy">Tus datos son privados, podés modificarlos y eliminar compromisos cuando quieras.</p>
       </section>
