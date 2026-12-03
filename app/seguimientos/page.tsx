@@ -12,6 +12,7 @@ type Account = { id: string; name: string; currency: string; is_archived: boolea
 type Goal = { id: string; title: string; target_amount: number; currency: string; status: string; target_date: string | null };
 type Contribution = { goal_id: string; amount: number; contributed_at: string };
 type Notification = { id: string; title: string; body: string; severity: string; status: string; source_module: string | null; created_at: string };
+type NotificationPreferences = { in_app_enabled: boolean; module_preferences: Record<string, boolean> };
 type Period = "month" | "quarter" | "semester" | "year" | "all";
 type Tab = "overview" | "activity" | "goals" | "notifications";
 
@@ -43,6 +44,7 @@ function TrackingContent() {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [contributions, setContributions] = useState<Contribution[]>([]);
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [notificationPreferences, setNotificationPreferences] = useState<NotificationPreferences>({ in_app_enabled: true, module_preferences: { objectives: true, accounts: true, movements: true, savings: true, operations: true, algorithm: true, system: true } });
   const [currency, setCurrency] = useState("ARS");
   const [currencies, setCurrencies] = useState<string[]>(["ARS"]);
   const [period, setPeriod] = useState<Period>("semester");
@@ -85,6 +87,11 @@ function TrackingContent() {
       const { data: sessionData } = await supabase.auth.getSession();
       const token = sessionData.session?.access_token;
       if (token) {
+        const preferenceResponse = await fetch("/api/finance/notification-preferences", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+        if (preferenceResponse.ok) {
+          const preferencePayload = await preferenceResponse.json() as { preferences?: NotificationPreferences };
+          if (preferencePayload.preferences) setNotificationPreferences({ in_app_enabled: preferencePayload.preferences.in_app_enabled, module_preferences: { objectives: true, accounts: true, movements: true, savings: true, operations: true, algorithm: true, system: true, ...(preferencePayload.preferences.module_preferences ?? {}) } });
+        }
         const entitlementResponse = await fetch("/api/vera/entitlement", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
         if (entitlementResponse.ok) {
           const entitlement = await entitlementResponse.json() as { isPlus?: boolean };
@@ -144,8 +151,21 @@ function TrackingContent() {
     return totals;
   }, [contributions]);
   const currencyGoals = goals.filter(goal => goal.currency === currency);
-  const unreadCount = notifications.filter(n => n.status === "unread").length;
-  const visibleNotifications = notifications.filter(n => notificationFilter === "all" || n.status === notificationFilter);
+  const notificationModuleKey = (source: string | null) => {
+    const value = (source ?? "system").toLocaleLowerCase();
+    if (value.includes("goal") || value.includes("objet")) return "objectives";
+    if (value.includes("account") || value.includes("cuenta")) return "accounts";
+    if (value.includes("movement") || value.includes("movim")) return "movements";
+    if (value.includes("saving") || value.includes("ahorro")) return "savings";
+    if (value.includes("operation") || value.includes("operac")) return "operations";
+    if (value.includes("algorithm") || value.includes("algorit")) return "algorithm";
+    return "system";
+  };
+  const enabledNotifications = notificationPreferences.in_app_enabled
+    ? notifications.filter(n => notificationPreferences.module_preferences[notificationModuleKey(n.source_module)] !== false)
+    : [];
+  const unreadCount = enabledNotifications.filter(n => n.status === "unread").length;
+  const visibleNotifications = enabledNotifications.filter(n => notificationFilter === "all" || n.status === notificationFilter);
   const repeatedSmall = useMemo(() => {
     const groups = new Map<string, { count: number; total: number }>();
     expenseRows.forEach(m => {
@@ -228,7 +248,7 @@ function TrackingContent() {
 
     {tab === "goals" && <section style={panel}><h2 style={{ fontSize: 18, marginTop: 0 }}>Evolución de objetivos</h2>{currencyGoals.length === 0 ? <p style={muted}>No hay objetivos activos o pausados registrados en {currency}.</p> : currencyGoals.map(goal => { const saved = contributionTotals.get(goal.id) ?? 0; const target = Number(goal.target_amount) || 0; const progress = target > 0 ? Math.min(100, saved / target * 100) : 0; return <article key={goal.id} style={{ padding: "14px 0", borderBottom: "1px solid #292930" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><strong>{goal.title}</strong><small style={muted}>{goal.status}</small></div><div style={{ height: 8, background: "#292930", borderRadius: 8, margin: "12px 0 8px", overflow: "hidden" }}><div style={{ width: `${progress}%`, height: "100%", background: gold }} /></div><div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}><span>{formatMoney(saved, currency)} aportados</span><strong>{formatMoney(target, currency)}</strong></div><small style={muted}>{progress.toFixed(1)}% del objetivo{goal.target_date ? ` · fecha objetivo ${new Date(goal.target_date + "T12:00:00").toLocaleDateString("es-AR")}` : ""}</small></article>; })}</section>}
 
-    {tab === "notifications" && <section style={panel}><div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}><div><h2 style={{ fontSize: 18, margin: 0 }}>Centro de notificaciones</h2><p style={muted}>{unreadCount} sin leer · avisos generados por los módulos de FINANCE.TRACK</p></div><button style={button} onClick={() => void load()}>Actualizar</button></div><div style={{ display: "flex", gap: 7, flexWrap: "wrap", margin: "16px 0" }}>{[{value:"all",label:"Todas"},{value:"unread",label:"Sin leer"},{value:"read",label:"Leídas"},{value:"archived",label:"Archivadas"}].map(x => <button key={x.value} onClick={() => setNotificationFilter(x.value)} style={{ ...button, borderColor: notificationFilter === x.value ? gold : "#383840" }}>{x.label}</button>)}</div>{visibleNotifications.length === 0 ? <p style={muted}>No hay notificaciones en esta categoría.</p> : visibleNotifications.map(item => <article key={item.id} style={{ borderTop: "1px solid #303038", padding: "14px 0" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}><strong>{item.title}</strong><small style={muted}>{new Date(item.created_at).toLocaleString("es-AR")}</small></div><p style={{ color: "#c5c3c8", lineHeight: 1.5 }}>{item.body}</p><small style={{ color: gold }}>{item.source_module || "FINANCE.TRACK"} · {item.severity}</small><div style={{ display: "flex", gap: 8, marginTop: 12 }}>{item.status !== "read" && <button style={button} onClick={() => void updateNotification(item.id, "read")}>Marcar leída</button>}{item.status !== "archived" && <button style={button} onClick={() => void updateNotification(item.id, "archived")}>Archivar</button>}</div></article>)}</section>}
+    {tab === "notifications" && <section style={panel}><div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}><div><h2 style={{ fontSize: 18, margin: 0 }}>Centro de notificaciones</h2><p style={muted}>{unreadCount} sin leer · avisos generados por los módulos de FINANCE.TRACK</p></div><button style={button} onClick={() => void load()}>Actualizar</button></div>{!notificationPreferences.in_app_enabled && <p style={muted}>Las notificaciones dentro de la app están desactivadas. Podés volver a activarlas desde <a href="/configuracion" style={{ color: gold }}>Configuración</a>.</p>}<div style={{ display: "flex", gap: 7, flexWrap: "wrap", margin: "16px 0" }}>{[{value:"all",label:"Todas"},{value:"unread",label:"Sin leer"},{value:"read",label:"Leídas"},{value:"archived",label:"Archivadas"}].map(x => <button key={x.value} onClick={() => setNotificationFilter(x.value)} style={{ ...button, borderColor: notificationFilter === x.value ? gold : "#383840" }}>{x.label}</button>)}</div>{visibleNotifications.length === 0 ? <p style={muted}>No hay notificaciones en esta categoría.</p> : visibleNotifications.map(item => <article key={item.id} style={{ borderTop: "1px solid #303038", padding: "14px 0" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}><strong>{item.title}</strong><small style={muted}>{new Date(item.created_at).toLocaleString("es-AR")}</small></div><p style={{ color: "#c5c3c8", lineHeight: 1.5 }}>{item.body}</p><small style={{ color: gold }}>{item.source_module || "FINANCE.TRACK"} · {item.severity}</small><div style={{ display: "flex", gap: 8, marginTop: 12 }}>{item.status !== "read" && <button style={button} onClick={() => void updateNotification(item.id, "read")}>Marcar leída</button>}{item.status !== "archived" && <button style={button} onClick={() => void updateNotification(item.id, "archived")}>Archivar</button>}</div></article>)}</section>}
 
     <p style={{ ...muted, fontSize: 12, marginTop: 18 }}>Los períodos sin movimientos no se completan con estimaciones. Las métricas reflejan únicamente información registrada. {isPlus ? "FINANCE PLUS: análisis avanzados disponibles en VERA Copilot." : "FINANCE PLUS amplía este resumen con análisis y proyecciones avanzadas."}</p>
   </div>;
