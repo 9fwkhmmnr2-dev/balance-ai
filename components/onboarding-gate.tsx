@@ -6,6 +6,7 @@ import { supabase } from "../lib/supabase";
 import { parseLocalizedAmount } from "../lib/parse-localized-amount";
 import CurrencyPicker from "./currency-picker";
 import FinanceTrackLoader from "./finance-track-loader";
+import RecurringRulesPanel from "./recurring-rules-panel";
 
 type Frequency = "monthly" | "biweekly" | "weekly" | "daily" | "variable" | "none";
 type Commitment = {
@@ -28,7 +29,8 @@ const steps = [
   { title: "Otros compromisos", description: "Sumá cuotas, deudas, suscripciones y obligaciones." },
   { title: "Reserva protegida", description: "Definí cuánto querés mantener reservado." },
   { title: "Revisión", description: "Revisá tu información antes de terminar." },
-  { title: "Preferencias", description: "Personalizá cómo VERA organiza sus análisis y recomendaciones." }
+  { title: "Preferencias", description: "Personalizá cómo VERA organiza sus análisis y recomendaciones." },
+  { title: "Reglas recurrentes", description: "Configurá tus ingresos y gastos periódicos una sola vez para compartirlos entre los módulos." }
 ];
 
 const essentialCategories = [
@@ -421,6 +423,13 @@ export default function OnboardingGate({
       if (step === 3) await saveReserve();
       if (step === 5) {
         await savePreferences();
+        setStep(6);
+        return;
+      }
+      if (step === 6) {
+        const { data: settings, error: settingsError } = await supabase.from("finance_recurring_rule_settings").select("setup_status").eq("user_id", userId).maybeSingle();
+        if (settingsError) throw settingsError;
+        if (!settings || settings.setup_status === "pending") throw new Error("Elegí cargar tus reglas recurrentes o indicá que no tenés ninguna.");
         await finish();
         return;
       }
@@ -459,12 +468,20 @@ export default function OnboardingGate({
       setSaving(true);
       try {
         await savePreferences();
-        await finish();
+        setStep(6);
       } catch {
         setError("No pudimos guardar tus preferencias. Intentá nuevamente.");
-      } finally {
-        setSaving(false);
-      }
+      } finally { setSaving(false); }
+      return;
+    }
+    if (step === 6) {
+      setSaving(true);
+      try {
+        const { error: statusError } = await supabase.from("finance_recurring_rule_settings").upsert({ user_id: userId, setup_status: "none", updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+        if (statusError) throw statusError;
+        await finish();
+      } catch { setError("No pudimos guardar que no tenés reglas recurrentes."); }
+      finally { setSaving(false); }
       return;
     }
     if (step === 0) {
@@ -673,12 +690,14 @@ export default function OnboardingGate({
           </div>
         )}
 
+        {step === 6 && <RecurringRulesPanel compact />}
         {error && <p className="onboarding-error" role="alert">{error}</p>}
         <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
           <button type="button" className="onboarding-skip" disabled={saving || step === 0} onClick={() => { setError(""); setStep((current) => current - 1); }}>Anterior</button>
-          <button type="button" className="onboarding-submit" disabled={saving} onClick={next}>{saving ? "Guardando..." : step === 5 ? "Guardar preferencias y finalizar" : "Guardar y continuar"}</button>
+          <button type="button" className="onboarding-submit" disabled={saving} onClick={next}>{saving ? "Guardando..." : step === 5 ? "Guardar preferencias y continuar" : step === 6 ? "Finalizar configuración" : "Guardar y continuar"}</button>
         </div>
         {step < 5 && <button type="button" className="onboarding-skip" disabled={saving} onClick={skipStep}>Completar esta etapa más tarde</button>}
+        {step === 6 && <button type="button" className="onboarding-skip" disabled={saving} onClick={skipStep}>No tengo reglas recurrentes</button>}
         {mode === "edit" && <a className="onboarding-skip" href="/perfil">Volver al perfil</a>}
         <p className="onboarding-privacy">Tus datos son privados, podés modificarlos y eliminar compromisos cuando quieras.</p>
       </section>
