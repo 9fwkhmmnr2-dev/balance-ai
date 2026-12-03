@@ -38,6 +38,6 @@ $$;
 
 select cron.schedule(
   'delete-expired-read-finance-notifications',
-  '*/15 * * * *',
+  '* * * * *',
   'select public.delete_expired_read_finance_notifications();'
 );
