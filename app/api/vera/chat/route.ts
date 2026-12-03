@@ -219,6 +219,7 @@ export async function POST(request: Request) {
     if (!isMessages(input.messages) || !isPeriod(input.period)) {
       return NextResponse.json({ error: "La conversación no tiene un formato válido." }, { status: 400 });
     }
+    const validatedMessages = input.messages as VeraMessage[];
 
     // Verificamos la conexión antes de leer o guardar memoria financiera.
     assertVeraProviderConfigured();
@@ -795,7 +796,7 @@ export async function POST(request: Request) {
       : requestedMode === "planner"
         ? "MODO PLANNER — HOJA DE RUTA: convertí el pedido en un plan estructurado con etapas, fechas, dependencias y prioridades. Prepará el camino, pero no crees ni modifiques registros. Si faltan datos esenciales, preguntá solo lo necesario."
         : "MODO AGENT — EJECUCIÓN: ayudá a realizar tareas concretas solicitadas por el usuario. En esta versión, prepará la acción con los datos necesarios y pedí confirmación explícita antes de cualquier cambio; no afirmes que escribiste en la base de datos ni que ejecutaste una acción si no existe una herramienta conectada que confirme el resultado. Nunca realices pagos, transferencias ni cambios financieros sensibles sin confirmación explícita.";
-    const modeMessages = input.messages.map((message, index) => index === input.messages.length - 1
+    const modeMessages = validatedMessages.map((message, index) => index === validatedMessages.length - 1
       ? { ...message, content: `${modeInstructions}\n\nSolicitud del usuario: ${message.content}` }
       : message);
     const result = await provider.generate({
