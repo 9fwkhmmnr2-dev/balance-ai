@@ -210,7 +210,12 @@ export async function POST(request: Request) {
     if (!body || typeof body !== "object") {
       return NextResponse.json({ error: "La solicitud no es válida." }, { status: 400 });
     }
-    const input = body as { messages?: unknown; period?: unknown };
+    const input = body as { messages?: unknown; period?: unknown; mode?: unknown };
+    const requestedMode = input.mode === "planner" || input.mode === "agent" ? input.mode : "copilot";
+    const { isPlus } = await getFinancePlanAccess(supabase, authData.user.id);
+    if (requestedMode !== "copilot" && !isPlus) {
+      return NextResponse.json({ error: "Planner y Agent forman parte de FINANCE PLUS. Podés seguir usando Copilot en FREE." }, { status: 403 });
+    }
     if (!isMessages(input.messages) || !isPeriod(input.period)) {
       return NextResponse.json({ error: "La conversación no tiene un formato válido." }, { status: 400 });
     }
@@ -785,8 +790,16 @@ export async function POST(request: Request) {
       });
       if (error) console.error("[VERA_USAGE_REFUND_FAILED]");
     };
+    const modeInstructions = requestedMode === "copilot"
+      ? "MODO COPILOT — INSIGHTS / SOLO LECTURA: analizá, interpretá patrones y recomendá alternativas. No afirmes que creaste, editaste ni modificaste registros. No ejecutes acciones."
+      : requestedMode === "planner"
+        ? "MODO PLANNER — HOJA DE RUTA: convertí el pedido en un plan estructurado con etapas, fechas, dependencias y prioridades. Prepará el camino, pero no crees ni modifiques registros. Si faltan datos esenciales, preguntá solo lo necesario."
+        : "MODO AGENT — EJECUCIÓN: ayudá a realizar tareas concretas solicitadas por el usuario. En esta versión, prepará la acción con los datos necesarios y pedí confirmación explícita antes de cualquier cambio; no afirmes que escribiste en la base de datos ni que ejecutaste una acción si no existe una herramienta conectada que confirme el resultado. Nunca realices pagos, transferencias ni cambios financieros sensibles sin confirmación explícita.";
+    const modeMessages = input.messages.map((message, index) => index === input.messages.length - 1
+      ? { ...message, content: `${modeInstructions}\n\nSolicitud del usuario: ${message.content}` }
+      : message);
     const result = await provider.generate({
-      messages: input.messages,
+      messages: modeMessages,
       financialContext,
       memories,
     });
