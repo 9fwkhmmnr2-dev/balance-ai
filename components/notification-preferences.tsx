@@ -37,8 +37,6 @@ export default function NotificationPreferences() {
     let active = true;
     async function load() {
       try {
-        const sessionResponse = await fetch("/api/auth/session");
-        void sessionResponse;
         const { supabase } = await import("../lib/supabase");
         const { data } = await supabase.auth.getSession();
         const token = data.session?.access_token;
