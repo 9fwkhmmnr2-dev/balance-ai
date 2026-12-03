@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
 import VeraCopilotLauncher from "../components/vera-copilot-launcher";
+import NotificationPush from "../components/notification-push";
 
 export const metadata: Metadata = {
   title: "FINANCETRACK — Finanzas personales",
@@ -16,7 +17,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es">
-      <body>{children}<VeraCopilotLauncher /></body>
+      <body>{children}<VeraCopilotLauncher /><NotificationPush /></body>
     </html>
   );
 }
