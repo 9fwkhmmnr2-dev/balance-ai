@@ -103,6 +103,7 @@ export default function RecurringRulesPanel({ compact = false, onComplete }: { c
       await saveStatus(rows.length || rules.length ? "configured" : "none");
       setNotice(rows.length ? rows.length + " regla(s) importada(s) desde tu perfil y compromisos. Revisalas antes de usarlas en otros módulos." : "No encontramos nuevos ingresos o gastos periódicos para importar.");
       await load();
+      window.dispatchEvent(new Event("finance:recurring-rules-updated"));
     } catch (cause) { setError(cause instanceof Error ? cause.message : "No pudimos importar tus datos."); }
     finally { setImporting(false); }
   }
@@ -128,6 +129,7 @@ export default function RecurringRulesPanel({ compact = false, onComplete }: { c
       await saveStatus("configured");
       setNotice(editing ? "Regla actualizada." : "Regla recurrente agregada.");
       setEditing(null); setShowForm(false); setDraft(blank); await load();
+      window.dispatchEvent(new Event("finance:recurring-rules-updated"));
     }
     setSaving(false);
   }
@@ -141,19 +143,19 @@ export default function RecurringRulesPanel({ compact = false, onComplete }: { c
     setError(""); setNotice("");
     const { error } = await supabase.from("finance_recurring_rules").update({ is_active: !rule.is_active, updated_at: new Date().toISOString() }).eq("id", rule.id);
     if (error) setError("No pudimos cambiar el estado de la regla. " + error.message);
-    else { setNotice(rule.is_active ? "Regla pausada." : "Regla reactivada."); await load(); }
+    else { setNotice(rule.is_active ? "Regla pausada." : "Regla reactivada."); await load(); window.dispatchEvent(new Event("finance:recurring-rules-updated")); }
   }
 
   async function remove(rule: Rule) {
     if (!window.confirm("¿Eliminar la regla “" + rule.title + "”? Los movimientos ya registrados no se modificarán.")) return;
     const { error } = await supabase.from("finance_recurring_rules").delete().eq("id", rule.id);
     if (error) setError("No pudimos eliminar la regla. " + error.message);
-    else { setNotice("Regla eliminada."); await load(); }
+    else { setNotice("Regla eliminada."); await load(); window.dispatchEvent(new Event("finance:recurring-rules-updated")); }
   }
 
   async function markNone() {
     setSaving(true); setError(""); setNotice("");
-    try { await saveStatus("none"); setNotice("Guardamos que actualmente no tenés reglas recurrentes."); onComplete?.(); }
+    try { await saveStatus("none"); setNotice("Guardamos que actualmente no tenés reglas recurrentes."); window.dispatchEvent(new Event("finance:recurring-rules-updated")); onComplete?.(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "No pudimos guardar la configuración."); }
     finally { setSaving(false); }
   }
