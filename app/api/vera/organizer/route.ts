@@ -134,6 +134,10 @@ export async function POST(request: Request) {
     });
     const baseCurrency = currencyTotals[0]?.currency || currencies[0] || "ARS";
     const baseTotals = currencyTotals.find((item) => item.currency === baseCurrency);
+    const categoryTotalsMap = new Map<string, number>();
+    movements.filter((item) => item.currency === baseCurrency && item.movement_date >= month && item.type === "expense")
+      .forEach((item) => categoryTotalsMap.set(item.category || "Sin categoría", (categoryTotalsMap.get(item.category || "Sin categoría") ?? 0) + Number(item.amount)));
+    const categoryTotals = [...categoryTotalsMap.entries()].map(([category, amount]) => ({ category, amount }));
 
     const projectContext = (projectResult.data ?? []).map((project) => {
       const rows = movements.filter((item) => item.organizer_project_id === project.id && item.currency === project.currency);
@@ -210,7 +214,7 @@ export async function POST(request: Request) {
       expenses: baseTotals?.expenses ?? 0,
       netBalance: baseTotals?.net ?? 0,
       movementsCount: baseTotals?.movementCount ?? 0,
-      categoryTotals: [],
+      categoryTotals,
       experience: planAccess.isPlus ? "plus" : "standard",
       organizer: organizerContext,
     };
@@ -259,7 +263,8 @@ export async function POST(request: Request) {
     if (rawCode === "VERA_USAGE_UNAVAILABLE") {
       return NextResponse.json({ error: "El sistema de créditos de VERA todavía no está disponible." }, { status: 503 });
     }
-    console.error("[VERA_ORGANIZER_DIAGNOSTIC]", { code: rawCode || "UNCLASSIFIED_SERVER_ERROR" });
+    const safeCode = ["VERA_AI_NOT_CONFIGURED", "VERA_USAGE_UNAVAILABLE"].includes(rawCode) ? rawCode : "UNCLASSIFIED_SERVER_ERROR";
+    console.error("[VERA_ORGANIZER_DIAGNOSTIC]", { code: safeCode });
     return NextResponse.json({ error: "No pudimos completar la consulta de VERA. Intentá nuevamente." }, { status: 500 });
   }
 }
