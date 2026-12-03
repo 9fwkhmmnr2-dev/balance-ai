@@ -9,6 +9,7 @@ type Project = {
   currency: string; agreed_amount: number | null; start_date: string | null; end_date: string | null; payment_due_date: string | null;
   client?: { name: string } | null;
 };
+type Account = { id: string; name: string; currency: string };
 type Movement = { id: string; organizer_project_id: string | null; type: "income" | "expense"; amount: number; currency: string; description: string; movement_date: string };
 const currencies = ["ARS", "USD", "EUR", "BRL", "UYU", "CLP", "MXN"];
 const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-"); };
@@ -22,6 +23,7 @@ export default function OrganizerWork() {
   const [clients, setClients] = useState<Client[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -32,13 +34,14 @@ export default function OrganizerWork() {
   const [showMovementForm, setShowMovementForm] = useState(false);
   const [clientForm, setClientForm] = useState({ name: "", email: "", phone: "", notes: "" });
   const [projectForm, setProjectForm] = useState({ title: "", client_id: "", description: "", currency: "ARS", agreed_amount: "", start_date: today(), payment_due_date: "" });
-  const [movementForm, setMovementForm] = useState({ type: "income" as "income" | "expense", description: "", amount: "", currency: "ARS", movement_date: today() });
+  const [movementForm, setMovementForm] = useState({ type: "income" as "income" | "expense", description: "", amount: "", currency: "ARS", movement_date: today(), account_id: "" });
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    const [clientResult, projectResult] = await Promise.all([
+    const [clientResult, projectResult, accountResult] = await Promise.all([
       supabase.from("finance_organizer_clients").select("id,name,email,phone,status").order("name"),
       supabase.from("finance_organizer_projects").select("id,client_id,title,description,status,currency,agreed_amount,start_date,end_date,payment_due_date,client:finance_organizer_clients(name)").order("created_at", { ascending: false }),
+      supabase.from("financial_accounts").select("id,name,currency").eq("is_archived", false).order("name"),
     ]);
     if (clientResult.error || projectResult.error) {
       const issue = clientResult.error || projectResult.error;
@@ -110,10 +113,10 @@ export default function OrganizerWork() {
     const { error: insertError } = await supabase.from("movements").insert({
       user_id: auth.user.id, organizer_project_id: selectedProject, type: movementForm.type,
       description: movementForm.description.trim(), amount, currency: movementForm.currency,
-      movement_date: movementForm.movement_date, category: movementForm.type === "income" ? "Trabajo" : "Trabajo",
+      movement_date: movementForm.movement_date, category: "Trabajo", account_id: movementForm.account_id || null,
     });
     if (insertError) setError("No pudimos registrar el movimiento. " + insertError.message);
-    else { setMovementForm({ type: "income", description: "", amount: "", currency: "ARS", movement_date: today() }); setShowMovementForm(false); setNotice("Movimiento registrado y vinculado. También aparece en Movimientos y actualiza el balance de la cuenta."); await load(); }
+    else { setMovementForm({ type: "income", description: "", amount: "", currency: "ARS", movement_date: today(), account_id: "" }); setShowMovementForm(false); setNotice("Movimiento registrado y vinculado. También aparece en Movimientos y actualiza el balance de la cuenta."); await load(); }
     setSaving(false);
   };
 
@@ -201,7 +204,7 @@ export default function OrganizerWork() {
       </div>
       <div className="organizer-work-detail-actions"><button type="button" className="organizer-primary-button" onClick={()=>setShowMovementForm(value=>!value)}>{showMovementForm?"Cerrar":"Registrar ingreso o gasto"}</button></div>
       {showMovementForm && <form className="organizer-calendar-form" onSubmit={addMovement}>
-        <div className="organizer-calendar-form-heading"><strong>Registrar movimiento del proyecto</strong><span>Se guarda en Movimientos y queda vinculado a este proyecto.</span></div>
+        <div className="organizer-calendar-form-heading"><strong>Registrar movimiento del proyecto</strong><span>Se guarda en Movimientos y queda vinculado a este proyecto. Elegí una cuenta para reflejarlo también en su saldo.</span></div>
         <div className="organizer-form-grid">
           <label>Tipo<select value={movementForm.type} onChange={e=>setMovementForm(v=>({...v,type:e.target.value as "income"|"expense"}))}><option value="income">Cobro / ingreso</option><option value="expense">Gasto laboral</option></select></label>
           <label>Importe<input required type="number" min="0.01" step="0.01" value={movementForm.amount} onChange={e=>setMovementForm(v=>({...v,amount:e.target.value}))} /></label>
