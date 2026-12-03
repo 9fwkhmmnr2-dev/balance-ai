@@ -168,7 +168,7 @@ export async function POST(request: Request) {
     });
 
     const suppliersForContext = (supplierResult.data ?? []) as Array<{ id: string; name: string; category: string; status: string }>;
-    const businessMovementRows = (workspace.workspace_type === "business" ? movements : []) as Array<{
+    const businessMovementRows = (workspace.workspace_type === "business" ? movements : []) as unknown as Array<{
       organizer_project_id: string | null; organizer_client_id: string | null; organizer_supplier_id: string | null;
       description: string; type: string; amount: number; currency: string; category: string; movement_date: string;
     }>;
