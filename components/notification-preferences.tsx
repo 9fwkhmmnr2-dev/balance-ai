@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { CSSProperties, useEffect, useState } from "react";
 
 type Modules = { objectives: boolean; accounts: boolean; movements: boolean; savings: boolean; operations: boolean; algorithm: boolean; system: boolean };
 type Preferences = {
@@ -22,7 +22,7 @@ const modules: Array<{ key: keyof Modules; label: string; description: string }>
   { key: "algorithm", label: "FINANCE: ALGORITMO", description: "Patrones y alertas detectadas." },
   { key: "system", label: "Cuenta y sistema", description: "Seguridad y avisos importantes del servicio." },
 ];
-const card: React.CSSProperties = { background: "#111115", border: "1px solid #303038", borderRadius: 14, padding: 16, color: "#f3f0e9" };
+const card: CSSProperties = { background: "#111115", border: "1px solid #303038", borderRadius: 14, padding: 16, color: "#f3f0e9" };
 const field: React.CSSProperties = { width: "100%", background: "#09090c", color: "#f3f0e9", border: "1px solid #3b3b43", borderRadius: 9, padding: "11px 12px" };
 
 export default function NotificationPreferences() {
