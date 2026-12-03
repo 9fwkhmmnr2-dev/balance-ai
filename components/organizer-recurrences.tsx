@@ -3,6 +3,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { getOrganizerLimitMessage } from "@/lib/organizer/limit-messages";
+import RecurringRulesPanel from "@/components/recurring-rules-panel";
 
 type Frequency = "weekly" | "biweekly" | "monthly" | "yearly";
 type Rule = {
@@ -139,16 +140,20 @@ export default function OrganizerRecurrences({ workspaceId }: { workspaceId: str
     setGenerating(false); await load();
   };
 
-  return <div className="organizer-recurrences">
+  return <>
+    <section style={{ marginBottom: 22, paddingBottom: 20, borderBottom: "1px solid #303038" }}>
+      <RecurringRulesPanel compact />
+    </section>
+    <div className="organizer-recurrences">
     <div className="organizer-recurrence-toolbar">
-      <div className="organizer-recurrence-title-block"><div className="organizer-recurrence-heading-line"><h4>Reglas recurrentes</h4><button type="button" className="organizer-info-button" aria-label="Información sobre reglas recurrentes" aria-expanded={showHelp} onClick={() => setShowHelp(value => !value)}>i</button></div>{showHelp && <p className="organizer-recurrence-help">La generación prepara compromisos en el Calendario hasta seis meses por adelantado. No crea movimientos reales ni altera tus cuentas. Los compromisos ya generados se conservan aunque pauses o elimines una regla.</p>}</div>
+      <div className="organizer-recurrence-title-block"><div className="organizer-recurrence-heading-line"><h4>Recurrencias del calendario</h4><button type="button" className="organizer-info-button" aria-label="Información sobre reglas recurrentes" aria-expanded={showHelp} onClick={() => setShowHelp(value => !value)}>i</button></div>{showHelp && <p className="organizer-recurrence-help">Estas reglas solo preparan compromisos en el Calendario hasta seis meses por adelantado. No crean movimientos ni alteran saldos. Para sueldos, alquileres, débitos y otros ingresos o gastos que deban cargarse en Movimientos, usá el Centro financiero compartido de arriba.</p>}</div>
       <div className="organizer-calendar-actions">
         <button type="button" className="organizer-secondary-button" disabled={generating || !rules.some(rule => rule.is_active)} onClick={() => void generateUpcoming()}>{generating ? "Generando…" : "Generar próximos 6 meses"}</button>
         <button type="button" className="organizer-primary-button" onClick={() => setShowForm(value => !value)}>{showForm ? "Cerrar" : "Nueva regla"}</button>
       </div>
     </div>
     {showForm && <form className="organizer-calendar-form" onSubmit={createRule}>
-      <div className="organizer-calendar-form-heading"><strong>Crear regla</strong><span>La regla prepara compromisos en el Calendario; no registra movimientos ni modifica saldos.</span></div>
+      <div className="organizer-calendar-form-heading"><strong>Crear recurrencia de calendario</strong><span>Solo prepara compromisos futuros. No genera movimientos ni modifica saldos.</span></div>
       <label>Descripción<input required maxLength={120} value={form.title} onChange={event => setForm(current => ({ ...current, title: event.target.value }))} placeholder="Ej. Alquiler, sueldo, suscripción o cobro de cliente" /></label>
       <div className="organizer-form-grid">
         <label>Tipo<select value={form.event_type} onChange={event => setForm(current => ({ ...current, event_type: event.target.value as "expense" | "income", category: event.target.value === "income" ? "Clientes" : "General" }))}><option value="expense">Gasto / pago</option><option value="income">Ingreso / cobro</option></select></label>
@@ -173,6 +178,7 @@ export default function OrganizerRecurrences({ workspaceId }: { workspaceId: str
         </div>
         <div className="organizer-recurrence-actions"><button type="button" className="organizer-text-button" onClick={() => void toggleActive(rule)}>{rule.is_active ? "Pausar" : "Reactivar"}</button><button type="button" className="organizer-delete-event" onClick={() => void removeRule(rule)}>Eliminar regla</button></div>
       </article>)}
-    </div> : <div className="organizer-empty">Todavía no configuraste reglas. Creá una para empezar a preparar tus pagos y cobros repetidos.</div>}
-  </div>;
+    </div> : <div className="organizer-empty">Todavía no configuraste recurrencias exclusivas del Calendario. Para generar movimientos automáticos, usá el Centro financiero compartido de arriba.</div>}
+    </div>
+  </>;
 }
