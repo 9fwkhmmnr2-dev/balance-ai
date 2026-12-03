@@ -2667,3 +2667,9 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
 .currency-pulse-status{padding:15px;border:1px solid #34333A;border-radius:10px;color:#B8B1A4;font-size:12px}
 .currency-pulse-status.error{color:#E6A09A}
 @media(max-width:600px){.currency-pulse{padding:16px;margin-top:22px}.currency-pulse-heading{flex-direction:column}.currency-pulse-heading h2{font-size:20px}.currency-pulse-grid{grid-template-columns:1fr}.currency-pulse-item>p{min-height:0}}
+
+
+.currency-tool-tabs{display:flex;gap:8px;margin:20px 0 18px;padding:5px;border:1px solid #303038;border-radius:13px;background:#101014;width:fit-content;max-width:100%}
+.currency-tool-tabs button{border:1px solid transparent;border-radius:9px;padding:11px 18px;background:transparent;color:#a9a6b0;font-size:13px;font-weight:700;white-space:nowrap;transition:background .18s ease,color .18s ease,border-color .18s ease}
+.currency-tool-tabs button.active{background:linear-gradient(135deg,rgba(197,173,120,.17),rgba(197,173,120,.07));border-color:rgba(197,173,120,.42);color:#e4d2a6}
+@media(max-width:520px){.currency-tool-tabs{width:100%}.currency-tool-tabs button{flex:1;padding:11px 10px}}
