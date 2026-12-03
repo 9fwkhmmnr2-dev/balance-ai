@@ -175,6 +175,7 @@ export default function OrganizerWorkspace() {
       </div>
       {activeWorkspace?.workspace_type === "business" && <p className="organizer-workspace-context">Estás trabajando en <strong>{activeWorkspace.name}</strong>. Los movimientos y compromisos de Personal no se incluyen en este espacio.</p>}
       {!canCreateBusinessWorkspace && <small className="organizer-workspace-limit">Free incluye un espacio empresarial. Plus permite crear espacios adicionales.</small>}
+      <small className="organizer-workspace-limit">{isPlus ? "Plus: espacios, clientes, proyectos, presupuestos y reglas sin estos límites." : "Free: 1 espacio empresarial, 5 clientes activos, 3 proyectos activos, 3 presupuestos por mes y 3 reglas recurrentes activas."}</small>
       {showWorkspaceForm && <form className="organizer-workspace-form" onSubmit={createBusinessWorkspace}>
         <label>Nombre del espacio<input required maxLength={100} value={workspaceForm.name} onChange={event => setWorkspaceForm(current => ({ ...current, name: event.target.value }))} placeholder="Ej. Estudio creativo, Mi emprendimiento" /></label>
         <div className="organizer-form-grid">
@@ -185,13 +186,17 @@ export default function OrganizerWorkspace() {
       </form>}
     </section>
     {activeWorkspace && <OrganizerVeraAssistant key={activeWorkspace.id} workspaceId={activeWorkspace.id} workspaceName={activeWorkspace.name} />}
-    <section className="organizer-profile-note">
+    {activeWorkspace?.workspace_type === "personal" ? <section className="organizer-profile-note">
       {profile ? <><strong>Configuración sugerida según tu Perfil</strong><span>{[
         profile.pay_frequency && profile.pay_frequency !== "not_set" ? "Frecuencia de ingresos: " + profile.pay_frequency : "",
         profile.default_currency || profile.currency ? "Moneda: " + (profile.default_currency || profile.currency) : "",
         profile.income_sources?.length ? "Fuentes de ingresos: " + profile.income_sources.length : "",
       ].filter(Boolean).join(" · ")}</span><small>Podés modificar la distribución cuando quieras.</small></> : <><strong>Configuración adaptable</strong><span>Cuando completes tu Perfil, podremos sugerir un orden inicial más adecuado a tu actividad.</span></>}
-    </section>
+    </section> : <section className="organizer-profile-note">
+      <strong>Perfil empresarial adaptable</strong>
+      <span>{activeWorkspace?.business_profile === "freelancer" ? "Freelancer / autónomo" : activeWorkspace?.business_profile === "venture" ? "Emprendimiento" : "Empresa"}{activeWorkspace?.description ? " · " + activeWorkspace.description : ""}</span>
+      <small>La información del Perfil personal no se comparte con este espacio.</small>
+    </section>}
     {editing && <section className="organizer-editor">
       <div className="organizer-section-heading"><div><h3>Personalizá tu panel</h3><p>Ordená las tarjetas y elegí cuáles querés mostrar primero.</p></div><button type="button" className="organizer-text-button" onClick={reset}>Restaurar sugerencia</button></div>
       <div className="organizer-editor-list">{order.map((id, index) => {
