@@ -32,6 +32,9 @@ export default function NotificationPreferences() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
+  const [testSending, setTestSending] = useState(false);
+  const [emailSaved, setEmailSaved] = useState(false);
+  const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -69,17 +72,33 @@ export default function NotificationPreferences() {
       const token = await getToken();
       const response = await fetch("/api/finance/notification-preferences", {
         method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ ...preferences, email_enabled: false, delivery_frequency: "immediate" }),
+        body: JSON.stringify({ ...preferences, delivery_frequency: "immediate" }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "No pudimos guardar tus preferencias.");
       setPreferences({ ...defaults, ...payload.preferences, module_preferences: { ...defaults.module_preferences, ...(payload.preferences?.module_preferences ?? {}) } });
+      setEmailSaved(Boolean(payload.preferences?.email_enabled));
       setMessage("Preferencias guardadas correctamente.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "No pudimos guardar tus preferencias."); }
     finally { setSaving(false); }
   }
 
-  const toggle = (key: keyof Preferences, value: boolean) => setPreferences(current => ({ ...current, [key]: value }));
+  const toggle = (key: keyof Preferences, value: boolean) => {
+    setPreferences(current => ({ ...current, [key]: value }));
+    if (key === "email_enabled") setEmailSaved(false);
+  };
+
+  async function sendTestEmail() {
+    setTestSending(true); setError(""); setMessage("");
+    try {
+      const token = await getToken();
+      const response = await fetch("/api/finance/notifications/test-email", { method: "POST", headers: { Authorization: "Bearer " + token } });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "No pudimos enviar el email de prueba.");
+      setMessage("Brevo aceptó el envío del email de prueba a " + payload.to + ". Revisá también la carpeta de correo no deseado.");
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "No pudimos enviar el email de prueba."); }
+    finally { setTestSending(false); }
+  }
   if (loading) return <div style={card}>Cargando preferencias de comunicación…</div>;
 
   return <section style={{ display: "grid", gap: 14, color: "#f3f0e9" }}>
@@ -90,6 +109,19 @@ export default function NotificationPreferences() {
         <input type="checkbox" checked={preferences.in_app_enabled} onChange={e => toggle("in_app_enabled", e.target.checked)} />
         <span><strong>Dentro de FINANCE.TRACK</strong><small style={{ display: "block", color: "#aaa7b0" }}>Centro de notificaciones en Seguimiento y avisos push en Inicio.</small></span>
       </label>
+    </div>
+
+    <div style={card}>
+      <h3 style={{ margin: "0 0 5px", fontSize: 16 }}>Email</h3>
+      <p style={{ margin: "0 0 12px", color: "#aaa7b0", fontSize: 13 }}>Activá los avisos por correo de FINANCE.TRACK. El envío se realiza mediante Brevo y solo se usa el email de tu cuenta.</p>
+      <label style={{ display: "flex", gap: 10, alignItems: "center", padding: "8px 0 12px" }}>
+        <input type="checkbox" checked={preferences.email_enabled} onChange={e => toggle("email_enabled", e.target.checked)} />
+        <span><strong>Habilitar notificaciones por email</strong><small style={{ display: "block", color: "#aaa7b0" }}>{accountEmail || "Email de la cuenta"}</small></span>
+      </label>
+      <button onClick={() => void sendTestEmail()} disabled={!preferences.email_enabled || !emailSaved || testSending} style={{ background: "transparent", color: "#c5ad78", border: "1px solid #6e5d3c", borderRadius: 9, padding: "10px 13px", fontWeight: 700, cursor: !preferences.email_enabled || !emailSaved || testSending ? "not-allowed" : "pointer", opacity: !preferences.email_enabled || !emailSaved || testSending ? .5 : 1 }}>
+        {testSending ? "Enviando…" : "Enviar email de prueba"}
+      </button>
+      <p style={{ margin: "10px 0 0", color: "#8f8c95", fontSize: 12 }}>SMS y WhatsApp quedan fuera de esta etapa.</p>
     </div>
 
     <div style={card}>
