@@ -37,7 +37,7 @@ const money = (amount: number, currency: string) => {
 };
 const frequencyLabel: Record<Frequency, string> = { weekly: "Semanal", biweekly: "Cada 2 semanas", monthly: "Mensual", yearly: "Anual" };
 
-export default function OrganizerRecurrences() {
+export default function OrganizerRecurrences({ workspaceId }: { workspaceId: string }) {
   const [rules, setRules] = useState<Rule[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -54,11 +54,12 @@ export default function OrganizerRecurrences() {
     setLoading(true); setError("");
     const { data, error: queryError } = await supabase.from("finance_organizer_recurring_rules")
       .select("id,title,event_type,amount,currency,category,frequency,start_date,end_date,next_due_date,notes,is_active")
+      .eq("workspace_id", workspaceId)
       .order("is_active", { ascending: false }).order("next_due_date", { ascending: true });
     if (queryError) { setError("No pudimos cargar tus reglas. " + queryError.message); setRules([]); }
     else setRules((data ?? []) as Rule[]);
     setLoading(false);
-  }, []);
+  }, [workspaceId]);
   useEffect(() => { void load(); }, [load]);
 
   const createRule = async (event: FormEvent<HTMLFormElement>) => {
@@ -73,7 +74,7 @@ export default function OrganizerRecurrences() {
     const { data: auth, error: authError } = await supabase.auth.getUser();
     if (authError || !auth.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); setSaving(false); return; }
     const { error: insertError } = await supabase.from("finance_organizer_recurring_rules").insert({
-      user_id: auth.user.id, title: form.title.trim(), event_type: form.event_type, amount,
+      user_id: auth.user.id, workspace_id: workspaceId, title: form.title.trim(), event_type: form.event_type, amount,
       currency: form.currency, category: form.category, frequency: form.frequency,
       start_date: form.start_date, end_date: form.end_date || null,
       next_due_date: form.start_date, notes: form.notes.trim() || null,
@@ -115,7 +116,7 @@ export default function OrganizerRecurrences() {
       while (due < todayKey() && guard < 2000) { due = addOccurrence(due, rule.frequency); guard++; }
       while (due <= horizonKey && (!rule.end_date || due <= rule.end_date) && guard < 2100) {
         const { error: eventError } = await supabase.from("finance_organizer_calendar_events").insert({
-          user_id: auth.user.id, title: rule.title, event_type: rule.event_type, amount: rule.amount,
+          user_id: auth.user.id, workspace_id: workspaceId, title: rule.title, event_type: rule.event_type, amount: rule.amount,
           currency: rule.currency, category: rule.category, due_date: due, notes: rule.notes,
           recurrence_rule_id: rule.id,
         });
