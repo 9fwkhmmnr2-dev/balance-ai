@@ -30,6 +30,7 @@ export default function VeraCopilotLauncher() {
   const pathname = usePathname();
   const [isPlus, setIsPlus] = useState(false);
   const [position, setPosition] = useState<Point | null>(null);
+  const [launcherHidden, setLauncherHidden] = useState(false);
   const drag = useRef<DragState | null>(null);
   const suppressClick = useRef(false);
 
@@ -43,8 +44,8 @@ export default function VeraCopilotLauncher() {
         const parsed = JSON.parse(saved) as Point;
         if (Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) {
           setPosition({
-            x: Math.max(8, Math.min(parsed.x, window.innerWidth - 72)),
-            y: Math.max(8, Math.min(parsed.y, window.innerHeight - 72)),
+            x: Math.max(8, Math.min(parsed.x, window.innerWidth - 56)),
+            y: Math.max(8, Math.min(parsed.y, window.innerHeight - 56)),
           });
         }
       }
@@ -91,8 +92,8 @@ export default function VeraCopilotLauncher() {
     if (Math.abs(dx) + Math.abs(dy) > 7) current.moved = true;
     if (!current.moved) return;
     setPosition({
-      x: Math.max(8, Math.min(current.originX + dx, window.innerWidth - 72)),
-      y: Math.max(8, Math.min(current.originY + dy, window.innerHeight - 72)),
+      x: Math.max(8, Math.min(current.originX + dx, window.innerWidth - 56)),
+      y: Math.max(8, Math.min(current.originY + dy, window.innerHeight - 56)),
     });
   }
 
@@ -103,8 +104,8 @@ export default function VeraCopilotLauncher() {
       suppressClick.current = true;
       window.setTimeout(() => { suppressClick.current = false; }, 250);
       const next = {
-        x: Math.max(8, Math.min(current.originX + event.clientX - current.startX, window.innerWidth - 72)),
-        y: Math.max(8, Math.min(current.originY + event.clientY - current.startY, window.innerHeight - 72)),
+        x: Math.max(8, Math.min(current.originX + event.clientX - current.startX, window.innerWidth - 56)),
+        y: Math.max(8, Math.min(current.originY + event.clientY - current.startY, window.innerHeight - 56)),
       };
       setPosition(next);
       try { window.localStorage.setItem("finance-track:vera-copilot-position", JSON.stringify(next)); } catch {}
@@ -122,12 +123,12 @@ export default function VeraCopilotLauncher() {
   const style: CSSProperties = {
     position: "fixed",
     zIndex: 1150,
-    ...(position ? { left: position.x, top: position.y } : { right: 20, bottom: 112 }),
-    width: 62,
-    height: 62,
+    ...(position ? { left: position.x, top: position.y } : { right: 18, bottom: 104 }),
+    width: 48,
+    height: 48,
     display: "grid",
     placeItems: "center",
-    borderRadius: 22,
+    borderRadius: "50%",
     border: isPlus ? "1px solid rgba(230,207,151,.9)" : "1px solid rgba(190,151,255,.85)",
     background: isPlus
       ? "linear-gradient(145deg,#342a18 0%,#17140f 100%)"
@@ -144,28 +145,48 @@ export default function VeraCopilotLauncher() {
 
   return (
     <>
-      <button
-        type="button"
-        className={`vera-copilot-launcher ${isPlus ? "plus" : "free"}`}
-        style={style}
-        aria-label="Abrir VERA Copilot"
-        title={isPlus ? "VERA Copilot · FINANCE PLUS" : "VERA Copilot"}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        onClick={openCopilot}
-      >
-        <VeraIsotype className="vera-copilot-launcher-mark" />
-        <span className="vera-copilot-launcher-label">VERA</span>
-      </button>
+      {launcherHidden ? (
+        <button
+          type="button"
+          className="vera-copilot-restore"
+          onClick={() => setLauncherHidden(false)}
+          aria-label="Volver a mostrar VERA Copilot"
+          title="Mostrar VERA Copilot"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" fill="none" stroke="currentColor" strokeWidth="1.7"/><circle cx="12" cy="12" r="2.7" fill="none" stroke="currentColor" strokeWidth="1.7"/></svg>
+        </button>
+      ) : (
+        <div className="vera-copilot-dock">
+          <button
+            type="button"
+            className={`vera-copilot-launcher ${isPlus ? "plus" : "free"}`}
+            style={style}
+            aria-label="Abrir VERA Copilot"
+            title={isPlus ? "VERA Copilot · FINANCE PLUS" : "VERA Copilot"}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onClick={openCopilot}
+          >
+            <VeraIsotype className="vera-copilot-launcher-mark" />
+          </button>
+          <button type="button" className="vera-copilot-hide" onClick={() => setLauncherHidden(true)} aria-label="Ocultar temporalmente VERA Copilot" title="Ocultar temporalmente">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18M10.6 10.7a2 2 0 0 0 2.7 2.7M9.9 5.3A10.8 10.8 0 0 1 12 5c6.1 0 9.5 7 9.5 7a15.8 15.8 0 0 1-3.2 3.8M6.2 6.3C3.8 8 2.5 12 2.5 12s3.4 7 9.5 7c1.3 0 2.5-.3 3.6-.8" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg>
+          </button>
+        </div>
+      )}
       <style jsx>{`
-        .vera-copilot-launcher{padding:0;grid-template-rows:1fr auto;gap:0;transition:box-shadow .2s ease,transform .2s ease}
+        .vera-copilot-dock{position:fixed;right:18px;bottom:104px;z-index:1150;width:48px;height:48px}
+        .vera-copilot-launcher{padding:0;transition:box-shadow .2s ease,transform .2s ease}
         .vera-copilot-launcher:active{transform:scale(.96)}
-        .vera-copilot-launcher:focus-visible{outline:2px solid currentColor;outline-offset:4px}
-        .vera-copilot-launcher-mark{display:grid;place-items:center;width:32px;height:32px}
+        .vera-copilot-launcher:focus-visible,.vera-copilot-hide:focus-visible,.vera-copilot-restore:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+        .vera-copilot-launcher-mark{display:grid;place-items:center;width:27px;height:27px}
         .vera-copilot-launcher-mark :global(svg){width:100%;height:100%}
-        .vera-copilot-launcher-label{font-size:8px;line-height:1;font-weight:800;letter-spacing:1.6px;margin-bottom:8px}
+        .vera-copilot-hide,.vera-copilot-restore{position:fixed;z-index:1151;display:grid;place-items:center;width:23px;height:23px;padding:0;border:1px solid rgba(210,190,145,.48);border-radius:50%;background:#111115;color:#d8c18d;box-shadow:0 4px 12px rgba(0,0,0,.38);cursor:pointer}
+        .vera-copilot-hide{right:12px;bottom:143px}
+        .vera-copilot-hide svg,.vera-copilot-restore svg{width:13px;height:13px}
+        .vera-copilot-restore{right:20px;bottom:110px;width:30px;height:30px}
         @media(prefers-reduced-motion:reduce){.vera-copilot-launcher{transition:none}}
       `}</style>
     </>
