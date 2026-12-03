@@ -73,14 +73,19 @@ export default function OrganizerBusinessAccounts({ workspaceId }: { workspaceId
       organizer_project_id:form.project||null,notes:form.notes.trim()||null
     }).select("id").single();
     if(insertError){setError("No pudimos guardar el registro. "+insertError.message);setSaving(false);return;}
-    const {error:calendarError}=await supabase.from("finance_organizer_calendar_events").insert({
+    const {data:calendarEvent,error:calendarError}=await supabase.from("finance_organizer_calendar_events").insert({
       user_id:auth.user.id,workspace_id:workspaceId,title:(kind==="receivable"?"Cobro: ":"Pago: ")+form.title.trim(),
       event_type:kind==="receivable"?"income":"expense",amount,currency:form.currency,category:form.category,
       due_date:form.due_date,status:"pending",notes:"Vinculado al seguimiento de cuentas empresariales. No crea un movimiento automáticamente."
-    });
+    }).select("id").single();
+    let calendarLinkFailed=Boolean(calendarError);
+    if(calendarEvent?.id){
+      const {error:linkError}=await supabase.from("finance_organizer_business_accounts").update({calendar_event_id:calendarEvent.id}).eq("id",created.id).eq("workspace_id",workspaceId);
+      calendarLinkFailed=Boolean(linkError);
+    }
     setForm({title:"",reference:"",amount:"",currency:"ARS",issue_date:today(),due_date:today(),category:"General",client:"",supplier:"",project:"",notes:""});
     setShowForm(false);
-    setNotice(calendarError?"Registro guardado. No se pudo crear el recordatorio en Calendario; podés agregarlo manualmente.":"Registro guardado y vencimiento agregado al Calendario. No se creó ningún movimiento de dinero.");
+    setNotice(calendarLinkFailed?"Registro guardado. No se pudo vincular el recordatorio en Calendario; podés agregarlo manualmente.":"Registro guardado y vinculado al Calendario. No se creó ningún movimiento de dinero.");
     await load(); setSaving(false);
   };
 
