@@ -557,6 +557,8 @@ export async function POST(request: Request) {
       ...(commitmentRows ?? []).map((item) => item.currency),
       ...(transferContextRows ?? []).map((item) => item.currency),
       ...(goalContext ?? []).map((item) => item.currency),
+      ...centralRecurringRules.map((item) => item.currency),
+      ...automaticRecurringMovements.map((item) => item.currency),
     ];
     const contextCurrencyConversion = await loadFinanceCurrencyRates(currency, contextCurrencies, request.url);
 
