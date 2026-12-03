@@ -224,7 +224,7 @@ export default function OrganizerWorkspace() {
             </button>
             {expanded && <section className="organizer-section-detail">
               <div className="organizer-section-detail-heading"><div><p className="organizer-eyebrow">HERRAMIENTA</p><h3>{item.title}</h3><p>{item.detail}</p></div><button type="button" className="organizer-text-button" onClick={() => setActiveSection(null)}>Cerrar</button></div>
-              {id === "calendar" ? <OrganizerCalendar workspaceId={activeWorkspaceId} /> : id === "budgets" ? <OrganizerBudgets workspaceId={activeWorkspaceId} /> : id === "work" ? <OrganizerWork workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "recurrences" ? <OrganizerRecurrences workspaceId={activeWorkspaceId} /> : <OrganizerOverview workspaceId={activeWorkspaceId} />}
+              {id === "calendar" ? <OrganizerCalendar workspaceId={activeWorkspaceId} /> : id === "budgets" ? <OrganizerBudgets workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "work" ? <OrganizerWork workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "recurrences" ? <OrganizerRecurrences workspaceId={activeWorkspaceId} /> : <OrganizerOverview workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} />}
             </section>}
           </div>;
         })}
