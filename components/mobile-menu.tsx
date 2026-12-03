@@ -8,6 +8,7 @@ const navigation: Array<{ label: string; href: string; icon: NavigationIconName 
   { label: "Inicio", href: "/", icon: "home" },
   { label: "Movimientos", href: "/movimientos", icon: "receipt" },
   { label: "Mis cuentas", href: "/cuentas", icon: "wallet" },
+  { label: "Organizador", href: "/organizador", icon: "activity" },
   { label: "Planificación", href: "/planificacion", icon: "target" },
   { label: "Transferencias", href: "/transferencias", icon: "transfer" },
   { label: "Conversor", href: "/conversor", icon: "exchange" },
@@ -43,7 +44,7 @@ export default function MobileMenu() {
       {open && (
         <nav className="mobile-menu-panel" id="mobile-navigation" aria-label="Navegación principal">
           {navigation.map((item) => {
-            const active = pathname === item.href || (item.href === "/vera" && pathname.startsWith("/vera/")) || (item.href === "/plan-ahorro" && (pathname.startsWith("/plan-ahorro") || pathname.startsWith("/comparador") || pathname.startsWith("/finance-plus/ahorro")) );
+            const active = pathname === item.href || (item.href === "/vera" && pathname.startsWith("/vera/")) || (item.href === "/organizador" && pathname.startsWith("/organizador")) || (item.href === "/plan-ahorro" && (pathname.startsWith("/plan-ahorro") || pathname.startsWith("/comparador") || pathname.startsWith("/finance-plus/ahorro")));
             return (
               <a
                 key={item.href}
