@@ -107,6 +107,7 @@ export default function OrganizerWorkspace() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
+  const activeWorkspace = workspaces.find(item => item.id === activeWorkspaceId) ?? workspaces[0] ?? null;
   const visibleWidgets = useMemo(() => order.filter(id => !hidden.includes(id) && (id !== "operations" || activeWorkspace?.workspace_type === "business")), [order, hidden, activeWorkspace?.workspace_type]);
   const moveWidget = (id: WidgetId, direction: -1 | 1) => {
     setOrder(current => {
@@ -132,7 +133,6 @@ export default function OrganizerWorkspace() {
     } finally { setSaving(false); }
   };
   const reset = () => { setOrder(inferOrder(activeWorkspace?.workspace_type === "personal" ? profile : null)); setHidden([]); setCustomized(false); setNotice("Se restauró la distribución recomendada. Guardá los cambios para conservarla."); };
-  const activeWorkspace = workspaces.find(item => item.id === activeWorkspaceId) ?? workspaces[0] ?? null;
   const canCreateBusinessWorkspace = isPlus || !workspaces.some(item => item.workspace_type === "business");
   const selectWorkspace = async (workspaceId: string) => {
     setActiveWorkspaceId(workspaceId); setActiveSection(null); setError(""); setNotice("");
