@@ -43,6 +43,26 @@ type AssetPayload = {
   notice: string;
   error?: string;
 };
+type WallStreetQuote = {
+  id: string;
+  symbol: string;
+  name: string;
+  description: string;
+  value: number | null;
+  change: number | null;
+  percentChange: number | null;
+  datetime: string | null;
+  marketOpen: boolean | null;
+  available: boolean;
+};
+type WallStreetPayload = {
+  provider: string;
+  providerUrl: string;
+  fetchedAt: string;
+  indices: WallStreetQuote[];
+  notice: string;
+  error?: string;
+};
 type Favorite = {
   market_key: string;
   item_type: "market" | "index" | "company" | "asset";
@@ -174,6 +194,8 @@ export default function MarketAnalysisView() {
   const [country, setCountry] = useState("ARG");
   const [payload, setPayload] = useState<Payload | null>(null);
   const [assetPayload, setAssetPayload] = useState<AssetPayload | null>(null);
+  const [wallStreetPayload, setWallStreetPayload] = useState<WallStreetPayload | null>(null);
+  const [wallStreetError, setWallStreetError] = useState("");
   const [assetError, setAssetError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -252,7 +274,8 @@ export default function MarketAnalysisView() {
     setLoading(true);
     setError("");
     setAssetError("");
-    const [macroResult, assetResult] = await Promise.allSettled([
+    setWallStreetError("");
+    const [macroResult, assetResult, wallStreetResult] = await Promise.allSettled([
       fetch(`/api/market-analysis?country=${country}`, { cache: "no-store" }).then(async (response) => {
         const data = await response.json() as Payload;
         if (!response.ok) throw new Error(data.error || "No pudimos cargar los indicadores.");
@@ -261,6 +284,11 @@ export default function MarketAnalysisView() {
       fetch("/api/market-assets", { cache: "no-store" }).then(async (response) => {
         const data = await response.json() as AssetPayload;
         if (!response.ok) throw new Error(data.error || "No pudimos cargar las referencias internacionales.");
+        return data;
+      }),
+      fetch("/api/market-wall-street", { cache: "no-store" }).then(async (response) => {
+        const data = await response.json() as WallStreetPayload;
+        if (!response.ok) throw new Error(data.error || "No pudimos cargar Wall Street.");
         return data;
       }),
     ]);
@@ -273,6 +301,11 @@ export default function MarketAnalysisView() {
     else {
       setAssetPayload(null);
       setAssetError(assetResult.reason instanceof Error ? assetResult.reason.message : "No pudimos cargar monedas y activos.");
+    }
+    if (wallStreetResult.status === "fulfilled") setWallStreetPayload(wallStreetResult.value);
+    else {
+      setWallStreetPayload(null);
+      setWallStreetError(wallStreetResult.reason instanceof Error ? wallStreetResult.reason.message : "No pudimos cargar Wall Street.");
     }
     setLoading(false);
   }, [country]);
@@ -310,10 +343,18 @@ export default function MarketAnalysisView() {
           {wallStreetIndices.map((index) => <article className={styles.marketTile} key={index.key}>
             <div><span className={styles.tileSymbol}>{index.symbol}</span><h3>{index.name}</h3><p>{index.description}</p></div>
             <FavoriteButton active={isFavorite(index.key)} busy={favoriteBusy === index.key} label={index.name} onClick={() => void toggleFavorite({ market_key: index.key, item_type: "index", display_name: index.name, symbol: index.symbol, country_code: "USA" })} />
-            <small className={styles.pendingQuote}>Cierre diario pendiente de proveedor autorizado</small>
+            {(() => {
+              const quote = wallStreetPayload?.indices.find((item) => item.id === index.key.replace("index:", ""));
+              if (quote?.available && quote.value !== null) {
+                const price = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(quote.value);
+                const variation = quote.percentChange === null ? "Variación no disponible" : `${quote.percentChange >= 0 ? "+" : ""}${quote.percentChange.toFixed(2)}%`;
+                return <small className={styles.pendingQuote}>{price} USD · {variation} · {quote.datetime ?? "Último dato disponible"}</small>;
+              }
+              return <small className={styles.pendingQuote}>{quote ? "Cotización no disponible para este plan o símbolo" : wallStreetError || "Esperando respuesta del proveedor"}</small>;
+            })()}
           </article>)}
         </div>
-        <p className={styles.marketFootnote}>Los índices se muestran como referencias de mercado. Todavía no publicamos valores ni variaciones sin una fuente de cotización validada.</p>
+        <p className={styles.marketFootnote}>{wallStreetPayload?.notice ?? wallStreetError ?? "Consultando cotizaciones de Twelve Data. Los datos no disponibles no se reemplazan por estimaciones."} {wallStreetPayload?.fetchedAt ? `Actualizado: ${formatDate(wallStreetPayload.fetchedAt)}.` : ""}</p>
       </section>
 
       <details className={styles.marketGroup}>
