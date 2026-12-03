@@ -36,7 +36,7 @@ export default function OrganizerOverview() {
     const [movementResult,eventResult,budgetResult,projectResult,ruleResult]=await Promise.all([
       supabase.from("movements").select("id,type,amount,currency,movement_date,category").eq("user_id",userId).gte("movement_date",start).lte("movement_date",today()).order("movement_date"),
       supabase.from("finance_organizer_calendar_events").select("id,title,event_type,amount,currency,due_date,status").eq("user_id",userId).eq("status","pending").gte("due_date",today()).lte("due_date",end).order("due_date"),
-      supabase.from("finance_organizer_budgets").select("id,category,amount_limit,currency").eq("user_id",userId).eq("month_start",dateKey(monthStart(now))),
+      supabase.from("finance_organizer_budgets").select("id,category,amount_limit,currency").eq("user_id",userId).eq("month_start",selectedMonth),
       supabase.from("finance_organizer_projects").select("id,status").eq("user_id",userId),
       supabase.from("finance_organizer_recurring_rules").select("id").eq("user_id",userId).eq("is_active",true)
     ]);
@@ -50,7 +50,7 @@ export default function OrganizerOverview() {
     const currencies=[...new Set((movementResult.data??[]).map((m:any)=>m.currency).concat((eventResult.data??[]).map((e:any)=>e.currency), (budgetResult.data??[]).map((b:any)=>b.currency)))];
     if(currencies.length)setCurrency(current=>currencies.includes(current)?current:currencies[0]);
     setLoading(false);
-  },[]);
+  },[selectedMonth]);
   useEffect(()=>{void load();},[load]);
 
   const monthPoints=useMemo(()=>{
@@ -84,7 +84,7 @@ export default function OrganizerOverview() {
       <div><h4>Panorama financiero</h4><p>Datos registrados y compromisos cargados. Sin estimaciones inventadas.</p></div>
       <div className="organizer-overview-filters">
         <select aria-label="Moneda" value={currency} onChange={e=>setCurrency(e.target.value)}>{currencies.length?currencies.map(c=><option key={c}>{c}</option>):<option>ARS</option>}</select>
-        <input aria-label="Mes" type="month" value={selectedMonth.slice(0,7)} onChange={e=>setSelectedMonth(e.target.value+"-01")}/>
+        <input aria-label="Mes" type="month" min={dateKey(new Date(new Date().getFullYear(),new Date().getMonth()-5,1)).slice(0,7)} max={dateKey(monthStart(new Date())).slice(0,7)} value={selectedMonth.slice(0,7)} onChange={e=>setSelectedMonth(e.target.value+"-01")}/>
       </div>
     </div>
     <div className="organizer-overview-kpis">
