@@ -96,7 +96,7 @@ export default function OrganizerOverview({ workspaceId, workspaceType }: { work
       <article><span>Balance del mes</span><strong className={monthIncome-monthExpense>=0?"positive":"negative"}>{money(monthIncome-monthExpense,currency)}</strong></article>
     </div>
     <section className="organizer-overview-panel">
-      <div className="organizer-section-heading"><div><h5>Evolución de los últimos 6 meses</h5><p>Ingresos y gastos reales registrados en Movimientos.</p></div></div>
+      <div className="organizer-section-heading"><div><h5>Evolución de los últimos 6 meses</h5><p>{workspaceType === "business" ? "Ingresos y gastos del registro empresarial." : "Ingresos y gastos reales registrados en Movimientos."}</p></div></div>
       <div className="organizer-overview-chart">
         {monthPoints.map(point=><div className="organizer-overview-month" key={point.key}>
           <div className="organizer-overview-bars"><span title={"Ingresos: "+money(point.income,currency)} style={{height:Math.max(point.income?4:0,point.income/maxBar*100)+"%"}}/><span className="expense" title={"Gastos: "+money(point.expense,currency)} style={{height:Math.max(point.expense?4:0,point.expense/maxBar*100)+"%"}}/></div>
@@ -115,7 +115,7 @@ export default function OrganizerOverview({ workspaceId, workspaceType }: { work
       {upcoming.length?<div className="organizer-overview-events">{upcoming.sort((a,b)=>a.due_date.localeCompare(b.due_date)).map(event=><div key={event.id}><span>{event.title}<small>{new Date(event.due_date+"T12:00:00").toLocaleDateString("es-AR")}</small></span><strong className={event.event_type==="income"?"positive":"negative"}>{event.event_type==="income"?"+":"−"} {money(Number(event.amount),currency)}</strong></div>)}</div>:<p className="organizer-overview-empty">No hay compromisos pendientes cargados para esta moneda en los próximos 30 días.</p>}
     </section>
     <section className="organizer-overview-panel">
-      <div className="organizer-section-heading"><div><h5>Presupuestos del mes</h5><p>Consumo real por categoría, calculado desde Movimientos.</p></div></div>
+      <div className="organizer-section-heading"><div><h5>Presupuestos del mes</h5><p>{workspaceType === "business" ? "Consumo real por categoría, calculado desde operaciones empresariales." : "Consumo real por categoría, calculado desde Movimientos."}</p></div></div>
       {budgetRows.length? <div className="organizer-overview-budgets">{budgetRows.map(b=><div key={b.id}><div><strong>{b.category}</strong><span>{money(b.spent,currency)} / {money(Number(b.amount_limit),currency)}</span></div><div className="organizer-budget-track"><span className={b.percent>=100?"over":b.percent>=80?"warning":""} style={{width:Math.min(100,Math.max(0,b.percent))+"%"}}/></div><small>{b.remaining>=0?"Disponible: "+money(b.remaining,currency):"Excedido por "+money(Math.abs(b.remaining),currency)}</small></div>)}</div>:<p className="organizer-overview-empty">No hay presupuestos configurados para esta moneda en el mes seleccionado.</p>}
     </section>
     <div className="organizer-overview-footer">
