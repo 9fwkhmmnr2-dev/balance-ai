@@ -154,10 +154,6 @@ function SearchablePicker({
   );
 }
 
-function countryFlag(code: string) {
-  return String.fromCodePoint(...code.toUpperCase().split("").map((char) => 127397 + char.charCodeAt(0)));
-}
-
 export default function OnboardingGate({
   children,
   mode = "onboarding"
@@ -507,7 +503,6 @@ export default function OnboardingGate({
     value: item.code,
     label: item.name,
     description: item.code,
-    icon: countryFlag(item.code),
     searchText: item.code
   }));
 

@@ -31,6 +31,17 @@ const accountTypes: { value: AccountType; label: string }[] = [
 
 const typeLabel = (type: AccountType) => accountTypes.find((item) => item.value === type)?.label ?? "Cuenta";
 
+function AccountTypeIcon({ type }: { type: AccountType }) {
+  const paths = {
+    cash: <><rect x="3" y="6" width="18" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /><path d="M6 9h.01M18 15h.01" /></>,
+    wallet: <><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H19a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a3 3 0 0 1-3-3V6.5Z" /><path d="M3 8h15a2 2 0 0 1 2 2v2h-4a2 2 0 0 0 0 4h4" /><path d="M16 14h.01" /></>,
+    bank: <><path d="m3 9 9-5 9 5" /><path d="M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18M4 9h16" /></>,
+    savings: <><path d="M5 10c1-2.2 3.4-3.5 7-3.5 3.3 0 5.7 1.1 6.8 3H21v4h-2.2c-.5 1.8-1.7 3-3.8 3.7V20h-3v-2H9v2H6v-3c-1.5-1-2.2-2.5-2.2-4.2H2v-3h3Z" /><path d="M14.5 9.5h.01M19 6l1-2" /></>,
+    other: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 12 9 5 9-5M3 16l9 5 9-5" /></>
+  };
+  return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">{paths[type]}</svg>;
+}
+
 function money(value: number, currency: string) {
   try {
     return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 2 }).format(value);
@@ -247,7 +258,7 @@ export default function AccountsView() {
 
         <div className="accounts-list-heading"><div><p className="eyebrow">TU ORGANIZACIÓN</p><h2>{showArchived ? "Todas las cuentas" : "Cuentas activas"}</h2></div><button className="accounts-text-button" onClick={() => setShowArchived((value) => !value)}>{showArchived ? "Ocultar archivadas" : "Ver archivadas"}</button></div>
 
-        {visibleAccounts.length === 0 ? <section className="accounts-empty"><h3>{showArchived ? "No hay cuentas para mostrar" : "Todavía no tenés cuentas"}</h3><p>Agregá efectivo, una billetera virtual, una cuenta bancaria o tus ahorros para empezar a organizar tus saldos.</p><button className="accounts-add-button" onClick={() => { resetForm(); setModalOpen(true); }}>Agregar primera cuenta</button></section> : <div className="accounts-grid">{visibleAccounts.map((account) => <article className={`account-card ${account.is_archived ? "archived" : ""}`} key={account.id}><div className="account-card-top"><span className="account-type-icon" aria-hidden="true">{account.type === "cash" ? "＄" : account.type === "wallet" ? "▣" : account.type === "bank" ? "⌂" : account.type === "savings" ? "◈" : "＋"}</span><span className="account-type-label">{typeLabel(account.type)}</span></div><h3>{account.name}</h3><p className="account-balance-label">Saldo actual</p><strong className="account-balance">{money(balances[account.id] ?? Number(account.initial_balance), account.currency)}</strong><div className="account-card-bottom">{account.is_archived ? <><span>Archivada</span><button onClick={() => void restoreAccount(account)}>Restaurar</button><button className="account-delete-button" disabled={deletingId === account.id} onClick={() => void deleteAccount(account)}>{deletingId === account.id ? "Eliminando..." : "Eliminar"}</button></> : <><span>{account.currency}</span><button onClick={() => void archiveAccount(account)}>Archivar</button><button className="account-delete-button" disabled={deletingId === account.id} onClick={() => void deleteAccount(account)}>{deletingId === account.id ? "Eliminando..." : "Eliminar"}</button></>}</div></article>)}</div>}
+        {visibleAccounts.length === 0 ? <section className="accounts-empty"><h3>{showArchived ? "No hay cuentas para mostrar" : "Todavía no tenés cuentas"}</h3><p>Agregá efectivo, una billetera virtual, una cuenta bancaria o tus ahorros para empezar a organizar tus saldos.</p><button className="accounts-add-button" onClick={() => { resetForm(); setModalOpen(true); }}>Agregar primera cuenta</button></section> : <div className="accounts-grid">{visibleAccounts.map((account) => <article className={`account-card ${account.is_archived ? "archived" : ""}`} key={account.id}><div className="account-card-top"><span className="account-type-icon"><AccountTypeIcon type={account.type} /></span><span className="account-type-label">{typeLabel(account.type)}</span></div><h3>{account.name}</h3><p className="account-balance-label">Saldo actual</p><strong className="account-balance">{money(balances[account.id] ?? Number(account.initial_balance), account.currency)}</strong><div className="account-card-bottom">{account.is_archived ? <><span>Archivada</span><button onClick={() => void restoreAccount(account)}>Restaurar</button><button className="account-delete-button" disabled={deletingId === account.id} onClick={() => void deleteAccount(account)}>{deletingId === account.id ? "Eliminando..." : "Eliminar"}</button></> : <><span>{account.currency}</span><button onClick={() => void archiveAccount(account)}>Archivar</button><button className="account-delete-button" disabled={deletingId === account.id} onClick={() => void deleteAccount(account)}>{deletingId === account.id ? "Eliminando..." : "Eliminar"}</button></>}</div></article>)}</div>}
       </>}
 
       {notice && <p className="accounts-notice" role="status">{notice}</p>}

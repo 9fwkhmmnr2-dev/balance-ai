@@ -8,16 +8,16 @@ type Friendship = { id: string; requester_id: string; addressee_id: string; stat
 type Achievement = { achievement_id: string; unlocked_at: string; catalog: { id: string; name: string; description: string; tier: "bronze" | "silver" | "gold" } | null };
 
 const avatars = [
-  { id: "avatar-01", mark: "🦊", label: "Zorro" }, { id: "avatar-02", mark: "🐼", label: "Panda" },
-  { id: "avatar-03", mark: "🐸", label: "Rana" }, { id: "avatar-04", mark: "🦉", label: "Búho" },
-  { id: "avatar-05", mark: "🐯", label: "Tigre" }, { id: "avatar-06", mark: "🐙", label: "Pulpo" },
-  { id: "avatar-07", mark: "🐧", label: "Pingüino" }, { id: "avatar-08", mark: "🐻", label: "Oso" },
-  { id: "avatar-09", mark: "🦁", label: "León" }, { id: "avatar-10", mark: "🐨", label: "Koala" },
-  { id: "avatar-11", mark: "🦋", label: "Mariposa" }, { id: "avatar-12", mark: "🐬", label: "Delfín" },
-  { id: "avatar-13", mark: "🐶", label: "Perro" }, { id: "avatar-14", mark: "🐱", label: "Gato" },
-  { id: "avatar-15", mark: "🐭", label: "Ratón" }, { id: "avatar-16", mark: "🐹", label: "Hámster" },
-  { id: "avatar-17", mark: "🫎", label: "Alce" }, { id: "avatar-18", mark: "🦧", label: "Orangután" },
-  { id: "avatar-19", mark: "🦭", label: "Foca" }
+  { id: "avatar-01", mark: "Z", label: "Zorro" }, { id: "avatar-02", mark: "P", label: "Panda" },
+  { id: "avatar-03", mark: "R", label: "Rana" }, { id: "avatar-04", mark: "B", label: "Búho" },
+  { id: "avatar-05", mark: "T", label: "Tigre" }, { id: "avatar-06", mark: "O", label: "Pulpo" },
+  { id: "avatar-07", mark: "P", label: "Pingüino" }, { id: "avatar-08", mark: "O", label: "Oso" },
+  { id: "avatar-09", mark: "L", label: "León" }, { id: "avatar-10", mark: "K", label: "Koala" },
+  { id: "avatar-11", mark: "M", label: "Mariposa" }, { id: "avatar-12", mark: "D", label: "Delfín" },
+  { id: "avatar-13", mark: "C", label: "Perro" }, { id: "avatar-14", mark: "G", label: "Gato" },
+  { id: "avatar-15", mark: "R", label: "Ratón" }, { id: "avatar-16", mark: "H", label: "Hámster" },
+  { id: "avatar-17", mark: "A", label: "Alce" }, { id: "avatar-18", mark: "O", label: "Orangután" },
+  { id: "avatar-19", mark: "F", label: "Foca" }
 ];
 
 
@@ -27,7 +27,7 @@ function AvatarMark({ avatarId }: { avatarId: string | null | undefined }) {
     <span
       role="img"
       aria-label={avatar.label}
-      style={{ fontFamily: '"Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif' }}
+      style={{ fontFamily: "Manrope, sans-serif", fontWeight: 800, letterSpacing: "-.04em" }}
     >
       {avatar.mark}
     </span>

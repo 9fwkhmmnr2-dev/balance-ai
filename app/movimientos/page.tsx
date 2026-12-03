@@ -242,7 +242,7 @@ function MovementsContent() {
     <div className="movements-page">
       <MobileMenu />
       <header className="movements-desktop-nav">
-        <a href="/" className="mobile-brand">FINANCE<span>.</span>AI</a>
+        <a href="/" className="mobile-brand">FINANCE<span>.</span>TRACK</a>
         <nav><a href="/">Inicio</a><a href="/movimientos" aria-current="page">Movimientos</a><a href="/cuentas">Mis cuentas</a><a href="/transferencias">Transferencias</a><a href="/conversor">Conversor</a><a href="/perfil">Perfil</a></nav>
       </header>
       <main className="movements-main">

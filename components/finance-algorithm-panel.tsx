@@ -60,10 +60,10 @@ export default function FinanceAlgorithmPanel() {
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, flexWrap: "wrap", marginBottom: 24 }}>
         <div>
           <p style={{ color: "#B99AD8", fontSize: 11, fontWeight: 700, letterSpacing: 2 }}>FINANCE.TRACK / INTELIGENCIA</p>
-          <h1 style={{ fontSize: "clamp(28px, 5vw, 42px)", margin: "8px 0" }}>FINANCE: ALGORITMO</h1>
+          <h1 style={{ fontSize: "clamp(28px, 5vw, 42px)", margin: "8px 0", color: "#C8A96B" }}>FINANCE: ALGORITMO</h1>
           <p style={{ color: "#AAA7B0", margin: 0 }}>Análisis determinístico de tu perfil, compromisos y objetivos registrados.</p>
         </div>
-        <button type="button" onClick={() => void load()} disabled={loading} style={{ border: "1px solid #514064", borderRadius: 10, padding: "10px 14px", background: "#211A2D", color: "#F2F0EB", cursor: loading ? "wait" : "pointer" }}>
+        <button type="button" onClick={() => void load()} disabled={loading} style={{ border: "1px solid #6E5D3C", borderRadius: 10, padding: "10px 14px", background: "#211A2D", color: "#C8A96B", cursor: loading ? "wait" : "pointer" }}>
           {loading ? "Analizando…" : "Actualizar análisis"}
         </button>
       </header>

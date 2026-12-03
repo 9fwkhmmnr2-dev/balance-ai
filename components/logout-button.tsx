@@ -13,7 +13,7 @@ export default function LogoutButton() {
   }
 
   return (
-    <button onClick={handleLogout}>
+    <button onClick={handleLogout} style={{ background: "#211A2D", color: "#C8A96B", border: "1px solid #6E5D3C", borderRadius: 10, padding: "11px 16px", fontWeight: 700, cursor: "pointer" }}>
       Cerrar sesión
     </button>
   );
