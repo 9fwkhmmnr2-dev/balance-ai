@@ -33,29 +33,6 @@ type QuoteResponse = {
 
 type GlobalConversion = { value: number; rate: number; updatedAt: string | null; source: string; stale: boolean };
 
-type CurrencyPulseItem = {
-  code: string;
-  name: string;
-  latestRate: number;
-  previousRate: number;
-  changePercent: number;
-  direction: "up" | "down" | "stable";
-  latestDate: string;
-  previousDate: string;
-  observations: number;
-  headline: string;
-  explanation: string;
-};
-type CurrencyPulsePayload = {
-  provider: string;
-  providerUrl: string;
-  base: string;
-  fetchedAt: string;
-  currencies: CurrencyPulseItem[];
-  notice: string;
-  error?: string;
-};
-
 function parseAmount(value: string): number | null {
   const normalized = value.trim().replace(/[.]/g, "").replace(",", ".");
   const parsed = Number(normalized);
@@ -93,9 +70,6 @@ export default function CurrencyConverterView() {
   const [globalConversion, setGlobalConversion] = useState<GlobalConversion | null>(null);
   const [globalLoading, setGlobalLoading] = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
-  const [currencyPulse, setCurrencyPulse] = useState<CurrencyPulsePayload | null>(null);
-  const [pulseError, setPulseError] = useState<string | null>(null);
-  const [pulseLoading, setPulseLoading] = useState(true);
 
   useEffect(() => {
     let active = true;
@@ -123,29 +97,6 @@ export default function CurrencyConverterView() {
     return () => { active = false; };
   }, [refreshKey]);
 
-
-  useEffect(() => {
-    let active = true;
-    async function loadCurrencyPulse() {
-      setPulseLoading(true);
-      setPulseError(null);
-      try {
-        const response = await fetch("/api/currency-pulse", { cache: "no-store" });
-        const data = await response.json() as CurrencyPulsePayload;
-        if (!response.ok) throw new Error(data.error || "No pudimos consultar las novedades de monedas.");
-        if (active) setCurrencyPulse(data);
-      } catch (cause) {
-        if (active) {
-          setCurrencyPulse(null);
-          setPulseError(cause instanceof Error ? cause.message : "No pudimos consultar las novedades de monedas.");
-        }
-      } finally {
-        if (active) setPulseLoading(false);
-      }
-    }
-    void loadCurrencyPulse();
-    return () => { active = false; };
-  }, [refreshKey]);
 
   const parsedAmount = useMemo(() => parseAmount(amount), [amount]);
   const isStandardCurrencyPair = ["ARS", "USD", "EUR"].includes(from) && ["ARS", "USD", "EUR"].includes(to);
@@ -273,6 +224,7 @@ export default function CurrencyConverterView() {
           <a href="/cuentas">Mis cuentas</a>
           <a href="/transferencias">Transferencias</a>
           <a href="/conversor" aria-current="page">Conversor</a>
+          <a href="/cotizaciones">Cotizaciones</a>
           <a href="/perfil">Perfil</a>
         </nav>
       </header>
@@ -422,29 +374,6 @@ export default function CurrencyConverterView() {
           </section>
         )}
 
-        <section className="currency-pulse" aria-labelledby="currency-pulse-title">
-          <div className="currency-pulse-heading">
-            <div><p className="eyebrow">ACTUALIZACIÓN DIARIA</p><h2 id="currency-pulse-title">Pulso de monedas</h2><p>Movimientos recientes frente al dólar, calculados únicamente con series diarias disponibles.</p></div>
-            <button type="button" onClick={() => setRefreshKey((value) => value + 1)} disabled={pulseLoading}>{pulseLoading ? "Actualizando…" : "Actualizar"}</button>
-          </div>
-          {pulseLoading ? <p className="currency-pulse-status">Consultando últimas publicaciones…</p> :
-            pulseError ? <p className="currency-pulse-status error">{pulseError}</p> :
-            currencyPulse && currencyPulse.currencies.length > 0 ? <>
-              <div className="currency-pulse-grid">
-                {currencyPulse.currencies.slice(0, 8).map((item) => <article className="currency-pulse-item" key={item.code}>
-                  <div className="currency-pulse-item-top"><span>{item.code}</span><small>{item.name}</small></div>
-                  <strong>{item.headline}</strong>
-                  <p>{item.explanation}</p>
-                  <div className="currency-pulse-change">
-                    <b className={item.direction}>{item.changePercent > 0 ? "+" : ""}{item.changePercent.toFixed(2).replace(".", ",")}%</b>
-                    <small>{item.previousDate} → {item.latestDate}</small>
-                  </div>
-                </article>)}
-              </div>
-              <div className="currency-pulse-source"><span>{currencyPulse.provider} · Base USD · Actualizado {formatDate(currencyPulse.fetchedAt)}</span><a href={currencyPulse.providerUrl} target="_blank" rel="noreferrer">Ver fuente y metodología</a></div>
-              <p className="currency-pulse-note">{currencyPulse.notice}</p>
-            </> : <p className="currency-pulse-status">No hay suficientes observaciones diarias recientes para publicar movimientos hoy.</p>}
-        </section>
         <p className="converter-disclaimer">Las conversiones son informativas y no modifican los saldos de tus cuentas ni registran movimientos. Las cotizaciones pueden variar según la fuente y el momento de consulta.</p>
       </main>
     </div>
