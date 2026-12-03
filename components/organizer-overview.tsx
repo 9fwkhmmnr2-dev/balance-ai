@@ -33,6 +33,9 @@ export default function OrganizerOverview({ workspaceId, workspaceType }: { work
     const userId=userData.user.id;
     const now=new Date();const from=new Date(now.getFullYear(),now.getMonth()-5,1);
     const start=dateKey(from);const end=dateKey(addDays(now,30));
+    const movementQuery = workspaceType === "business"
+      ? supabase.from("finance_organizer_business_movements").select("id,type,amount,currency,movement_date,category").eq("user_id",userId).eq("workspace_id",workspaceId).gte("movement_date",start).lte("movement_date",today()).order("movement_date")
+      : supabase.from("movements").select("id,type,amount,currency,movement_date,category").eq("user_id",userId).eq("workspace_id",workspaceId).gte("movement_date",start).lte("movement_date",today()).order("movement_date");
     const [movementResult,eventResult,budgetResult,projectResult,ruleResult]=await Promise.all([
       movementQuery,
       supabase.from("finance_organizer_calendar_events").select("id,title,event_type,amount,currency,due_date,status").eq("user_id",userId).eq("workspace_id",workspaceId).eq("status","pending").gte("due_date",today()).lte("due_date",end).order("due_date"),
