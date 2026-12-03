@@ -63,7 +63,9 @@ export default function OrganizerWorkspace() {
       if (userError || !userData.user) throw new Error("No pudimos verificar tu sesión.");
       const [{ data: profileData, error: profileError }, { data: preferenceData, error: preferenceError }, { data: workspaceData, error: workspaceError }, { data: planData }] = await Promise.all([
         supabase.from("financial_profiles").select("income_sources, pay_frequency, expense_categories, default_currency, currency").eq("user_id", userData.user.id).maybeSingle(),
-        supabase.from("finance_organizer_preferences").select("dashboard_widgets, hidden_widgets, is_customized").eq("user_id", userData.user.id).maybeSingle(),
+        supabase.from("finance_organizer_preferences").select("dashboard_widgets, hidden_widgets, is_customized, active_workspace_id").eq("user_id", userData.user.id).maybeSingle(),
+        supabase.from("finance_organizer_workspaces").select("id,name,workspace_type,business_profile,description,is_default").eq("user_id", userData.user.id).order("created_at", { ascending: true }),
+        supabase.from("user_plan_subscriptions").select("plan,status,expires_at").eq("user_id", userData.user.id).maybeSingle(),
       ]);
       if (profileError) throw profileError;
       if (workspaceError) throw workspaceError;
@@ -73,6 +75,22 @@ export default function OrganizerWorkspace() {
       }
       const profileContext = (profileData ?? null) as ProfileContext | null;
       setProfile(profileContext);
+      let availableWorkspaces = (workspaceData ?? []) as OrganizerWorkspaceRecord[];
+      let personalWorkspace = availableWorkspaces.find(item => item.workspace_type === "personal");
+      if (!personalWorkspace) {
+        const { data: createdPersonal, error: createPersonalError } = await supabase.from("finance_organizer_workspaces")
+          .insert({ user_id: userData.user.id, name: "Personal", workspace_type: "personal", is_default: true })
+          .select("id,name,workspace_type,business_profile,description,is_default").single();
+        if (createPersonalError) throw createPersonalError;
+        personalWorkspace = createdPersonal as OrganizerWorkspaceRecord;
+        availableWorkspaces = [...availableWorkspaces, personalWorkspace];
+      }
+      setWorkspaces(availableWorkspaces);
+      const savedWorkspaceId = preferenceData?.active_workspace_id;
+      setActiveWorkspaceId(savedWorkspaceId && availableWorkspaces.some(item => item.id === savedWorkspaceId) ? savedWorkspaceId : personalWorkspace.id);
+      const planExpiry = planData?.expires_at ? Date.parse(planData.expires_at) : null;
+      const planActive = planData?.status === "active" || (planData?.status === "cancelled" && planExpiry !== null && Number.isFinite(planExpiry) && planExpiry > Date.now());
+      setIsPlus(planData?.plan === "premium" && planActive && (planExpiry === null || planExpiry > Date.now()));
       if (preferenceData) {
         const saved = preferenceData as OrganizerPreferences;
         const savedOrder = validWidgetIds(saved.dashboard_widgets);
