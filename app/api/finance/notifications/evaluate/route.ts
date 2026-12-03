@@ -18,6 +18,48 @@ type Candidate = {
   payload?: Record<string, unknown>;
 };
 
+/**
+ * Available notification types by module and minimum plan.
+ * This is a feature catalog, not a delivery quota: each eligible event can
+ * generate its own notification, protected by the event-specific dedupe key.
+ */
+const NOTIFICATION_CATALOG: Record<string, Record<string, "free" | "plus">> = {
+  system: {
+    account_setup_incomplete: "free",
+    income_profile_incomplete: "free",
+  },
+  accounts: {
+    accounts_not_configured: "free",
+    account_negative_balance: "free",
+  },
+  movements: {
+    movement_first_entry_reminder: "free",
+    movement_uncategorized_entries: "free",
+    movement_tracking_inactive: "plus",
+  },
+  objectives: {
+    goal_deadline_approaching: "free",
+    goal_deadline_passed: "free",
+    goal_progress_milestone: "plus",
+  },
+  operations: {
+    commitment_overdue: "free",
+    commitment_due_soon: "free",
+    recurring_rule_due_soon: "plus",
+  },
+  organizer: {
+    organizer_event_overdue: "free",
+    organizer_event_approaching: "free",
+    organizer_business_account_due: "plus",
+    organizer_budget_threshold: "plus",
+  },
+  algorithm: {
+    monthly_cashflow_negative: "free",
+    monthly_expense_concentration: "free",
+    monthly_expense_increase: "plus",
+  },
+};
+
 const dayKey = (date: Date) => {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Argentina/Buenos_Aires",
@@ -368,15 +410,17 @@ export async function POST(request: Request) {
       });
     });
 
-    // El catálogo Free conserva dos señales base por módulo; Plus habilita las señales avanzadas.
-    const moduleCounts = new Map<string, number>();
+    // El plan habilita tipos del catálogo; no limita la cantidad de eventos recibidos.
     let created = 0;
+    let skippedByPlan = 0;
     for (const item of candidates) {
-      if (item.tier === "plus" && !planAccess.isPlus) continue;
+      const minimumPlan = NOTIFICATION_CATALOG[item.module]?.[item.type];
+      if (!minimumPlan) continue;
+      if (minimumPlan === "plus" && !planAccess.isPlus) {
+        skippedByPlan += 1;
+        continue;
+      }
       if (modules[item.module] === false) continue;
-      const count = moduleCounts.get(item.module) ?? 0;
-      const moduleLimit = planAccess.isPlus ? 6 : 2;
-      if (count >= moduleLimit) continue;
       const { error } = await supabase.from("finance_notifications").insert({
         user_id: userId,
         notification_type: item.type,
@@ -387,12 +431,11 @@ export async function POST(request: Request) {
         source_module: item.module,
         source_entity_type: item.entityType ?? null,
         source_entity_id: item.entityId ?? null,
-        payload: { ...(item.payload ?? {}), plan: planAccess.isPlus ? "plus" : "free" },
+        payload: { ...(item.payload ?? {}), plan: planAccess.isPlus ? "plus" : "free", minimum_plan: minimumPlan },
         dedupe_key: `auto:${item.key}`,
       });
       if (!error) {
         created += 1;
-        moduleCounts.set(item.module, count + 1);
       } else if (error.code !== "23505") {
         console.error("[FINANCE_AUTO_NOTIFICATION_INSERT_FAILED]", { code: error.code, module: item.module, type: item.type });
       }
@@ -400,6 +443,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       created,
+      skipped_by_plan: skippedByPlan,
       plan: planAccess.isPlus ? "plus" : "free",
       checked_modules: ["system","accounts","movements","objectives","operations","organizer","algorithm"],
       skipped_modules: ["savings"],
