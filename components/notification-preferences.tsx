@@ -106,7 +106,7 @@ export default function NotificationPreferences() {
   return <section style={{ display: "grid", gap: 14, color: "#f3f0e9" }}>
     <div style={card}>
       <h3 style={{ margin: "0 0 5px", fontSize: 16 }}>Notificaciones internas</h3>
-      <p style={{ margin: "0 0 14px", color: "#aaa7b0", fontSize: 13 }}>Por ahora, FINANCE.TRACK te avisa dentro de la aplicación. Los canales externos permanecen desactivados.</p>
+      <p style={{ margin: "0 0 14px", color: "#aaa7b0", fontSize: 13 }}>Podés recibir avisos dentro de la aplicación y, si lo habilitás, también por email. SMS y WhatsApp no están incluidos.</p>
       <label style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 0" }}>
         <input type="checkbox" checked={preferences.in_app_enabled} onChange={e => toggle("in_app_enabled", e.target.checked)} />
         <span><strong>Dentro de FINANCE.TRACK</strong><small style={{ display: "block", color: "#aaa7b0" }}>Centro de notificaciones en Seguimiento y avisos push en Inicio.</small></span>
