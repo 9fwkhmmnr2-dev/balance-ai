@@ -68,7 +68,7 @@ export async function PUT(request: Request) {
     email_enabled: input.email_enabled,
     phone_enabled: false,
     phone_number: null,
-    phone_channel: null,
+    phone_channel: "sms",
     delivery_frequency: frequency,
     module_preferences: Object.fromEntries(Object.keys(DEFAULT_MODULES).map(key => [key, moduleInput[key] as boolean])),
     email_consent_at: input.email_enabled ? previous?.email_consent_at ?? now : previous?.email_consent_at ?? null,
