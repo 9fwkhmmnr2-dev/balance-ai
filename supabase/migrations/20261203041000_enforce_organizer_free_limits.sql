@@ -38,7 +38,7 @@ begin
   elsif tg_table_name = 'finance_organizer_clients' then
     select count(*) into current_count
     from public.finance_organizer_clients
-    where user_id = new.user_id and workspace_id = new.workspace_id and status = 'active';
+    where user_id = new.user_id and workspace_id = new.workspace_id and status = 'active' and id <> new.id;
     if current_count >= 5 and new.status = 'active' then
       raise exception 'ORGANIZER_FREE_LIMIT: active_clients';
     end if;
@@ -59,7 +59,7 @@ begin
   elsif tg_table_name = 'finance_organizer_recurring_rules' then
     select count(*) into current_count
     from public.finance_organizer_recurring_rules
-    where user_id = new.user_id and workspace_id = new.workspace_id and is_active = true;
+    where user_id = new.user_id and workspace_id = new.workspace_id and is_active = true and id <> new.id;
     if current_count >= 3 and new.is_active then
       raise exception 'ORGANIZER_FREE_LIMIT: active_recurring_rules';
     end if;
@@ -76,11 +76,11 @@ create trigger finance_organizer_workspaces_free_limit
   for each row execute function public.finance_organizer_enforce_free_limits();
 
 create trigger finance_organizer_clients_free_limit
-  before insert on public.finance_organizer_clients
+  before insert or update of status on public.finance_organizer_clients
   for each row execute function public.finance_organizer_enforce_free_limits();
 
 create trigger finance_organizer_projects_free_limit
-  before insert on public.finance_organizer_projects
+  before insert or update of status on public.finance_organizer_projects
   for each row execute function public.finance_organizer_enforce_free_limits();
 
 create trigger finance_organizer_budgets_free_limit
@@ -88,5 +88,5 @@ create trigger finance_organizer_budgets_free_limit
   for each row execute function public.finance_organizer_enforce_free_limits();
 
 create trigger finance_organizer_recurring_free_limit
-  before insert on public.finance_organizer_recurring_rules
+  before insert or update of is_active on public.finance_organizer_recurring_rules
   for each row execute function public.finance_organizer_enforce_free_limits();
