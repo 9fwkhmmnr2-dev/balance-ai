@@ -128,7 +128,7 @@ alter table public.finance_organizer_preferences
   add constraint finance_organizer_preferences_active_workspace_fk
   foreign key (active_workspace_id, user_id)
   references public.finance_organizer_workspaces (id, user_id)
-  on delete set null;
+  on delete set null (active_workspace_id);
 
 alter table public.finance_organizer_calendar_events
   add constraint finance_organizer_calendar_workspace_user_fk
