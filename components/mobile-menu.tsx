@@ -12,7 +12,6 @@ const navigation: Array<{ label: string; href: string; icon: NavigationIconName 
   { label: "Planificación", href: "/planificacion", icon: "target" },
   { label: "Transferencias", href: "/transferencias", icon: "transfer" },
   { label: "Conversor", href: "/conversor", icon: "exchange" },
-  { label: "Cotizaciones", href: "/cotizaciones", icon: "chart" },
   { label: "Plan ahorro", href: "/plan-ahorro", icon: "piggy-bank" },
   { label: "FINANCE WRAPPED", href: "/wrapped", icon: "sparkles" },
   { label: "Seguimiento", href: "/seguimientos", icon: "chart" },
