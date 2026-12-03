@@ -29,10 +29,8 @@ const field: React.CSSProperties = { width: "100%", background: "#09090c", color
 
 export default function NotificationPreferences() {
   const [preferences, setPreferences] = useState<Preferences>(defaults);
-  const [email, setEmail] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [testing, setTesting] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
@@ -48,7 +46,6 @@ export default function NotificationPreferences() {
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || "No pudimos cargar las preferencias.");
         if (active) {
-          setEmail(payload.email ?? null);
           setPreferences({ ...defaults, ...payload.preferences, module_preferences: { ...defaults.module_preferences, ...(payload.preferences?.module_preferences ?? {}) } });
         }
       } catch (cause) { if (active) setError(cause instanceof Error ? cause.message : "No pudimos cargar las preferencias."); }
@@ -72,7 +69,7 @@ export default function NotificationPreferences() {
       const token = await getToken();
       const response = await fetch("/api/finance/notification-preferences", {
         method: "PUT", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(preferences),
+        body: JSON.stringify({ ...preferences, email_enabled: false, delivery_frequency: "immediate" }),
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "No pudimos guardar tus preferencias.");
@@ -82,36 +79,17 @@ export default function NotificationPreferences() {
     finally { setSaving(false); }
   }
 
-  async function sendTestEmail() {
-    setTesting(true); setError(""); setMessage("");
-    try {
-      const token = await getToken();
-      const response = await fetch("/api/finance/notifications/test-email", {
-        method: "POST", headers: { Authorization: `Bearer ${token}` },
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "No pudimos enviar el email de prueba.");
-      setMessage(`Email de prueba enviado a ${payload.to}. Revisá tu bandeja de entrada y spam.`);
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "No pudimos enviar el email de prueba."); }
-    finally { setTesting(false); }
-  }
-
   const toggle = (key: keyof Preferences, value: boolean) => setPreferences(current => ({ ...current, [key]: value }));
   if (loading) return <div style={card}>Cargando preferencias de comunicación…</div>;
 
   return <section style={{ display: "grid", gap: 14, color: "#f3f0e9" }}>
     <div style={card}>
-      <h3 style={{ margin: "0 0 5px", fontSize: 16 }}>Canales de comunicación</h3>
-      <p style={{ margin: "0 0 14px", color: "#aaa7b0", fontSize: 13 }}>Elegí dónde querés recibir avisos. Los correos externos requieren tu autorización.</p>
-      <label style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 0", borderBottom: "1px solid #2b2b32" }}>
+      <h3 style={{ margin: "0 0 5px", fontSize: 16 }}>Notificaciones internas</h3>
+      <p style={{ margin: "0 0 14px", color: "#aaa7b0", fontSize: 13 }}>Por ahora, FINANCE.TRACK te avisa dentro de la aplicación. Los canales externos permanecen desactivados.</p>
+      <label style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 0" }}>
         <input type="checkbox" checked={preferences.in_app_enabled} onChange={e => toggle("in_app_enabled", e.target.checked)} />
-        <span><strong>Dentro de FINANCE.TRACK</strong><small style={{ display: "block", color: "#aaa7b0" }}>Centro de notificaciones en Seguimiento.</small></span>
+        <span><strong>Dentro de FINANCE.TRACK</strong><small style={{ display: "block", color: "#aaa7b0" }}>Centro de notificaciones en Seguimiento y avisos push en Inicio.</small></span>
       </label>
-      <label style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "12px 0" }}>
-        <input type="checkbox" checked={preferences.email_enabled} onChange={e => toggle("email_enabled", e.target.checked)} />
-        <span><strong>Email</strong><small style={{ display: "block", color: "#aaa7b0" }}>{email || "No hay email asociado a esta cuenta."}</small></span>
-      </label>
-      <p style={{ color: "#a9a5af", fontSize: 12, margin: "8px 0 0" }}>Los avisos externos no incluirán saldos, montos ni detalles de tus movimientos.</p>
     </div>
 
     <div style={card}>
@@ -125,23 +103,11 @@ export default function NotificationPreferences() {
       </div>
     </div>
 
-    <div style={card}>
-      <h3 style={{ margin: "0 0 5px", fontSize: 16 }}>Frecuencia de emails</h3>
-      <p style={{ margin: "0 0 12px", color: "#aaa7b0", fontSize: 13 }}>Definí cómo agruparemos los avisos por correo.</p>
-      <select style={field} value={preferences.delivery_frequency} onChange={e => setPreferences(p => ({ ...p, delivery_frequency: e.target.value as Preferences["delivery_frequency"] }))}>
-        <option value="immediate">Inmediatamente</option><option value="daily">Resumen diario</option><option value="weekly">Resumen semanal</option>
-      </select>
-      <p style={{ color: "#aaa7b0", fontSize: 12, marginBottom: 0 }}>Los avisos urgentes podrán mantener prioridad inmediata cuando el email esté habilitado.</p>
-    </div>
-
     {error && <p role="alert" style={{ color: "#e6a2a2", margin: 0 }}>{error}</p>}
     {message && <p role="status" style={{ color: "#9cc9a5", margin: 0 }}>{message}</p>}
     <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
-      <button onClick={() => void save()} disabled={saving || testing} style={{ background: "#c5ad78", color: "#17130b", border: 0, borderRadius: 10, padding: "13px 18px", fontWeight: 700, cursor: saving ? "wait" : "pointer", opacity: saving || testing ? .7 : 1 }}>
+      <button onClick={() => void save()} disabled={saving} style={{ background: "#c5ad78", color: "#17130b", border: 0, borderRadius: 10, padding: "13px 18px", fontWeight: 700, cursor: saving ? "wait" : "pointer", opacity: saving ? .7 : 1 }}>
         {saving ? "Guardando…" : "Guardar preferencias"}
-      </button>
-      <button onClick={() => void sendTestEmail()} disabled={saving || testing || !email} style={{ background: "#17171c", color: "#f3f0e9", border: "1px solid #49434f", borderRadius: 10, padding: "13px 18px", fontWeight: 700, cursor: testing ? "wait" : "pointer", opacity: saving || testing || !email ? .6 : 1 }}>
-        {testing ? "Enviando…" : "Enviar email de prueba"}
       </button>
     </div>
   </section>;
