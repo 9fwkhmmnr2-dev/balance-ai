@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 type Message = { role: "user" | "model"; content: string };
@@ -12,6 +12,31 @@ export default function OrganizerVeraAssistant({ workspaceId, workspaceName }: {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [remaining, setRemaining] = useState<number | null>(null);
+  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
+  const dragRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (expanded) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, originX: rect.left, originY: rect.top, moved: false };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setPosition({ left: rect.left, top: rect.top });
+  };
+  const handlePointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) drag.moved = true;
+    if (!drag.moved) return;
+    setPosition({ left: Math.max(8, Math.min(window.innerWidth - 64, drag.originX + dx)), top: Math.max(8, Math.min(window.innerHeight - 64, drag.originY + dy)) });
+  };
+  const handlePointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (dragRef.current?.pointerId !== event.pointerId) return;
+    suppressClick.current = dragRef.current.moved;
+    dragRef.current = null;
+  };
 
   const send = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -53,14 +78,13 @@ export default function OrganizerVeraAssistant({ workspaceId, workspaceName }: {
   const reset = () => { setMessages([]); setDraft(""); setError(""); setRemaining(null); };
 
   return (
-    <section className="organizer-vera-assistant">
-      <button type="button" className="organizer-vera-toggle" onClick={() => setExpanded(value => !value)} aria-expanded={expanded}>
-        <span className="organizer-vera-mark">V</span>
-        <span className="organizer-vera-toggle-copy"><strong>VERA ORGANIZER</strong><small>Asistencia contextual · {workspaceName}</small></span>
-        <span className="organizer-vera-toggle-action">{expanded ? "Cerrar" : "Consultar"}</span>
-      </button>
+    <div className="organizer-vera-assistant">
       {expanded && (
-        <div className="organizer-vera-panel">
+        <section className="organizer-vera-panel" role="dialog" aria-label="VERA Copilot">
+          <div className="organizer-vera-panel-heading">
+            <div className="organizer-vera-panel-brand"><span className="organizer-vera-mark">V</span><div><strong>VERA COPILOT</strong><small>{workspaceName}</small></div></div>
+            <button type="button" className="organizer-vera-close" onClick={() => setExpanded(false)} aria-label="Cerrar VERA">×</button>
+          </div>
           <div className="organizer-vera-intro">
             <strong>¿Qué necesitás organizar?</strong>
             <p>VERA consulta únicamente los datos del espacio activo: movimientos, proyectos, presupuestos, calendario y recurrencias. En Empresas también analiza proveedores e ingresos y gastos generales.</p>
@@ -85,8 +109,15 @@ export default function OrganizerVeraAssistant({ workspaceId, workspaceName }: {
             </div>
           </form>
           <small className="organizer-vera-footnote">VERA puede analizar y proponer. No modifica registros ni ejecuta acciones desde esta conversación.</small>
-        </div>
+        </section>
       )}
-    </section>
+      <button type="button" className="organizer-vera-fab"
+        onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp}
+        onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } setExpanded(value => !value); }}
+        style={position ? { left: position.left, top: position.top, right: "auto", bottom: "auto" } : undefined}
+        aria-label={expanded ? "Cerrar VERA Copilot" : "Abrir VERA Copilot"} aria-expanded={expanded} title="VERA Copilot">
+        <span className="organizer-vera-mark">V</span>
+      </button>
+    </div>
   );
 }
