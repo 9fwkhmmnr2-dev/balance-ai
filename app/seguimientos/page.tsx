@@ -39,6 +39,9 @@ function monthLabel(key: string) {
   const [year, month] = key.split("-").map(Number);
   return new Date(year, month - 1, 1).toLocaleDateString("es-AR", { month: "short", year: "2-digit" }).replace(".", "");
 }
+function localDateKey(date: Date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
 
 function TrackingContent() {
   const [movements, setMovements] = useState<Movement[]>([]);
@@ -234,6 +237,12 @@ function TrackingContent() {
   ];
   const maxBar = Math.max(1, ...monthly.flatMap(x => [x.income, x.expenses]));
   const maxCategory = Math.max(1, ...categories.map(x => x.amount));
+  const today = new Date();
+  const todayKey = localDateKey(today);
+  const next30Days = new Date(today);
+  next30Days.setDate(next30Days.getDate() + 30);
+  const next30DaysKey = localDateKey(next30Days);
+  const upcomingRules = recurringRules.filter(rule => rule.next_due_date >= todayKey && rule.next_due_date <= next30DaysKey);
 
   return <div style={{ maxWidth: 1120, margin: "0 auto", padding: "28px 20px 48px", color: "var(--foreground, #f5f3ef)" }}>
     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 16, flexWrap: "wrap" }}>
@@ -291,17 +300,12 @@ function TrackingContent() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10, marginTop: 14 }}>
           <article style={{ ...panel, padding: 14 }}><small style={muted}>Reglas activas</small><strong style={{ display: "block", fontSize: 24, color: gold, marginTop: 6 }}>{recurringRules.length}</strong></article>
           <article style={{ ...panel, padding: 14 }}><small style={muted}>Movimientos automáticos registrados</small><strong style={{ display: "block", fontSize: 24, marginTop: 6 }}>{movements.filter(item => Boolean(item.recurring_rule_id)).length}</strong></article>
-          <article style={{ ...panel, padding: 14 }}><small style={muted}>Próximos vencimientos · 30 días</small><strong style={{ display: "block", fontSize: 24, marginTop: 6 }}>{recurringRules.filter(rule => {
-            const due = new Date(rule.next_due_date + "T12:00:00");
-            const today = new Date(); today.setHours(0,0,0,0);
-            const limit = new Date(today); limit.setDate(limit.getDate() + 30);
-            return due <= limit;
-          }).length}</strong></article>
+          <article style={{ ...panel, padding: 14 }}><small style={muted}>Próximos vencimientos · 30 días</small><strong style={{ display: "block", fontSize: 24, marginTop: 6 }}>{upcomingRules.length}</strong></article>
         </div>
       </section>
       <section style={{ ...panel, marginBottom: 12 }}>
         <h2 style={{ fontSize: 17, marginTop: 0 }}>Próximos vencimientos</h2>
-        {recurringRules.length === 0 ? <p style={muted}>Todavía no hay reglas activas. Podés crear una o importar datos disponibles desde tu perfil y compromisos.</p> : recurringRules.slice(0, 12).map(rule => <div key={rule.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", padding: "11px 0", borderBottom: "1px solid #292930" }}>
+        {upcomingRules.length === 0 ? <p style={muted}>No hay vencimientos previstos dentro de los próximos 30 días. Las reglas activas se mantienen disponibles en el panel inferior.</p> : upcomingRules.map(rule => <div key={rule.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", padding: "11px 0", borderBottom: "1px solid #292930" }}>
           <div><strong>{rule.title}</strong><div style={{ ...muted, fontSize: 12, marginTop: 4 }}>{rule.event_type === "income" ? "Ingreso previsto" : "Gasto previsto"} · {rule.category} · {rule.frequency === "biweekly" ? "Quincenal" : rule.frequency === "weekly" ? "Semanal" : rule.frequency === "yearly" ? "Anual" : "Mensual"}</div><small style={muted}>Próxima fecha: {new Date(rule.next_due_date + "T12:00:00").toLocaleDateString("es-AR")}</small></div>
           <strong style={{ color: rule.event_type === "income" ? "#9cc9a5" : "#d99a9a", whiteSpace: "nowrap" }}>{formatMoney(Number(rule.amount), rule.currency)}</strong>
         </div>)}
