@@ -20,7 +20,8 @@ const modules: Array<{ key: keyof Modules; label: string; description: string }>
   { key: "accounts", label: "Mis cuentas", description: "Cambios relevantes en tus cuentas." },
   { key: "movements", label: "Movimientos", description: "Actividad y movimientos registrados." },
   { key: "savings", label: "Plan ahorro", description: "Precios, canastas y oportunidades." },
-  { key: "operations", label: "Operaciones", description: "Acciones y planes que requieren atención." },\n  { key: "organizer", label: "Organizador", description: "Agenda, compromisos y actividad de trabajo." },
+  { key: "operations", label: "Operaciones", description: "Acciones y planes que requieren atención." },
+  { key: "organizer", label: "Organizador", description: "Agenda, compromisos y actividad de trabajo." },
   { key: "algorithm", label: "FINANCE: ALGORITMO", description: "Patrones y alertas detectadas." },
   { key: "system", label: "Cuenta y sistema", description: "Seguridad y avisos importantes del servicio." },
 ];
