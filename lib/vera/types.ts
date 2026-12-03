@@ -131,6 +131,10 @@ export type VeraFinancialContext = {
         type: string; description: string; amount: number; currency: string; category: string; date: string;
         project: string | null; client: string | null; supplier: string | null;
       }>;
+      accounts: Array<{
+        type: "receivable" | "payable"; title: string; amount: number; paid: number; remaining: number;
+        currency: string; dueDate: string; status: string; client: string | null; supplier: string | null; project: string | null;
+      }>;
     } | null;
   };
 };
