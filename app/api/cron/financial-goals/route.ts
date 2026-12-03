@@ -21,20 +21,30 @@ export async function GET(request: Request) {
     const supabase = createClient(url, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
-    const { data, error } = await supabase.rpc("process_financial_goal_recurring_rules_multi_currency");
-    if (error) {
-      const missingFunction = error.code === "42883" || error.code === "PGRST202" || /process_financial_goal_recurring_rules_multi_currency/i.test(error.message ?? "");
-      if (!missingFunction) throw error;
+
+    let goalMovements = 0;
+    const goals = await supabase.rpc("process_financial_goal_recurring_rules_multi_currency");
+    if (!goals.error) {
+      goalMovements = Number(goals.data ?? 0);
+    } else {
+      const missingFunction = goals.error.code === "42883" || goals.error.code === "PGRST202" || /process_financial_goal_recurring_rules_multi_currency/i.test(goals.error.message ?? "");
+      if (!missingFunction) throw goals.error;
       const legacy = await supabase.rpc("process_financial_goal_recurring_rules");
       if (legacy.error) throw legacy.error;
-      return NextResponse.json({ success: true, created_movements: Number(legacy.data ?? 0), timezone: "America/Argentina/Buenos_Aires", currency_migration_pending: true });
+      goalMovements = Number(legacy.data ?? 0);
     }
+
+    const recurring = await supabase.rpc("process_finance_recurring_movements");
+    if (recurring.error) throw recurring.error;
+
     return NextResponse.json({
       success: true,
-      created_movements: Number(data ?? 0),
+      created_goal_movements: goalMovements,
+      created_recurring_movements: Number(recurring.data ?? 0),
       timezone: "America/Argentina/Buenos_Aires",
     });
-  } catch {
-    return NextResponse.json({ error: "No se pudieron procesar las reglas recurrentes." }, { status: 500 });
+  } catch (error) {
+    console.error("Recurring finance cron failed:", error);
+    return NextResponse.json({ error: "No se pudieron procesar los movimientos recurrentes." }, { status: 500 });
   }
 }
