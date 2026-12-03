@@ -168,7 +168,7 @@ export default function RecurringRulesPanel({ compact = false, onComplete }: { c
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
       <button type="button" style={{ ...button, borderColor: "#8d7547", color: "#e0ca98" }} onClick={() => void importExisting()} disabled={importing || loading}>{importing ? "Cargando datos…" : "Cargar datos del perfil automáticamente"}</button>
       <button type="button" style={button} onClick={() => { setEditing(null); setDraft(blank); setShowForm(value => !value); }}>{showForm ? "Cerrar formulario" : "Agregar regla"}</button>
-      {status !== "none" && <button type="button" style={button} onClick={() => void markNone()} disabled={saving}>No tengo reglas recurrentes</button>}
+      {status !== "none" && rules.length === 0 && <button type="button" style={button} onClick={() => void markNone()} disabled={saving}>No tengo reglas recurrentes</button>}
     </div>
     {showForm && <form onSubmit={submit} style={{ display: "grid", gap: 10, padding: 14, background: "#0b0b0f", border: "1px solid #303038", borderRadius: 12 }}>
       <label style={{ color: "#aaa7b0", fontSize: 12 }}>Nombre<input required maxLength={120} value={draft.title} onChange={e => setDraft(x => ({ ...x, title: e.target.value }))} style={field} placeholder="Ej. Sueldo, alquiler, internet" /></label>
