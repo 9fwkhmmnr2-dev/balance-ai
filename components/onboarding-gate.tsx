@@ -28,9 +28,9 @@ const steps = [
   { title: "Gastos esenciales", description: "Registrá los gastos necesarios de tu vida cotidiana." },
   { title: "Otros compromisos", description: "Sumá cuotas, deudas, suscripciones y obligaciones." },
   { title: "Reserva protegida", description: "Definí cuánto querés mantener reservado." },
-  { title: "Revisión", description: "Revisá tu información antes de terminar." },
   { title: "Preferencias", description: "Personalizá cómo VERA organiza sus análisis y recomendaciones." },
-  { title: "Reglas recurrentes", description: "Configurá tus ingresos y gastos periódicos una sola vez para compartirlos entre los módulos." }
+  { title: "Reglas recurrentes", description: "Configurá tus ingresos y gastos periódicos una sola vez para compartirlos entre los módulos." },
+  { title: "Revisión", description: "Revisá tu información antes de terminar." }
 ];
 
 const essentialCategories = [
@@ -417,20 +417,23 @@ export default function OnboardingGate({
       if (step === 0) await saveIncome();
       if (step === 1 || step === 2) await saveCategories();
       if (step === 3) await saveReserve();
-      if (step === 5) {
+      if (step === 4) {
         await savePreferences();
+        setStep(5);
+        return;
+      }
+      if (step === 5) {
+        const { data: settings, error: settingsError } = await supabase.from("finance_recurring_rule_settings").select("setup_status").eq("user_id", userId).maybeSingle();
+        if (settingsError) throw settingsError;
+        if (!settings || settings.setup_status === "pending") throw new Error("Elegí cargar tus reglas recurrentes o indicá que no tenés ninguna.");
         setStep(6);
         return;
       }
       if (step === 6) {
-        const { data: settings, error: settingsError } = await supabase.from("finance_recurring_rule_settings").select("setup_status").eq("user_id", userId).maybeSingle();
-        if (settingsError) throw settingsError;
-        if (!settings || settings.setup_status === "pending") throw new Error("Elegí cargar tus reglas recurrentes o indicá que no tenés ninguna.");
         await finish();
         return;
       }
       if (step < steps.length - 1) setStep((current) => current + 1);
-      else await finish();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No pudimos guardar los cambios. Intentá nuevamente.");
     } finally { setSaving(false); }
@@ -460,11 +463,11 @@ export default function OnboardingGate({
       }
       setSaving(false);
     }
-    if (step === 5) {
+    if (step === 4) {
       setSaving(true);
       try {
         await savePreferences();
-        setStep(6);
+        setStep(5);
       } catch {
         setError("No pudimos guardar tus preferencias. Intentá nuevamente.");
       } finally { setSaving(false); }
@@ -485,7 +488,6 @@ export default function OnboardingGate({
       if (saveError) { setError("No pudimos guardar esta etapa."); return; }
     }
     if (step < steps.length - 1) setStep((current) => current + 1);
-    else await finish();
   }
 
   async function removeCommitment(id: string) {
@@ -597,14 +599,14 @@ export default function OnboardingGate({
           </>
         )}
 
-        {step === 4 && (
+        {step === 6 && (
           <div style={{ display: "grid", gap: 12 }}>
             {[["País de residencia", countries.find((item) => item.code === countryCode)?.name ?? countryCode], ["País de origen", countries.find((item) => item.code === nationalityCode)?.name ?? nationalityCode], ["Moneda predeterminada", defaultCurrency], ["Frecuencia de ingresos", frequency ? ({monthly:"Mensual",biweekly:"Quincenal",weekly:"Semanal",daily:"Por día o trabajo",variable:"Variable",none:"Sin ingresos actualmente"} as Record<string,string>)[frequency] : "Pendiente"],["Ingreso habitual", income ? currency + " " + income : "No informado"],["Compromisos registrados", String(commitments.length)],["Categorías de gasto", String(expenseCategories.length)],["Reserva protegida", reserveAmount ? reserveCurrency + " " + reserveAmount : "Sin configurar"]].map(([label,value]) => <div key={label} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "12px 0", borderBottom: "1px solid #30323A" }}><span style={{ color: "#AAA7B0", fontSize: 13 }}>{label}</span><strong style={{ color: "#F2F0EB", fontSize: 13, textAlign: "right" }}>{value}</strong></div>)}
             <p style={{ color: "#92909A", fontSize: 11, lineHeight: 1.5 }}>Podés volver a cualquier etapa para corregir los datos. La información también se puede editar más adelante desde Mi perfil.</p>
           </div>
         )}
 
-        {step === 5 && (
+        {step === 4 && (
           <div style={{ display: "grid", gap: 18 }}>
             <section>
               <h3 style={{ color: "#F2F0EB", fontSize: 15, marginBottom: 8 }}>¿Cómo querés que trabaje VERA?</h3>
@@ -675,11 +677,11 @@ export default function OnboardingGate({
           </div>
         )}
 
-        {step === 6 && <RecurringRulesPanel compact />}
+        {step === 5 && <RecurringRulesPanel compact />}
         {error && <p className="onboarding-error" role="alert">{error}</p>}
         <div style={{ display: "flex", gap: 10, marginTop: 24 }}>
           <button type="button" className="onboarding-skip" disabled={saving || step === 0} onClick={() => { setError(""); setStep((current) => current - 1); }}>Anterior</button>
-          <button type="button" className="onboarding-submit" disabled={saving} onClick={next}>{saving ? "Guardando..." : step === 5 ? "Guardar preferencias y continuar" : step === 6 ? "Finalizar configuración" : "Guardar y continuar"}</button>
+          <button type="button" className="onboarding-submit" disabled={saving} onClick={next}>{saving ? "Guardando..." : step === 4 ? "Guardar preferencias y continuar" : step === 5 ? "Continuar a revisión" : step === 6 ? "Finalizar configuración" : "Guardar y continuar"}</button>
         </div>
         {step < 5 && <button type="button" className="onboarding-skip" disabled={saving} onClick={skipStep}>Completar esta etapa más tarde</button>}
         {mode === "edit" && <a className="onboarding-skip" href="/perfil">Volver al perfil</a>}
