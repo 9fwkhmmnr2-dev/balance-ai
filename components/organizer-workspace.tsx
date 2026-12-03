@@ -31,6 +31,16 @@ const widgetDefinitions: Array<{ id: WidgetId; title: string; description: strin
   { id: "overview", title: "Resumen y proyecciones", description: "Una visión consolidada de tu organización.", detail: "Reuní compromisos, presupuestos y actividad en un solo panorama." },
 ];
 const defaultOrder: WidgetId[] = ["calendar", "budgets", "work", "operations", "accounts", "recurrences", "overview"];
+const widgetIconPaths: Record<WidgetId, string[]> = {
+ calendar:["M8 2v4M16 2v4M3 10h18","M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"],
+ budgets:["M4 19V5M4 19h17","M8 16v-5M13 16V7M18 16V3"],
+ work:["M3 7h18v13H3z","M8 7V4h8v3","M3 12h18","M10 12v2h4v-2"],
+ operations:["M4 7h16v14H4z","M8 7V4h8v3","M4 12h16","M10 12v2h4v-2"],
+ accounts:["M4 4h16v16H4z","M8 9h8M8 13h8M8 17h5"],
+ recurrences:["M20 7v5h-5","M4 17v-5h5","M5.6 9A7 7 0 0 1 18 6l2 2","M18.4 15A7 7 0 0 1 6 18l-2-2"],
+ overview:["M4 19V5M4 19h17","M8 15v-4M13 15V7M18 15V3"]
+};
+
 function validWidgetIds(values: unknown): WidgetId[] {
   if (!Array.isArray(values)) return [];
   return values.filter((value): value is WidgetId => typeof value === "string" && defaultOrder.includes(value as WidgetId));
@@ -59,6 +69,7 @@ export default function OrganizerWorkspace() {
   const [showWorkspaceForm, setShowWorkspaceForm] = useState(false);
   const [workspaceForm, setWorkspaceForm] = useState({ name: "", business_profile: "freelancer" as "freelancer" | "venture" | "company", description: "" });
   const [isPlus, setIsPlus] = useState(false);
+  const [previews, setPreviews] = useState<Partial<Record<WidgetId, string>>>({});
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -111,6 +122,36 @@ export default function OrganizerWorkspace() {
 
   const activeWorkspace = workspaces.find(item => item.id === activeWorkspaceId) ?? workspaces[0] ?? null;
   const visibleWidgets = useMemo(() => order.filter(id => !hidden.includes(id) && ((id !== "operations" && id !== "accounts") || activeWorkspace?.workspace_type === "business")), [order, hidden, activeWorkspace?.workspace_type]);
+  useEffect(() => {
+    if (!activeWorkspaceId) return;
+    let cancelled = false;
+    const now = new Date();
+    const today = [now.getFullYear(),String(now.getMonth()+1).padStart(2,"0"),String(now.getDate()).padStart(2,"0")].join("-");
+    const month = today.slice(0,7)+"-01";
+    const count = async (query: PromiseLike<{count:number|null;error:unknown}>) => { const result=await query; return result.error ? null : (result.count ?? 0); };
+    void Promise.all([
+      count(supabase.from("finance_organizer_calendar_events").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("status","pending").gte("due_date",today)),
+      count(supabase.from("finance_organizer_budgets").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("month_start",month)),
+      count(supabase.from("finance_organizer_clients").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("status","active")),
+      count(supabase.from("finance_organizer_projects").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("status","active")),
+      count(supabase.from("finance_organizer_recurring_rules").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("is_active",true)),
+      count(supabase.from("finance_organizer_suppliers").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("status","active")),
+      count(supabase.from("finance_organizer_business_accounts").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("status","open"))
+    ]).then(([calendar,budgets,clients,projects,recurrences,suppliers,accounts]) => {
+      if(cancelled)return;
+      setPreviews({
+        calendar:calendar===null?"Agenda disponible":calendar+" pendientes",
+        budgets:budgets===null?"Presupuestos del mes":budgets+" activos este mes",
+        work:[clients===null?null:clients+" clientes",projects===null?null:projects+" proyectos"].filter(Boolean).join(" · ")||"Actividad profesional",
+        operations:suppliers===null?"Proveedores":suppliers+" proveedores activos",
+        accounts:accounts===null?"Cuentas empresariales":accounts+" cuentas abiertas",
+        recurrences:recurrences===null?"Reglas recurrentes":recurrences+" reglas activas",
+        overview:"Datos del espacio activo"
+      });
+    });
+    return () => {cancelled=true;};
+  },[activeWorkspaceId]);
+
   const moveWidget = (id: WidgetId, direction: -1 | 1) => {
     setOrder(current => {
       const index = current.indexOf(id); const target = index + direction;
@@ -164,12 +205,8 @@ export default function OrganizerWorkspace() {
   if (loading) return <div className="organizer-state">Preparando tu espacio de organización…</div>;
 
   return <div className="organizer-workspace">
-    <section className="organizer-welcome">
-      <div><p className="organizer-eyebrow">TU ESPACIO FINANCIERO</p><h2>Organizá todo desde un solo lugar.</h2><p>Una vista para tus compromisos personales, tu actividad laboral y tus próximos pasos.</p></div>
-      <button className="organizer-secondary-button" type="button" onClick={() => setEditing(value => !value)}>{editing ? "Cerrar edición" : "Personalizar espacio"}</button>
-    </section>
     <section className="organizer-workspace-switcher">
-      <div className="organizer-workspace-switcher-heading"><div><p className="organizer-eyebrow">ESPACIOS DE TRABAJO</p><strong>¿Qué querés organizar?</strong><span>Personal y actividad profesional permanecen separados.</span></div><span className="organizer-plan-label">{isPlus ? "FINANCE PLUS" : "FINANCE FREE"}</span></div>
+      <div className="organizer-workspace-switcher-heading"><div><p className="organizer-eyebrow">ESPACIO ACTIVO</p><strong>{activeWorkspace?.workspace_type === "business" ? activeWorkspace.name : "Personal"}</strong></div><span className="organizer-plan-label">{isPlus ? "FINANCE PLUS" : "FINANCE FREE"}</span></div>
       <div className="organizer-workspace-switcher-controls">
         <label className="organizer-workspace-select-label">Espacio activo
           <select value={activeWorkspaceId} onChange={event => void selectWorkspace(event.target.value)} aria-label="Espacio activo">
@@ -193,7 +230,7 @@ export default function OrganizerWorkspace() {
     {activeWorkspace && <OrganizerVeraAssistant key={activeWorkspace.id} workspaceId={activeWorkspace.id} workspaceName={activeWorkspace.name} />}
     {activeWorkspace?.workspace_type === "personal" ? <section className="organizer-profile-note">
       {profile ? <><strong>Configuración sugerida según tu Perfil</strong><span>{[
-        profile.pay_frequency && profile.pay_frequency !== "not_set" ? "Frecuencia de ingresos: " + profile.pay_frequency : "",
+        profile.pay_frequency && profile.pay_frequency !== "not_set" ? "Frecuencia de ingresos: " + ({daily:"diaria",weekly:"semanal",biweekly:"quincenal",semi_monthly:"dos veces al mes",monthly:"mensual",quarterly:"trimestral",yearly:"anual",variable:"variable"}[profile.pay_frequency] ?? profile.pay_frequency.replace(/[_-]+/g," ")) : "",
         profile.default_currency || profile.currency ? "Moneda: " + (profile.default_currency || profile.currency) : "",
         profile.income_sources?.length ? "Fuentes de ingresos: " + profile.income_sources.length : "",
       ].filter(Boolean).join(" · ")}</span><small>Podés modificar la distribución cuando quieras.</small></> : <><strong>Configuración adaptable</strong><span>Cuando completes tu Perfil, podremos sugerir un orden inicial más adecuado a tu actividad.</span></>}
@@ -216,19 +253,20 @@ export default function OrganizerWorkspace() {
     {error && <p className="organizer-message organizer-error" role="alert">{error}</p>}
     {notice && <p className="organizer-message organizer-success" role="status">{notice}</p>}
     <section className="organizer-dashboard-section">
-      <div className="organizer-section-heading"><div><h3>Tu panel</h3><p>Accedé a cada herramienta y organizá tu espacio.</p></div><span className="organizer-plan-label">FREE + PLUS</span></div>
+      <div className="organizer-section-heading"><div><h3>Tu panel</h3><p>Elegí una herramienta para abrirla.</p></div><div className="organizer-dashboard-heading-actions"><button className="organizer-text-button" type="button" onClick={() => setEditing(value => !value)}>{editing ? "Cerrar edición" : "Personalizar"}</button><span className="organizer-plan-label">FREE + PLUS</span></div></div>
       {visibleWidgets.length ? <div className="organizer-widget-grid">
         {visibleWidgets.map(id => {
           const item = widgetDefinitions.find(widget => widget.id === id)!;
           const expanded = activeSection === id;
           return <div className={"organizer-widget-item" + (expanded ? " expanded" : "")} key={id}>
             <button type="button" className={"organizer-widget-card" + (expanded ? " active" : "")} onClick={() => setActiveSection(current => current === id ? null : id)} aria-expanded={expanded}>
-              <span className="organizer-widget-topline"><span>{item.title}</span></span>
+              <span className="organizer-widget-topline"><span className="organizer-widget-title-group"><span className="organizer-widget-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{widgetIconPaths[id].map((path,index)=><path key={index} d={path}/>)}</svg></span><span>{item.title}</span></span><span className="organizer-widget-chevron" aria-hidden="true">{expanded ? "−" : "›"}</span></span>
               <span className="organizer-widget-description">{item.description}</span>
-              <span className="organizer-widget-link">{expanded ? "Cerrar sección" : "Abrir sección"}</span>
+              <span className="organizer-widget-preview">{previews[id] ?? "Consultando datos…"}</span>
+              {expanded && <span className="organizer-widget-expanded-label">Sección abierta</span>}
             </button>
             {expanded && <section className="organizer-section-detail">
-              <div className="organizer-section-detail-heading"><div><p className="organizer-eyebrow">HERRAMIENTA</p><h3>{item.title}</h3><p>{item.detail}</p></div><button type="button" className="organizer-text-button" onClick={() => setActiveSection(null)}>Cerrar</button></div>
+              <div className="organizer-section-detail-heading"><div><p>{item.detail}</p></div><button type="button" className="organizer-text-button" onClick={() => setActiveSection(null)}>Volver al panel</button></div>
               {id === "calendar" ? <OrganizerCalendar workspaceId={activeWorkspaceId} /> : id === "budgets" ? <OrganizerBudgets workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "work" ? <OrganizerWork workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "operations" ? <OrganizerBusinessOperations workspaceId={activeWorkspaceId} businessProfile={activeWorkspace?.business_profile ?? null} /> : id === "accounts" ? <OrganizerBusinessAccounts workspaceId={activeWorkspaceId} /> : id === "recurrences" ? <OrganizerRecurrences workspaceId={activeWorkspaceId} /> : <OrganizerOverview workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} />}
             </section>}
           </div>;
