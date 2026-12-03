@@ -2,6 +2,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
+import VeraCopilotLauncher from "../components/vera-copilot-launcher";
 
 export const metadata: Metadata = {
   title: "FINANCETRACK — Finanzas personales",
@@ -15,7 +16,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es">
-      <body>{children}</body>
+      <body>{children}<VeraCopilotLauncher /></body>
     </html>
   );
 }
