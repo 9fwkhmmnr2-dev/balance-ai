@@ -5,6 +5,7 @@ import { supabase } from "@/lib/supabase";
 import OrganizerCalendar from "@/components/organizer-calendar";
 import OrganizerBudgets from "@/components/organizer-budgets";
 import OrganizerRecurrences from "@/components/organizer-recurrences";
+import OrganizerWork from "@/components/organizer-work";
 
 type WidgetId = "calendar" | "budgets" | "work" | "recurrences" | "overview";
 type ProfileContext = {
@@ -142,7 +143,7 @@ export default function OrganizerWorkspace() {
             </button>
             {expanded && <section className="organizer-section-detail">
               <div className="organizer-section-detail-heading"><div><p className="organizer-eyebrow">HERRAMIENTA</p><h3>{item.title}</h3><p>{item.detail}</p></div><button type="button" className="organizer-text-button" onClick={() => setActiveSection(null)}>Cerrar</button></div>
-              {id === "calendar" ? <OrganizerCalendar /> : id === "budgets" ? <OrganizerBudgets /> : id === "recurrences" ? <OrganizerRecurrences /> : <div className="organizer-coming-soon"><span>PRÓXIMA ETAPA</span><strong>{item.title}</strong><p>Esta sección se incorporará conectada con los módulos existentes para evitar duplicar información.</p></div>}
+              {id === "calendar" ? <OrganizerCalendar /> : id === "budgets" ? <OrganizerBudgets /> : id === "work" ? <OrganizerWork /> : id === "recurrences" ? <OrganizerRecurrences /> : <div className="organizer-coming-soon"><span>PRÓXIMA ETAPA</span><strong>{item.title}</strong><p>Esta sección se incorporará conectada con los módulos existentes para evitar duplicar información.</p></div>}
             </section>}
           </div>;
         })}
