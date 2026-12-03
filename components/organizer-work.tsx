@@ -19,7 +19,7 @@ const money = (value: number, currency: string) => {
 };
 const statusLabels: Record<Project["status"], string> = { active: "En curso", completed: "Terminado", paused: "Pausado", cancelled: "Cancelado" };
 
-export default function OrganizerWork() {
+export default function OrganizerWork({ workspaceId, workspaceType }: { workspaceId: string; workspaceType: "personal" | "business" }) {
   const [clients, setClients] = useState<Client[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
@@ -39,8 +39,8 @@ export default function OrganizerWork() {
   const load = useCallback(async () => {
     setLoading(true); setError("");
     const [clientResult, projectResult, accountResult] = await Promise.all([
-      supabase.from("finance_organizer_clients").select("id,name,email,phone,status").order("name"),
-      supabase.from("finance_organizer_projects").select("id,client_id,title,description,status,currency,agreed_amount,start_date,end_date,payment_due_date,client:finance_organizer_clients(name)").order("created_at", { ascending: false }),
+      supabase.from("finance_organizer_clients").select("id,name,email,phone,status").eq("workspace_id", workspaceId).order("name"),
+      supabase.from("finance_organizer_projects").select("id,client_id,title,description,status,currency,agreed_amount,start_date,end_date,payment_due_date,client:finance_organizer_clients(name)").eq("workspace_id", workspaceId).order("created_at", { ascending: false }),
       supabase.from("financial_accounts").select("id,name,currency").eq("is_archived", false).order("name"),
     ]);
     if (clientResult.error || projectResult.error || accountResult.error) {
@@ -55,12 +55,12 @@ export default function OrganizerWork() {
     if (ids.length) {
       const { data, error: movementError } = await supabase.from("movements")
         .select("id,organizer_project_id,type,amount,currency,description,movement_date")
-        .in("organizer_project_id", ids);
+        .in("organizer_project_id", ids).eq("workspace_id", workspaceId);
       if (movementError) setError("Los proyectos cargaron, pero no pudimos consultar sus movimientos. " + movementError.message);
       else setMovements((data ?? []) as Movement[]);
     } else setMovements([]);
     setLoading(false);
-  }, []);
+  }, [workspaceId, workspaceType]);
   useEffect(() => { void load(); }, [load]);
 
   const createClient = async (event: FormEvent<HTMLFormElement>) => {
@@ -68,7 +68,7 @@ export default function OrganizerWork() {
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); setSaving(false); return; }
     const { error: insertError } = await supabase.from("finance_organizer_clients").insert({
-      user_id: auth.user.id, name: clientForm.name.trim(), email: clientForm.email.trim() || null,
+      user_id: auth.user.id, workspace_id: workspaceId, name: clientForm.name.trim(), email: clientForm.email.trim() || null,
       phone: clientForm.phone.trim() || null, notes: clientForm.notes.trim() || null,
     });
     if (insertError) setError("No pudimos guardar el cliente. " + insertError.message);
@@ -83,7 +83,7 @@ export default function OrganizerWork() {
     const agreed = projectForm.agreed_amount.trim() ? Number(projectForm.agreed_amount) : null;
     if (agreed !== null && (!Number.isFinite(agreed) || agreed < 0)) { setError("Ingresá un importe válido."); setSaving(false); return; }
     const { data, error: insertError } = await supabase.from("finance_organizer_projects").insert({
-      user_id: auth.user.id, client_id: projectForm.client_id || null, title: projectForm.title.trim(),
+      user_id: auth.user.id, workspace_id: workspaceId, client_id: projectForm.client_id || null, title: projectForm.title.trim(),
       description: projectForm.description.trim() || null, currency: projectForm.currency, agreed_amount: agreed,
       start_date: projectForm.start_date || null, payment_due_date: projectForm.payment_due_date || null,
     }).select("id").single();
@@ -91,7 +91,7 @@ export default function OrganizerWork() {
     else {
       if (projectForm.payment_due_date && agreed && agreed > 0) {
         const { error: calendarError } = await supabase.from("finance_organizer_calendar_events").insert({
-          user_id: auth.user.id, title: "Cobro esperado · " + projectForm.title.trim(), event_type: "income",
+          user_id: auth.user.id, workspace_id: workspaceId, title: "Cobro esperado · " + projectForm.title.trim(), event_type: "income",
           amount: agreed, currency: projectForm.currency, category: "Trabajo", due_date: projectForm.payment_due_date,
           notes: "Cobro estimado del proyecto. Al recibirlo, registralo en Movimientos y vinculalo al proyecto.",
         });
@@ -111,12 +111,12 @@ export default function OrganizerWork() {
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); setSaving(false); return; }
     const { error: insertError } = await supabase.from("movements").insert({
-      user_id: auth.user.id, organizer_project_id: selectedProject, type: movementForm.type,
+      user_id: auth.user.id, workspace_id: workspaceId, organizer_project_id: selectedProject, type: movementForm.type,
       description: movementForm.description.trim(), amount, currency: movementForm.currency,
       movement_date: movementForm.movement_date, category: "Trabajo", account_id: movementForm.account_id || null,
     });
     if (insertError) setError("No pudimos registrar el movimiento. " + insertError.message);
-    else { setMovementForm({ type: "income", description: "", amount: "", currency: "ARS", movement_date: today(), account_id: "" }); setShowMovementForm(false); setNotice("Movimiento registrado y vinculado. También aparece en Movimientos y actualiza el balance de la cuenta."); await load(); }
+    else { setMovementForm({ type: "income", description: "", amount: "", currency: "ARS", movement_date: today(), account_id: "" }); setShowMovementForm(false); setNotice(workspaceType === "personal" && movementForm.account_id ? "Movimiento registrado y vinculado. También aparece en Movimientos y actualiza el balance de la cuenta." : "Movimiento registrado y vinculado al espacio empresarial."); await load(); }
     setSaving(false);
   };
 
