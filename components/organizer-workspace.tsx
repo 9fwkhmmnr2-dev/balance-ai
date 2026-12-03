@@ -7,7 +7,6 @@ import OrganizerBudgets from "@/components/organizer-budgets";
 import OrganizerRecurrences from "@/components/organizer-recurrences";
 import OrganizerWork from "@/components/organizer-work";
 import OrganizerOverview from "@/components/organizer-overview";
-import OrganizerVeraAssistant from "@/components/organizer-vera";
 import OrganizerBusinessOperations from "@/components/organizer-business-operations";
 import OrganizerBusinessAccounts from "@/components/organizer-business-accounts";
 
@@ -227,7 +226,6 @@ export default function OrganizerWorkspace() {
         <div className="organizer-editor-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowWorkspaceForm(false)}>Cancelar</button><button type="submit" className="organizer-primary-button" disabled={saving}>{saving ? "Creando…" : "Crear espacio"}</button></div>
       </form>}
     </section>
-    {activeWorkspace && <OrganizerVeraAssistant key={activeWorkspace.id} workspaceId={activeWorkspace.id} workspaceName={activeWorkspace.name} />}
     {activeWorkspace?.workspace_type === "personal" ? <section className="organizer-profile-note">
       {profile ? <><strong>Configuración sugerida según tu Perfil</strong><span>{[
         profile.pay_frequency && profile.pay_frequency !== "not_set" ? "Frecuencia de ingresos: " + ({daily:"diaria",weekly:"semanal",biweekly:"quincenal",semi_monthly:"dos veces al mes",monthly:"mensual",quarterly:"trimestral",yearly:"anual",variable:"variable"}[profile.pay_frequency] ?? profile.pay_frequency.replace(/[_-]+/g," ")) : "",
