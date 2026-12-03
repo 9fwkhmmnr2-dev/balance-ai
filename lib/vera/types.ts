@@ -115,6 +115,17 @@ export type VeraFinancialContext = {
     sourceModule: string | null;
     createdAt: string;
   }>;
+  organizer?: {
+    workspace: { name: string; type: "personal" | "business"; businessProfile: "freelancer" | "venture" | "company" | null; description: string | null };
+    asOfDate: string;
+    currentMonth: string;
+    currencyTotals: Array<{ currency: string; income: number; expenses: number; net: number; movementCount: number }>;
+    clients: Array<{ name: string; status: string }>;
+    projects: Array<{ title: string; client: string; status: string; currency: string; agreedAmount: number | null; recordedIncome: number; recordedExpenses: number; recordedResult: number; paymentDueDate: string | null; totalsWindow: string }>;
+    commitments: Array<{ title: string; type: string; amount: number; currency: string; category: string; dueDate: string; status: string }>;
+    budgets: Array<{ category: string; currency: string; monthStart: string; limit: number; spent: number; remaining: number }>;
+    recurringRules: Array<{ title: string; type: string; amount: number; currency: string; category: string; frequency: string; nextDueDate: string }>;
+  };
 };
 
 export type VeraProviderResponse = {
