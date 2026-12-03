@@ -63,7 +63,7 @@ export default function OrganizerVeraAssistant({ workspaceId, workspaceName }: {
         <div className="organizer-vera-panel">
           <div className="organizer-vera-intro">
             <strong>¿Qué necesitás organizar?</strong>
-            <p>VERA consulta únicamente los datos del espacio activo: movimientos, proyectos, presupuestos, calendario y recurrencias.</p>
+            <p>VERA consulta únicamente los datos del espacio activo: movimientos, proyectos, presupuestos, calendario y recurrencias. En Empresas también analiza proveedores e ingresos y gastos generales.</p>
           </div>
           <div className="organizer-vera-messages" role="log" aria-live="polite">
             {messages.length ? messages.map((message, index) => (
