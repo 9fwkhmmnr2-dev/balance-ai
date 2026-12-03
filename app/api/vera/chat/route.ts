@@ -717,8 +717,8 @@ export async function POST(request: Request) {
     const usage = {
       plan: credit.plan ?? (isPlus ? "plus" : "free"),
       remaining: Number(credit.remaining ?? 0),
-      dailyAllowance: Number(credit.dailyAllowance ?? (isPlus ? 100 : 20)),
-      maxCredits: Number(credit.maxCredits ?? (isPlus ? 200 : 40)),
+      dailyAllowance: Number(credit.dailyAllowance ?? (isPlus ? 40 : 20)),
+      maxCredits: Number(credit.maxCredits ?? (isPlus ? 80 : 40)),
       resetAt: credit.resetAt ?? null,
     };
     if (credit.allowed !== true) {
