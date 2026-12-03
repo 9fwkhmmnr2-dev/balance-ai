@@ -1,0 +1,4 @@
+create index finance_organizer_business_accounts_workspace_user_fk_idx
+  on public.finance_organizer_business_accounts(workspace_id,user_id);
+create index finance_organizer_business_account_payments_user_id_idx
+  on public.finance_organizer_business_account_payments(user_id);
