@@ -170,7 +170,8 @@ function TrackingContent() {
     if (value.includes("account") || value.includes("cuenta")) return "accounts";
     if (value.includes("movement") || value.includes("movim")) return "movements";
     if (value.includes("saving") || value.includes("ahorro")) return "savings";
-    if (value.includes("operation") || value.includes("operac")) return "operations";\n    if (value.includes("organizer") || value.includes("organiz")) return "organizer";
+    if (value.includes("operation") || value.includes("operac")) return "operations";
+    if (value.includes("organizer") || value.includes("organiz")) return "organizer";
     if (value.includes("algorithm") || value.includes("algorit")) return "algorithm";
     return "system";
   };
