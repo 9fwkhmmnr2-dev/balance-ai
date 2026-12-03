@@ -46,6 +46,7 @@ export default function OrganizerRecurrences({ workspaceId }: { workspaceId: str
   const [showForm, setShowForm] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [showHelp, setShowHelp] = useState(false);
   const [form, setForm] = useState({
     title: "", event_type: "expense" as "expense" | "income", amount: "", currency: "ARS",
     category: "General", frequency: "monthly" as Frequency, start_date: todayKey(), end_date: "", notes: "",
@@ -140,7 +141,7 @@ export default function OrganizerRecurrences({ workspaceId }: { workspaceId: str
 
   return <div className="organizer-recurrences">
     <div className="organizer-recurrence-toolbar">
-      <div><h4>Reglas recurrentes</h4><p>Plantillas para compromisos que se repiten.</p></div>
+      <div className="organizer-recurrence-title-block"><div className="organizer-recurrence-heading-line"><h4>Reglas recurrentes</h4><button type="button" className="organizer-info-button" aria-label="Información sobre reglas recurrentes" aria-expanded={showHelp} onClick={() => setShowHelp(value => !value)}>i</button></div>{showHelp && <p className="organizer-recurrence-help">La generación prepara compromisos en el Calendario hasta seis meses por adelantado. No crea movimientos reales ni altera tus cuentas. Los compromisos ya generados se conservan aunque pauses o elimines una regla.</p>}</div>
       <div className="organizer-calendar-actions">
         <button type="button" className="organizer-secondary-button" disabled={generating || !rules.some(rule => rule.is_active)} onClick={() => void generateUpcoming()}>{generating ? "Generando…" : "Generar próximos 6 meses"}</button>
         <button type="button" className="organizer-primary-button" onClick={() => setShowForm(value => !value)}>{showForm ? "Cerrar" : "Nueva regla"}</button>
@@ -165,10 +166,13 @@ export default function OrganizerRecurrences({ workspaceId }: { workspaceId: str
     {notice && <p className="organizer-message organizer-success" role="status">{notice}</p>}
     {loading ? <div className="organizer-state">Cargando reglas…</div> : rules.length ? <div className="organizer-recurrence-list">
       {rules.map(rule => <article className={"organizer-recurrence-card" + (!rule.is_active ? " paused" : "")} key={rule.id}>
-        <div className="organizer-recurrence-main"><div className="organizer-recurrence-title"><strong>{rule.title}</strong><span>{rule.event_type === "income" ? "Ingreso" : "Gasto"} · {frequencyLabel[rule.frequency]}</span></div><strong>{money(Number(rule.amount), rule.currency)}</strong><small>{rule.category} · Próxima fecha: {parseDate(rule.next_due_date).toLocaleDateString("es-AR")}</small></div>
-        <div className="organizer-recurrence-actions"><span className={rule.is_active ? "active" : "paused"}>{rule.is_active ? "Activa" : "Pausada"}</span><button type="button" className="organizer-text-button" onClick={() => void toggleActive(rule)}>{rule.is_active ? "Pausar" : "Reactivar"}</button><button type="button" className="organizer-delete-event" onClick={() => void removeRule(rule)}>Eliminar regla</button></div>
+        <div className="organizer-recurrence-main">
+          <div className="organizer-recurrence-top"><strong>{rule.title}</strong><strong className="organizer-recurrence-amount">{money(Number(rule.amount), rule.currency)}</strong></div>
+          <div className="organizer-recurrence-badges"><span className={"organizer-recurrence-type " + rule.event_type}>{rule.event_type === "income" ? "Ingreso" : "Gasto"}</span><span className="organizer-recurrence-frequency">{frequencyLabel[rule.frequency]}</span><span className="organizer-recurrence-category">{rule.category}</span><span className={"organizer-recurrence-status " + (rule.is_active ? "active" : "paused")}>{rule.is_active ? "Activa" : "Pausada"}</span></div>
+          <small className="organizer-recurrence-next">Próxima fecha: {parseDate(rule.next_due_date).toLocaleDateString("es-AR")}</small>
+        </div>
+        <div className="organizer-recurrence-actions"><button type="button" className="organizer-text-button" onClick={() => void toggleActive(rule)}>{rule.is_active ? "Pausar" : "Reactivar"}</button><button type="button" className="organizer-delete-event" onClick={() => void removeRule(rule)}>Eliminar regla</button></div>
       </article>)}
     </div> : <div className="organizer-empty">Todavía no configuraste reglas. Creá una para empezar a preparar tus pagos y cobros repetidos.</div>}
-    <p className="organizer-calendar-footnote">La generación prepara compromisos en el Calendario hasta seis meses por adelantado. No crea movimientos reales ni altera tus cuentas. Si pausás o eliminás una regla, los compromisos ya generados se conservan.</p>
   </div>;
 }
