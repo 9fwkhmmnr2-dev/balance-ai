@@ -13,7 +13,7 @@ const money = (amount: number, currency: string) => {
   catch { return amount.toLocaleString("es-AR") + " " + currency; }
 };
 
-export default function OrganizerBudgets({ workspaceId }: { workspaceId: string }) {
+export default function OrganizerBudgets({ workspaceId, workspaceType }: { workspaceId: string; workspaceType: "personal" | "business" }) {
   const [cursor, setCursor] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
@@ -33,9 +33,12 @@ export default function OrganizerBudgets({ workspaceId }: { workspaceId: string 
   const load = useCallback(async () => {
     setLoading(true);
     setError("");
+    const movementQuery = workspaceType === "business"
+      ? supabase.from("finance_organizer_business_movements").select("category,amount,currency,movement_date").eq("type", "expense").gte("movement_date", period.start).lt("movement_date", period.end).eq("workspace_id", workspaceId)
+      : supabase.from("movements").select("category,amount,currency,movement_date").eq("type", "expense").gte("movement_date", period.start).lt("movement_date", period.end).eq("workspace_id", workspaceId);
     const [budgetResult, movementResult] = await Promise.all([
       supabase.from("finance_organizer_budgets").select("id,month_start,category,amount_limit,currency").eq("month_start", period.start).eq("workspace_id", workspaceId).order("category"),
-      supabase.from("movements").select("category,amount,currency,movement_date").eq("type", "expense").gte("movement_date", period.start).lt("movement_date", period.end).eq("workspace_id", workspaceId),
+      movementQuery,
     ]);
     if (budgetResult.error) {
       setError("No pudimos cargar tus presupuestos. " + budgetResult.error.message);
@@ -46,7 +49,7 @@ export default function OrganizerBudgets({ workspaceId }: { workspaceId: string 
       setMovements([]);
     } else setMovements((movementResult.data ?? []) as Movement[]);
     setLoading(false);
-  }, [period, workspaceId]);
+  }, [period, workspaceId, workspaceType]);
 
   useEffect(() => { void load(); }, [load]);
 
