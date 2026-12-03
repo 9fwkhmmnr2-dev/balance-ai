@@ -105,7 +105,7 @@ export async function POST(request: Request) {
         .eq("user_id", userId).eq("workspace_id", workspace.id)
         .gte("movement_date", sixMonthsAgo).lte("movement_date", today)
         .order("movement_date", { ascending: false }).limit(5000);
-    const [movementResult, clientResult, projectResult, supplierResult, eventResult, budgetResult, ruleResult] = await Promise.all([
+    const [movementResult, clientResult, projectResult, supplierResult, accountsResult, accountPaymentsResult, eventResult, budgetResult, ruleResult] = await Promise.all([
       movementQuery,
       supabase.from("finance_organizer_clients")
         .select("id,name,status").eq("user_id", userId).eq("workspace_id", workspace.id)
@@ -116,6 +116,12 @@ export async function POST(request: Request) {
         .order("created_at", { ascending: false }).limit(100),
       workspace.workspace_type === "business"
         ? supabase.from("finance_organizer_suppliers").select("id,name,category,status").eq("user_id", userId).eq("workspace_id", workspace.id).order("name").limit(100)
+        : Promise.resolve({ data: [], error: null }),
+      workspace.workspace_type === "business"
+        ? supabase.from("finance_organizer_business_accounts").select("id,account_type,title,amount,currency,due_date,organizer_client_id,organizer_supplier_id,organizer_project_id,status").eq("user_id", userId).eq("workspace_id", workspace.id).eq("status", "open").order("due_date").limit(300)
+        : Promise.resolve({ data: [], error: null }),
+      workspace.workspace_type === "business"
+        ? supabase.from("finance_organizer_business_account_payments").select("account_id,amount").eq("user_id", userId).eq("workspace_id", workspace.id).limit(1000)
         : Promise.resolve({ data: [], error: null }),
       supabase.from("finance_organizer_calendar_events")
         .select("title,event_type,amount,currency,category,due_date,status")
@@ -131,7 +137,7 @@ export async function POST(request: Request) {
         .eq("user_id", userId).eq("workspace_id", workspace.id).eq("is_active", true)
         .order("next_due_date").limit(100),
     ]);
-    const failed = [movementResult, clientResult, projectResult, supplierResult, eventResult, budgetResult, ruleResult].find((result) => result.error);
+    const failed = [movementResult, clientResult, projectResult, supplierResult, accountsResult, accountPaymentsResult, eventResult, budgetResult, ruleResult].find((result) => result.error);
     if (failed?.error) throw failed.error;
 
     const movements = movementResult.data ?? [];
@@ -175,6 +181,28 @@ export async function POST(request: Request) {
     const supplierNames = new Map(suppliersForContext.map((supplier) => [supplier.id, supplier.name]));
     const clientNames = new Map((clientResult.data ?? []).map((client) => [client.id, client.name]));
     const projectNames = new Map((projectResult.data ?? []).map((project) => [project.id, project.title]));
+    const paidByAccount = new Map<string, number>();
+    for (const payment of accountPaymentsResult.data ?? []) {
+      paidByAccount.set(payment.account_id, (paidByAccount.get(payment.account_id) ?? 0) + Number(payment.amount));
+    }
+    const businessAccounts = (accountsResult.data ?? []).map((account) => {
+      const paid = paidByAccount.get(account.id) ?? 0;
+      const remaining = Math.max(0, Number(account.amount) - paid);
+      const status = remaining <= 0 ? "paid" : account.due_date < today ? "overdue" : paid > 0 ? "partial" : "pending";
+      return {
+        type: account.account_type as "receivable" | "payable",
+        title: account.title,
+        amount: Number(account.amount),
+        paid,
+        remaining,
+        currency: account.currency,
+        dueDate: account.due_date,
+        status,
+        client: account.organizer_client_id ? clientNames.get(account.organizer_client_id) ?? "Cliente no disponible" : null,
+        supplier: account.organizer_supplier_id ? supplierNames.get(account.organizer_supplier_id) ?? "Proveedor no disponible" : null,
+        project: account.organizer_project_id ? projectNames.get(account.organizer_project_id) ?? "Proyecto no disponible" : null,
+      };
+    });
     const businessOperations = workspace.workspace_type === "business" ? {
       suppliers: suppliersForContext.map((supplier) => ({
         name: supplier.name,
@@ -192,6 +220,7 @@ export async function POST(request: Request) {
         client: item.organizer_client_id ? clientNames.get(item.organizer_client_id) ?? "Cliente no disponible" : null,
         supplier: item.organizer_supplier_id ? supplierNames.get(item.organizer_supplier_id) ?? "Proveedor no disponible" : null,
       })),
+      accounts: businessAccounts,
     } : null;
 
     const budgetContext = (budgetResult.data ?? []).map((budget) => {
