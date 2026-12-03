@@ -65,7 +65,8 @@ export default function OrganizerWorkspace() {
         supabase.from("financial_profiles").select("income_sources, pay_frequency, expense_categories, default_currency, currency").eq("user_id", userData.user.id).maybeSingle(),
         supabase.from("finance_organizer_preferences").select("dashboard_widgets, hidden_widgets, is_customized").eq("user_id", userData.user.id).maybeSingle(),
       ]);
-      if (profileError) throw profileError;\n      if (workspaceError) throw workspaceError;
+      if (profileError) throw profileError;
+      if (workspaceError) throw workspaceError;
       if (preferenceError) {
         if (["42P01", "PGRST205"].includes(preferenceError.code || "")) throw new Error("La estructura de preferencias todavía no está disponible. Aplicá la migración de ORGANIZADOR y volvé a intentar.");
         throw preferenceError;
@@ -109,7 +110,34 @@ export default function OrganizerWorkspace() {
       setError(saveError instanceof Error ? saveError.message : "No pudimos guardar tus preferencias.");
     } finally { setSaving(false); }
   };
-  const reset = () => { setOrder(inferOrder(profile)); setHidden([]); setCustomized(false); setNotice("Se restauró la distribución recomendada. Guardá los cambios para conservarla."); };\n  const activeWorkspace = workspaces.find(item => item.id === activeWorkspaceId) ?? workspaces[0] ?? null;\n  const canCreateBusinessWorkspace = isPlus || !workspaces.some(item => item.workspace_type === "business");\n  const selectWorkspace = async (workspaceId: string) => {\n    setActiveWorkspaceId(workspaceId); setActiveSection(null); setError(""); setNotice("");\n    const { data: userData } = await supabase.auth.getUser();\n    if (!userData.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); return; }\n    const { error: preferenceError } = await supabase.from("finance_organizer_preferences").upsert({ user_id: userData.user.id, active_workspace_id: workspaceId, updated_at: new Date().toISOString() }, { onConflict: "user_id" });\n    if (preferenceError) setError("No pudimos guardar el espacio seleccionado. " + preferenceError.message);\n  };\n  const createBusinessWorkspace = async (event: FormEvent<HTMLFormElement>) => {\n    event.preventDefault(); setSaving(true); setError(""); setNotice("");\n    const { data: userData, error: userError } = await supabase.auth.getUser();\n    if (userError || !userData.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); setSaving(false); return; }\n    const { data, error: insertError } = await supabase.from("finance_organizer_workspaces").insert({ user_id: userData.user.id, name: workspaceForm.name.trim(), workspace_type: "business", business_profile: workspaceForm.business_profile, description: workspaceForm.description.trim() || null }).select("id,name,workspace_type,business_profile,description,is_default").single();\n    if (insertError) {\n      const limitReached = insertError.message.includes("ORGANIZER_FREE_LIMIT: business_workspaces");\n      setError(limitReached ? "El plan Free permite un espacio empresarial. FINANCE PLUS habilita espacios empresariales adicionales." : "No pudimos crear el espacio. " + insertError.message);\n    } else {\n      const created = data as OrganizerWorkspaceRecord;\n      setWorkspaces(current => [...current, created]); setActiveWorkspaceId(created.id); setShowWorkspaceForm(false);\n      setWorkspaceForm({ name: "", business_profile: "freelancer", description: "" });\n      const { error: preferenceError } = await supabase.from("finance_organizer_preferences").upsert({ user_id: userData.user.id, active_workspace_id: created.id, updated_at: new Date().toISOString() }, { onConflict: "user_id" });\n      if (preferenceError) setError("El espacio se creó, pero no pudimos guardar la selección. " + preferenceError.message);\n      else setNotice("Espacio empresarial creado. Ya podés organizar esta actividad por separado.");\n    }\n    setSaving(false);\n  };
+  const reset = () => { setOrder(inferOrder(profile)); setHidden([]); setCustomized(false); setNotice("Se restauró la distribución recomendada. Guardá los cambios para conservarla."); };
+  const activeWorkspace = workspaces.find(item => item.id === activeWorkspaceId) ?? workspaces[0] ?? null;
+  const canCreateBusinessWorkspace = isPlus || !workspaces.some(item => item.workspace_type === "business");
+  const selectWorkspace = async (workspaceId: string) => {
+    setActiveWorkspaceId(workspaceId); setActiveSection(null); setError(""); setNotice("");
+    const { data: userData } = await supabase.auth.getUser();
+    if (!userData.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); return; }
+    const { error: preferenceError } = await supabase.from("finance_organizer_preferences").upsert({ user_id: userData.user.id, active_workspace_id: workspaceId, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+    if (preferenceError) setError("No pudimos guardar el espacio seleccionado. " + preferenceError.message);
+  };
+  const createBusinessWorkspace = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    const { data: userData, error: userError } = await supabase.auth.getUser();
+    if (userError || !userData.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); setSaving(false); return; }
+    const { data, error: insertError } = await supabase.from("finance_organizer_workspaces").insert({ user_id: userData.user.id, name: workspaceForm.name.trim(), workspace_type: "business", business_profile: workspaceForm.business_profile, description: workspaceForm.description.trim() || null }).select("id,name,workspace_type,business_profile,description,is_default").single();
+    if (insertError) {
+      const limitReached = insertError.message.includes("ORGANIZER_FREE_LIMIT: business_workspaces");
+      setError(limitReached ? "El plan Free permite un espacio empresarial. FINANCE PLUS habilita espacios empresariales adicionales." : "No pudimos crear el espacio. " + insertError.message);
+    } else {
+      const created = data as OrganizerWorkspaceRecord;
+      setWorkspaces(current => [...current, created]); setActiveWorkspaceId(created.id); setShowWorkspaceForm(false);
+      setWorkspaceForm({ name: "", business_profile: "freelancer", description: "" });
+      const { error: preferenceError } = await supabase.from("finance_organizer_preferences").upsert({ user_id: userData.user.id, active_workspace_id: created.id, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (preferenceError) setError("El espacio se creó, pero no pudimos guardar la selección. " + preferenceError.message);
+      else setNotice("Espacio empresarial creado. Ya podés organizar esta actividad por separado.");
+    }
+    setSaving(false);
+  };
   if (loading) return <div className="organizer-state">Preparando tu espacio de organización…</div>;
 
   return <div className="organizer-workspace">
@@ -117,7 +145,28 @@ export default function OrganizerWorkspace() {
       <div><p className="organizer-eyebrow">TU ESPACIO FINANCIERO</p><h2>Organizá todo desde un solo lugar.</h2><p>Una vista para tus compromisos personales, tu actividad laboral y tus próximos pasos.</p></div>
       <button className="organizer-secondary-button" type="button" onClick={() => setEditing(value => !value)}>{editing ? "Cerrar edición" : "Personalizar espacio"}</button>
     </section>
-    <section className="organizer-workspace-switcher">\n      <div className="organizer-workspace-switcher-heading"><div><p className="organizer-eyebrow">ESPACIOS DE TRABAJO</p><strong>¿Qué querés organizar?</strong><span>Personal y actividad profesional permanecen separados.</span></div><span className="organizer-plan-label">{isPlus ? "FINANCE PLUS" : "FINANCE FREE"}</span></div>\n      <div className="organizer-workspace-switcher-controls">\n        <label className="organizer-workspace-select-label">Espacio activo\n          <select value={activeWorkspaceId} onChange={event => void selectWorkspace(event.target.value)} aria-label="Espacio activo">\n            {workspaces.map(item => <option key={item.id} value={item.id}>{item.workspace_type === "personal" ? "Personal" : item.name + " · " + (item.business_profile === "freelancer" ? "Freelancer" : item.business_profile === "venture" ? "Emprendimiento" : "Empresa")}</option>)}\n          </select>\n        </label>\n        <button type="button" className="organizer-secondary-button" disabled={!canCreateBusinessWorkspace} onClick={() => setShowWorkspaceForm(value => !value)}>{showWorkspaceForm ? "Cerrar" : "Nuevo espacio empresarial"}</button>\n      </div>\n      {activeWorkspace?.workspace_type === "business" && <p className="organizer-workspace-context">Estás trabajando en <strong>{activeWorkspace.name}</strong>. Los movimientos y compromisos de Personal no se incluyen en este espacio.</p>}\n      {!canCreateBusinessWorkspace && <small className="organizer-workspace-limit">Free incluye un espacio empresarial. Plus permite crear espacios adicionales.</small>}\n      {showWorkspaceForm && <form className="organizer-workspace-form" onSubmit={createBusinessWorkspace}>\n        <label>Nombre del espacio<input required maxLength={100} value={workspaceForm.name} onChange={event => setWorkspaceForm(current => ({ ...current, name: event.target.value }))} placeholder="Ej. Estudio creativo, Mi emprendimiento" /></label>\n        <div className="organizer-form-grid">\n          <label>Tipo de actividad<select value={workspaceForm.business_profile} onChange={event => setWorkspaceForm(current => ({ ...current, business_profile: event.target.value as "freelancer" | "venture" | "company" }))}><option value="freelancer">Freelancer / autónomo</option><option value="venture">Emprendimiento</option><option value="company">Empresa</option></select></label>\n          <label>Descripción (opcional)<input maxLength={240} value={workspaceForm.description} onChange={event => setWorkspaceForm(current => ({ ...current, description: event.target.value }))} placeholder="Actividad o rubro" /></label>\n        </div>\n        <div className="organizer-editor-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowWorkspaceForm(false)}>Cancelar</button><button type="submit" className="organizer-primary-button" disabled={saving}>{saving ? "Creando…" : "Crear espacio"}</button></div>\n      </form>}\n    </section>\n    {activeWorkspace && <OrganizerVeraAssistant key={activeWorkspace.id} workspaceId={activeWorkspace.id} workspaceName={activeWorkspace.name} />}
+    <section className="organizer-workspace-switcher">
+      <div className="organizer-workspace-switcher-heading"><div><p className="organizer-eyebrow">ESPACIOS DE TRABAJO</p><strong>¿Qué querés organizar?</strong><span>Personal y actividad profesional permanecen separados.</span></div><span className="organizer-plan-label">{isPlus ? "FINANCE PLUS" : "FINANCE FREE"}</span></div>
+      <div className="organizer-workspace-switcher-controls">
+        <label className="organizer-workspace-select-label">Espacio activo
+          <select value={activeWorkspaceId} onChange={event => void selectWorkspace(event.target.value)} aria-label="Espacio activo">
+            {workspaces.map(item => <option key={item.id} value={item.id}>{item.workspace_type === "personal" ? "Personal" : item.name + " · " + (item.business_profile === "freelancer" ? "Freelancer" : item.business_profile === "venture" ? "Emprendimiento" : "Empresa")}</option>)}
+          </select>
+        </label>
+        <button type="button" className="organizer-secondary-button" disabled={!canCreateBusinessWorkspace} onClick={() => setShowWorkspaceForm(value => !value)}>{showWorkspaceForm ? "Cerrar" : "Nuevo espacio empresarial"}</button>
+      </div>
+      {activeWorkspace?.workspace_type === "business" && <p className="organizer-workspace-context">Estás trabajando en <strong>{activeWorkspace.name}</strong>. Los movimientos y compromisos de Personal no se incluyen en este espacio.</p>}
+      {!canCreateBusinessWorkspace && <small className="organizer-workspace-limit">Free incluye un espacio empresarial. Plus permite crear espacios adicionales.</small>}
+      {showWorkspaceForm && <form className="organizer-workspace-form" onSubmit={createBusinessWorkspace}>
+        <label>Nombre del espacio<input required maxLength={100} value={workspaceForm.name} onChange={event => setWorkspaceForm(current => ({ ...current, name: event.target.value }))} placeholder="Ej. Estudio creativo, Mi emprendimiento" /></label>
+        <div className="organizer-form-grid">
+          <label>Tipo de actividad<select value={workspaceForm.business_profile} onChange={event => setWorkspaceForm(current => ({ ...current, business_profile: event.target.value as "freelancer" | "venture" | "company" }))}><option value="freelancer">Freelancer / autónomo</option><option value="venture">Emprendimiento</option><option value="company">Empresa</option></select></label>
+          <label>Descripción (opcional)<input maxLength={240} value={workspaceForm.description} onChange={event => setWorkspaceForm(current => ({ ...current, description: event.target.value }))} placeholder="Actividad o rubro" /></label>
+        </div>
+        <div className="organizer-editor-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowWorkspaceForm(false)}>Cancelar</button><button type="submit" className="organizer-primary-button" disabled={saving}>{saving ? "Creando…" : "Crear espacio"}</button></div>
+      </form>}
+    </section>
+    {activeWorkspace && <OrganizerVeraAssistant key={activeWorkspace.id} workspaceId={activeWorkspace.id} workspaceName={activeWorkspace.name} />}
     <section className="organizer-profile-note">
       {profile ? <><strong>Configuración sugerida según tu Perfil</strong><span>{[
         profile.pay_frequency && profile.pay_frequency !== "not_set" ? "Frecuencia de ingresos: " + profile.pay_frequency : "",
