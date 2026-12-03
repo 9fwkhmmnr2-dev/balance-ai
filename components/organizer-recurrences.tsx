@@ -112,7 +112,8 @@ export default function OrganizerRecurrences() {
     for (const rule of rules.filter(item => item.is_active)) {
       let due = rule.next_due_date;
       let guard = 0;
-      while (due <= horizonKey && (!rule.end_date || due <= rule.end_date) && guard < 80) {
+      while (due < todayKey() && guard < 2000) { due = addOccurrence(due, rule.frequency); guard++; }
+      while (due <= horizonKey && (!rule.end_date || due <= rule.end_date) && guard < 2100) {
         const { error: eventError } = await supabase.from("finance_organizer_calendar_events").insert({
           user_id: auth.user.id, title: rule.title, event_type: rule.event_type, amount: rule.amount,
           currency: rule.currency, category: rule.category, due_date: due, notes: rule.notes,
