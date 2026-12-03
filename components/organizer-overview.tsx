@@ -15,7 +15,7 @@ const money = (value:number,currency:string) => { try{return new Intl.NumberForm
 const monthLabel = (date:Date) => date.toLocaleDateString("es-AR",{month:"short"}).replace(".","");
 const addDays = (date:Date,days:number) => {const d=new Date(date);d.setDate(d.getDate()+days);return d;};
 
-export default function OrganizerOverview() {
+export default function OrganizerOverview({ workspaceId }: { workspaceId: string }) {
   const [movements,setMovements]=useState<Movement[]>([]);
   const [events,setEvents]=useState<Event[]>([]);
   const [budgets,setBudgets]=useState<Budget[]>([]);
@@ -34,11 +34,11 @@ export default function OrganizerOverview() {
     const now=new Date();const from=new Date(now.getFullYear(),now.getMonth()-5,1);
     const start=dateKey(from);const end=dateKey(addDays(now,30));
     const [movementResult,eventResult,budgetResult,projectResult,ruleResult]=await Promise.all([
-      supabase.from("movements").select("id,type,amount,currency,movement_date,category").eq("user_id",userId).gte("movement_date",start).lte("movement_date",today()).order("movement_date"),
-      supabase.from("finance_organizer_calendar_events").select("id,title,event_type,amount,currency,due_date,status").eq("user_id",userId).eq("status","pending").gte("due_date",today()).lte("due_date",end).order("due_date"),
-      supabase.from("finance_organizer_budgets").select("id,category,amount_limit,currency").eq("user_id",userId).eq("month_start",selectedMonth),
-      supabase.from("finance_organizer_projects").select("id,status").eq("user_id",userId),
-      supabase.from("finance_organizer_recurring_rules").select("id").eq("user_id",userId).eq("is_active",true)
+      supabase.from("movements").select("id,type,amount,currency,movement_date,category").eq("user_id",userId).eq("workspace_id",workspaceId).gte("movement_date",start).lte("movement_date",today()).order("movement_date"),
+      supabase.from("finance_organizer_calendar_events").select("id,title,event_type,amount,currency,due_date,status").eq("user_id",userId).eq("workspace_id",workspaceId).eq("status","pending").gte("due_date",today()).lte("due_date",end).order("due_date"),
+      supabase.from("finance_organizer_budgets").select("id,category,amount_limit,currency").eq("user_id",userId).eq("workspace_id",workspaceId).eq("month_start",selectedMonth),
+      supabase.from("finance_organizer_projects").select("id,status").eq("user_id",userId).eq("workspace_id",workspaceId),
+      supabase.from("finance_organizer_recurring_rules").select("id").eq("user_id",userId).eq("workspace_id",workspaceId).eq("is_active",true)
     ]);
     const failed=[movementResult,eventResult,budgetResult,projectResult,ruleResult].find(result=>result.error);
     if(failed){setError("No pudimos consolidar todos los datos del Organizador. "+failed.error!.message);setLoading(false);return;}
@@ -50,7 +50,7 @@ export default function OrganizerOverview() {
     const currencies=[...new Set((movementResult.data??[]).map((m:any)=>m.currency).concat((eventResult.data??[]).map((e:any)=>e.currency), (budgetResult.data??[]).map((b:any)=>b.currency)))];
     if(currencies.length)setCurrency(current=>currencies.includes(current)?current:currencies[0]);
     setLoading(false);
-  },[selectedMonth]);
+  },[selectedMonth,workspaceId]);
   useEffect(()=>{void load();},[load]);
 
   const monthPoints=useMemo(()=>{
