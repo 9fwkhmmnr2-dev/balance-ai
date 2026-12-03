@@ -2,7 +2,7 @@
 
 import { CSSProperties, useEffect, useState } from "react";
 
-type Modules = { objectives: boolean; accounts: boolean; movements: boolean; savings: boolean; operations: boolean; algorithm: boolean; system: boolean };
+type Modules = { objectives: boolean; accounts: boolean; movements: boolean; savings: boolean; operations: boolean; organizer: boolean; algorithm: boolean; system: boolean };
 type Preferences = {
   in_app_enabled: boolean;
   email_enabled: boolean;
@@ -13,14 +13,14 @@ const defaults: Preferences = {
   in_app_enabled: true,
   email_enabled: false,
   delivery_frequency: "immediate",
-  module_preferences: { objectives: true, accounts: true, movements: true, savings: true, operations: true, algorithm: true, system: true },
+  module_preferences: { objectives: true, accounts: true, movements: true, savings: true, operations: true, organizer: true, algorithm: true, system: true },
 };
 const modules: Array<{ key: keyof Modules; label: string; description: string }> = [
   { key: "objectives", label: "Objetivos", description: "Avances, vencimientos y desvíos." },
   { key: "accounts", label: "Mis cuentas", description: "Cambios relevantes en tus cuentas." },
   { key: "movements", label: "Movimientos", description: "Actividad y movimientos registrados." },
   { key: "savings", label: "Plan ahorro", description: "Precios, canastas y oportunidades." },
-  { key: "operations", label: "Operaciones", description: "Acciones y planes que requieren atención." },
+  { key: "operations", label: "Operaciones", description: "Acciones y planes que requieren atención." },\n  { key: "organizer", label: "Organizador", description: "Agenda, compromisos y actividad de trabajo." },
   { key: "algorithm", label: "FINANCE: ALGORITMO", description: "Patrones y alertas detectadas." },
   { key: "system", label: "Cuenta y sistema", description: "Seguridad y avisos importantes del servicio." },
 ];
