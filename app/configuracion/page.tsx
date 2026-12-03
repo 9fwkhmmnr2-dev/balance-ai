@@ -4,6 +4,7 @@ import MobileMenu from "../../components/mobile-menu";
 import LogoutButton from "../../components/logout-button";
 import LegalConsentSettings from "../../components/legal-consent-settings";
 import FinanceAlgorithmPanel from "../../components/finance-algorithm-panel";
+import NotificationPreferences from "../../components/notification-preferences";
 
 export default function SettingsPage() {
   return (
@@ -26,6 +27,11 @@ export default function SettingsPage() {
               <h2 className="section-title">FINANCE: ALGORITMO</h2>
               <p className="card-note" style={{marginBottom:14}}>Motor interno de análisis y coordinación. Consultá su funcionamiento y las señales calculadas con tus datos autorizados.</p>
               <FinanceAlgorithmPanel />
+            </section>
+            <section className="card" style={{marginBottom:20}}>
+              <h2 className="section-title">Notificaciones y comunicación</h2>
+              <p className="card-note" style={{marginBottom:14}}>Elegí qué módulos pueden avisarte y por qué canales querés recibir novedades.</p>
+              <NotificationPreferences />
             </section>
             <LegalConsentSettings />
           </main>
