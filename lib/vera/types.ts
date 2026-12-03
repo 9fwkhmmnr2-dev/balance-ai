@@ -125,6 +125,13 @@ export type VeraFinancialContext = {
     nextDueDate: string;
     endDate: string | null;
   }>;
+  automaticRecurringMovements?: Array<{
+    recurringRuleId: string;
+    type: "income" | "expense";
+    amount: number;
+    currency: string;
+    movementDate: string;
+  }>;
   organizer?: {
     workspace: { name: string; type: "personal" | "business"; businessProfile: "freelancer" | "venture" | "company" | null; description: string | null };
     asOfDate: string;
