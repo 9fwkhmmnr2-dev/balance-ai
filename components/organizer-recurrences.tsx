@@ -2,6 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { getOrganizerLimitMessage } from "@/lib/organizer/limit-messages";
 
 type Frequency = "weekly" | "biweekly" | "monthly" | "yearly";
 type Rule = {
@@ -79,7 +80,7 @@ export default function OrganizerRecurrences({ workspaceId }: { workspaceId: str
       start_date: form.start_date, end_date: form.end_date || null,
       next_due_date: form.start_date, notes: form.notes.trim() || null,
     });
-    if (insertError) setError("No pudimos guardar la regla. " + insertError.message);
+    if (insertError) setError(getOrganizerLimitMessage(insertError.message) ?? ("No pudimos guardar la regla. " + insertError.message));
     else {
       setNotice("Regla recurrente guardada. Ahora podés generar sus próximos vencimientos en el Calendario.");
       setForm(current => ({ ...current, title: "", amount: "", notes: "", end_date: "" }));
@@ -92,7 +93,7 @@ export default function OrganizerRecurrences({ workspaceId }: { workspaceId: str
     setError(""); setNotice("");
     const { error: updateError } = await supabase.from("finance_organizer_recurring_rules")
       .update({ is_active: !rule.is_active, updated_at: new Date().toISOString() }).eq("id", rule.id);
-    if (updateError) setError("No pudimos actualizar la regla. " + updateError.message);
+    if (updateError) setError(getOrganizerLimitMessage(updateError.message) ?? ("No pudimos actualizar la regla. " + updateError.message));
     else { setNotice(rule.is_active ? "Regla pausada." : "Regla reactivada."); await load(); }
   };
 
