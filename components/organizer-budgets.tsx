@@ -2,6 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import { getOrganizerLimitMessage } from "@/lib/organizer/limit-messages";
 
 type Budget = { id: string; month_start: string; category: string; amount_limit: number; currency: string };
 type Movement = { category: string; amount: number; currency: string; movement_date: string };
@@ -86,7 +87,7 @@ export default function OrganizerBudgets({ workspaceId, workspaceType }: { works
       currency: form.currency,
       updated_at: new Date().toISOString(),
     }, { onConflict: "user_id,workspace_id,month_start,category,currency" });
-    if (saveError) setError("No pudimos guardar el presupuesto. " + saveError.message);
+    if (saveError) setError(getOrganizerLimitMessage(saveError.message) ?? ("No pudimos guardar el presupuesto. " + saveError.message));
     else {
       setNotice("Presupuesto guardado y vinculado con los gastos del espacio activo.");
       setForm(current => ({ ...current, amount_limit: "" }));
