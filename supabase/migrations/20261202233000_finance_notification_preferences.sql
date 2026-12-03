@@ -13,7 +13,7 @@ create table if not exists public.finance_notification_preferences (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint finance_notification_preferences_modules_object check (jsonb_typeof(module_preferences) = 'object'),
-  constraint finance_notification_preferences_phone_format check (phone_number is null or phone_number ~ '^\\+[1-9][0-9]{7,14}$')
+  constraint finance_notification_preferences_phone_format check (phone_number is null or phone_number ~ '^[+][1-9][0-9]{7,14}$')
 );
 
 create or replace function public.set_finance_notification_preferences_updated_at()
