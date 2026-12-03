@@ -20,6 +20,10 @@ type Movement = {
   category: string;
   movement_date: string;
   created_at?: string;
+  recurring_rule_id?: string | null;
+  recurring_period_date?: string | null;
+  is_automatic?: boolean;
+  voided_at?: string | null;
 };
 
 type Draft = {
@@ -81,7 +85,7 @@ function MovementsContent() {
     }
     const [{ data, error: queryError }, { data: transfers, error: transferError }] = await Promise.all([
       supabase.from("movements")
-        .select("id, user_id, description, type, amount, currency, category, movement_date, created_at")
+        .select("id, user_id, description, type, amount, currency, category, movement_date, created_at, recurring_rule_id, recurring_period_date, is_automatic, voided_at")
         .eq("user_id", auth.user.id)
         .order("movement_date", { ascending: false })
         .order("created_at", { ascending: false }),
@@ -151,14 +155,14 @@ function MovementsContent() {
     const result = new Map<string, { income: number; expense: number }>();
     filtered.forEach((item) => {
       const current = result.get(item.currency) ?? { income: 0, expense: 0 };
-      if (item.type !== "transfer") current[item.type] += Number(item.amount);
+      if (item.type !== "transfer" && !item.voided_at) current[item.type] += Number(item.amount);
       result.set(item.currency, current);
     });
     return Array.from(result.entries()).sort(([a], [b]) => a.localeCompare(b));
   }, [filtered]);
 
   function startEditing(item: Movement) {
-    if (item.type === "transfer") return;
+    if (item.type === "transfer" || item.voided_at) return;
     setNotice("");
     setEditing(item);
     setDraft({
@@ -204,6 +208,16 @@ function MovementsContent() {
       setNotice("Movimiento actualizado.");
     }
     setSaving(false);
+  }
+
+  async function voidAutomaticMovement(item: Movement) {
+    if (!item.is_automatic || item.voided_at) return;
+    if (!window.confirm(`¿Anular el movimiento automático “${item.description}”? Se conservará en el historial como anulado y dejará de afectar tus totales.`)) return;
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) { setNotice("Tu sesión venció. Volvé a iniciar sesión."); return; }
+    const { error: updateError } = await supabase.from("movements").update({ voided_at: new Date().toISOString() }).eq("id", item.id).eq("user_id", auth.user.id).eq("is_automatic", true).is("voided_at", null);
+    if (updateError) setNotice("No pudimos anular el movimiento. Intentá nuevamente.");
+    else { await loadMovements(); window.dispatchEvent(new Event("finance:movement-saved")); setNotice("Movimiento automático anulado."); }
   }
 
   async function deleteMovement(item: Movement) {
@@ -255,7 +269,7 @@ function MovementsContent() {
         </section>
 
         {notice && <p className="movements-notice" role="status">{notice}</p>}
-        {error ? <section className="movements-list-card"><p className="movements-error">{error}</p><button className="movements-clear-filters" onClick={() => { setLoading(true); void loadMovements(); }}>Reintentar</button></section> : loading ? <section className="movements-list-card"><p className="movements-empty">Cargando tus movimientos...</p></section> : filtered.length === 0 ? <section className="movements-list-card"><h2>No encontramos movimientos</h2><p className="movements-empty">{items.length === 0 ? "Cuando registres un ingreso o gasto, aparecerá acá." : "Probá cambiar los filtros para ver otros registros."}</p></section> : <section className="movements-list-card"><div className="movements-list-heading"><h2>Historial</h2><span>{filtered.length} registros</span></div>{filtered.map((item) => <article className="movements-row" key={item.id}><span className={`movements-type-mark ${item.type === "income" ? "income" : item.type === "transfer" ? "transfer" : "expense"}`} aria-hidden="true" /><div className="movements-row-info"><strong>{item.description}</strong><span>{item.category} · {new Date(item.movement_date + "T12:00:00").toLocaleDateString("es-AR", { day: "2-digit", month: "short", year: "numeric" })}</span></div><strong className={item.type === "income" ? "amount-income" : item.type === "transfer" ? "amount-transfer" : "amount-expense"}>{item.type === "transfer" ? "↔ " : item.type === "income" ? "+" : "−"}{formatMoney(Number(item.amount), item.currency)}</strong><div className="movements-row-actions">{item.type !== "transfer" && <><button type="button" onClick={() => startEditing(item)}>Editar</button><button type="button" onClick={() => void deleteMovement(item)}>Eliminar</button></>}</div></article>)}</section>}
+        {error ? <section className="movements-list-card"><p className="movements-error">{error}</p><button className="movements-clear-filters" onClick={() => { setLoading(true); void loadMovements(); }}>Reintentar</button></section> : loading ? <section className="movements-list-card"><p className="movements-empty">Cargando tus movimientos...</p></section> : filtered.length === 0 ? <section className="movements-list-card"><h2>No encontramos movimientos</h2><p className="movements-empty">{items.length === 0 ? "Cuando registres un ingreso o gasto, aparecerá acá." : "Probá cambiar los filtros para ver otros registros."}</p></section> : <section className="movements-list-card"><div className="movements-list-heading"><h2>Historial</h2><span>{filtered.length} registros</span></div>{filtered.map((item) => <article className="movements-row" key={item.id}><span className={`movements-type-mark ${item.type === "income" ? "income" : item.type === "transfer" ? "transfer" : "expense"}`} aria-hidden="true" /><div className="movements-row-info"><strong style={item.voided_at ? { opacity: .55, textDecoration: "line-through" } : undefined}>{item.description}</strong><span>{item.category} · {new Date(item.movement_date + "T12:00:00").toLocaleDateString("es-AR", { day: "2-digit", month: "short", year: "numeric" })}{item.is_automatic ? " · Automático" : ""}{item.voided_at ? " · ANULADO" : ""}</span></div><strong style={item.voided_at ? { opacity: .45, textDecoration: "line-through" } : undefined} className={item.type === "income" ? "amount-income" : item.type === "transfer" ? "amount-transfer" : "amount-expense"}>{item.type === "transfer" ? "↔ " : item.type === "income" ? "+" : "−"}{formatMoney(Number(item.amount), item.currency)}</strong><div className="movements-row-actions">{item.is_automatic ? (!item.voided_at && <button type="button" onClick={() => void voidAutomaticMovement(item)}>Anular</button>) : item.type !== "transfer" && <><button type="button" onClick={() => startEditing(item)}>Editar</button><button type="button" onClick={() => void deleteMovement(item)}>Eliminar</button></>}</div></article>)}</section>}
       </main>
 
       <QuickMovement showButton={false} />
