@@ -7,12 +7,12 @@ type Frequency = "weekly" | "biweekly" | "monthly" | "yearly";
 type Rule = {
   id: string; title: string; event_type: "income" | "expense"; amount: number; currency: string;
   category: string; frequency: Frequency; start_date: string; next_due_date: string;
-  end_date: string | null; source_type: string; source_id: string | null; notes: string | null; is_active: boolean;
+  end_date: string | null; source_type: string; source_id: string | null; notes: string | null; is_active: boolean; account_id: string | null;
 };
 type SetupStatus = "pending" | "configured" | "none";
-type Draft = { title: string; event_type: "income" | "expense"; amount: string; currency: string; category: string; frequency: Frequency; start_date: string; end_date: string; notes: string };
+type Draft = { title: string; event_type: "income" | "expense"; amount: string; currency: string; category: string; frequency: Frequency; start_date: string; end_date: string; notes: string; account_id: string };
 const today = () => new Date().toLocaleDateString("en-CA");
-const blank: Draft = { title: "", event_type: "expense", amount: "", currency: "ARS", category: "General", frequency: "monthly", start_date: today(), end_date: "", notes: "" };
+const blank: Draft = { title: "", event_type: "expense", amount: "", currency: "ARS", category: "General", frequency: "monthly", start_date: today(), end_date: "", notes: "", account_id: "" };
 const field: React.CSSProperties = { width: "100%", minHeight: 42, boxSizing: "border-box", background: "#0b0b0f", border: "1px solid #383840", borderRadius: 9, color: "#f1eee8", padding: "9px 11px" };
 const button: React.CSSProperties = { background: "#17171c", border: "1px solid #383840", borderRadius: 9, color: "#eee", padding: "9px 12px", cursor: "pointer" };
 
@@ -26,6 +26,7 @@ function frequencyLabel(value: Frequency) {
 
 export default function RecurringRulesPanel({ compact = false, onComplete }: { compact?: boolean; onComplete?: () => void }) {
   const [rules, setRules] = useState<Rule[]>([]);
+  const [accounts, setAccounts] = useState<{ id: string; name: string; currency: string }[]>([]);
   const [status, setStatus] = useState<SetupStatus>("pending");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -40,12 +41,15 @@ export default function RecurringRulesPanel({ compact = false, onComplete }: { c
     setLoading(true); setError("");
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { setError("Tu sesión no está disponible."); setLoading(false); return; }
-    const [rulesResult, settingsResult] = await Promise.all([
+    const [rulesResult, settingsResult, accountsResult] = await Promise.all([
       supabase.from("finance_recurring_rules").select("*").eq("user_id", auth.user.id).order("is_active", { ascending: false }).order("next_due_date", { ascending: true }),
       supabase.from("finance_recurring_rule_settings").select("setup_status").eq("user_id", auth.user.id).maybeSingle(),
+      supabase.from("financial_accounts").select("id,name,currency").eq("user_id", auth.user.id).eq("is_archived", false).order("created_at", { ascending: true }),
     ]);
     if (rulesResult.error) setError("No pudimos cargar las reglas recurrentes. " + rulesResult.error.message);
     else setRules((rulesResult.data ?? []) as Rule[]);
+    if (accountsResult.error) setError("No pudimos cargar tus cuentas. " + accountsResult.error.message);
+    else setAccounts(accountsResult.data ?? []);
     setStatus((settingsResult.data?.setup_status ?? "pending") as SetupStatus);
     setLoading(false);
   }, []);
@@ -118,8 +122,8 @@ export default function RecurringRulesPanel({ compact = false, onComplete }: { c
     const payload = {
       title: draft.title.trim(), event_type: draft.event_type, amount, currency: draft.currency.toUpperCase(),
       category: draft.category.trim() || "General", frequency: draft.frequency, start_date: draft.start_date,
-      next_due_date: draft.start_date, end_date: draft.end_date || null, notes: draft.notes.trim() || null,
-      source_type: "manual", source_id: null, updated_at: new Date().toISOString(),
+      ...(editing ? {} : { next_due_date: draft.start_date }), end_date: draft.end_date || null, notes: draft.notes.trim() || null,
+      account_id: draft.account_id || null, source_type: "manual", source_id: null, updated_at: new Date().toISOString(),
     };
     const result = editing
       ? await supabase.from("finance_recurring_rules").update(payload).eq("id", editing).eq("user_id", auth.user.id)
@@ -136,7 +140,7 @@ export default function RecurringRulesPanel({ compact = false, onComplete }: { c
 
   function startEdit(rule: Rule) {
     setEditing(rule.id); setShowForm(true);
-    setDraft({ title: rule.title, event_type: rule.event_type, amount: String(rule.amount), currency: rule.currency, category: rule.category, frequency: rule.frequency, start_date: rule.start_date, end_date: rule.end_date ?? "", notes: rule.notes ?? "" });
+    setDraft({ title: rule.title, event_type: rule.event_type, amount: String(rule.amount), currency: rule.currency, category: rule.category, frequency: rule.frequency, start_date: rule.start_date, end_date: rule.end_date ?? "", notes: rule.notes ?? "", account_id: rule.account_id ?? "" });
   }
 
   async function toggleActive(rule: Rule) {
@@ -161,7 +165,7 @@ export default function RecurringRulesPanel({ compact = false, onComplete }: { c
   }
 
   return <section style={{ display: "grid", gap: 14, background: compact ? "transparent" : "#111115", border: compact ? 0 : "1px solid #303038", borderRadius: 16, padding: compact ? 0 : 18 }}>
-    <div><p style={{ color: "#c5ad78", fontSize: 10, letterSpacing: 1.6, margin: 0 }}>CENTRO FINANCIERO COMPARTIDO</p><h2 style={{ margin: "6px 0", fontSize: 18 }}>Reglas recurrentes</h2><p style={{ color: "#9b9ba3", fontSize: 13, margin: 0 }}>Ingresos y gastos que se repiten. Se guardan una sola vez y quedan disponibles para los módulos conectados.</p></div>
+    <div><p style={{ color: "#c5ad78", fontSize: 10, letterSpacing: 1.6, margin: 0 }}>CENTRO FINANCIERO COMPARTIDO</p><h2 style={{ margin: "6px 0", fontSize: 18 }}>Reglas recurrentes</h2><p style={{ color: "#9b9ba3", fontSize: 13, margin: 0 }}>Ingresos y gastos que se repiten. Al llegar su fecha se generan en Movimientos automáticamente. Podés anular cada movimiento y pausar la regla cuando quieras.</p></div>
     {status === "none" && <p style={{ color: "#aaa7b0", fontSize: 13, margin: 0 }}>Configuraste que no tenés reglas recurrentes. Podés agregar una cuando quieras.</p>}
     {notice && <p role="status" style={{ color: "#9cc9a5", fontSize: 13 }}>{notice}</p>}
     {error && <p role="alert" style={{ color: "#e6a2a2", fontSize: 13 }}>{error}</p>}
@@ -175,9 +179,10 @@ export default function RecurringRulesPanel({ compact = false, onComplete }: { c
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(140px,1fr))", gap: 10 }}>
         <label style={{ color: "#aaa7b0", fontSize: 12 }}>Tipo<select value={draft.event_type} onChange={e => setDraft(x => ({ ...x, event_type: e.target.value as Draft["event_type"] }))} style={field}><option value="income">Ingreso</option><option value="expense">Gasto</option></select></label>
         <label style={{ color: "#aaa7b0", fontSize: 12 }}>Importe<input required inputMode="decimal" value={draft.amount} onChange={e => setDraft(x => ({ ...x, amount: e.target.value }))} style={field} placeholder="0,00" /></label>
-        <label style={{ color: "#aaa7b0", fontSize: 12 }}>Moneda<input required maxLength={8} value={draft.currency} onChange={e => setDraft(x => ({ ...x, currency: e.target.value }))} style={field} /></label>
+        <label style={{ color: "#aaa7b0", fontSize: 12 }}>Moneda<input required maxLength={8} value={draft.currency} onChange={e => setDraft(x => ({ ...x, currency: e.target.value, account_id: "" }))} style={field} /></label>
         <label style={{ color: "#aaa7b0", fontSize: 12 }}>Frecuencia<select value={draft.frequency} onChange={e => setDraft(x => ({ ...x, frequency: e.target.value as Frequency }))} style={field}><option value="weekly">Semanal</option><option value="biweekly">Quincenal</option><option value="monthly">Mensual</option><option value="yearly">Anual</option></select></label>
         <label style={{ color: "#aaa7b0", fontSize: 12 }}>Categoría<input value={draft.category} onChange={e => setDraft(x => ({ ...x, category: e.target.value }))} style={field} /></label>
+        <label style={{ color: "#aaa7b0", fontSize: 12 }}>Cuenta (opcional)<select value={draft.account_id} onChange={e => setDraft(x => ({ ...x, account_id: e.target.value }))} style={field}><option value="">Sin cuenta asociada</option>{accounts.filter(account => account.currency === draft.currency.toUpperCase()).map(account => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}</select></label>
         <label style={{ color: "#aaa7b0", fontSize: 12 }}>Fecha de inicio<input type="date" required value={draft.start_date} onChange={e => setDraft(x => ({ ...x, start_date: e.target.value }))} style={field} /></label>
         <label style={{ color: "#aaa7b0", fontSize: 12 }}>Fecha de finalización (opcional)<input type="date" value={draft.end_date} onChange={e => setDraft(x => ({ ...x, end_date: e.target.value }))} style={field} /></label>
       </div>
@@ -186,7 +191,7 @@ export default function RecurringRulesPanel({ compact = false, onComplete }: { c
     </form>}
     {loading ? <p style={{ color: "#9b9ba3" }}>Cargando reglas…</p> : rules.length === 0 ? <p style={{ color: "#9b9ba3", fontSize: 13 }}>Todavía no hay reglas guardadas. Podés importar los datos existentes o crear la primera.</p> : <div style={{ display: "grid", gap: 9 }}>
       {rules.map(rule => <article key={rule.id} style={{ border: "1px solid #303038", borderRadius: 11, padding: 12, opacity: rule.is_active ? 1 : .62 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}><div><strong>{rule.title}</strong><p style={{ color: "#9b9ba3", fontSize: 12, margin: "4px 0" }}>{rule.event_type === "income" ? "Ingreso" : "Gasto"} · {frequencyLabel(rule.frequency)} · {rule.category} · {rule.source_type === "manual" ? "Cargada manualmente" : "Importada desde el perfil"}</p></div><strong style={{ color: rule.event_type === "income" ? "#9cc9a5" : "#d99a9a" }}>{money(Number(rule.amount), rule.currency)}</strong></div>
+        <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}><div><strong>{rule.title}</strong><p style={{ color: "#9b9ba3", fontSize: 12, margin: "4px 0" }}>{rule.event_type === "income" ? "Ingreso" : "Gasto"} · {frequencyLabel(rule.frequency)} · {rule.category} · {rule.source_type === "manual" ? "Cargada manualmente" : "Importada desde el perfil"}{rule.account_id ? " · " + (accounts.find(account => account.id === rule.account_id)?.name ?? "Cuenta asociada") : ""}</p></div><strong style={{ color: rule.event_type === "income" ? "#9cc9a5" : "#d99a9a" }}>{money(Number(rule.amount), rule.currency)}</strong></div>
         <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginTop: 9 }}><button type="button" style={button} onClick={() => startEdit(rule)}>Editar</button><button type="button" style={button} onClick={() => void toggleActive(rule)}>{rule.is_active ? "Pausar" : "Reactivar"}</button><button type="button" style={{ ...button, color: "#d99a9a" }} onClick={() => void remove(rule)}>Eliminar</button></div>
       </article>)}
     </div>}
