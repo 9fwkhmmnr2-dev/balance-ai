@@ -167,16 +167,21 @@ export async function POST(request: Request) {
       };
     });
 
-    const supplierNames = new Map((supplierResult.data ?? []).map((supplier) => [supplier.id, supplier.name]));
+    const suppliersForContext = (supplierResult.data ?? []) as Array<{ id: string; name: string; category: string; status: string }>;
+    const businessMovementRows = (workspace.workspace_type === "business" ? movements : []) as Array<{
+      organizer_project_id: string | null; organizer_client_id: string | null; organizer_supplier_id: string | null;
+      description: string; type: string; amount: number; currency: string; category: string; movement_date: string;
+    }>;
+    const supplierNames = new Map(suppliersForContext.map((supplier) => [supplier.id, supplier.name]));
     const clientNames = new Map((clientResult.data ?? []).map((client) => [client.id, client.name]));
     const projectNames = new Map((projectResult.data ?? []).map((project) => [project.id, project.title]));
     const businessOperations = workspace.workspace_type === "business" ? {
-      suppliers: (supplierResult.data ?? []).map((supplier) => ({
+      suppliers: suppliersForContext.map((supplier) => ({
         name: supplier.name,
         category: supplier.category,
         status: supplier.status,
       })),
-      recentOperations: movements.slice(0, 50).map((item) => ({
+      recentOperations: businessMovementRows.slice(0, 50).map((item) => ({
         type: item.type,
         description: item.description,
         amount: Number(item.amount),
