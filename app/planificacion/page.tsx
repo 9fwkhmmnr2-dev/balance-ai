@@ -31,7 +31,6 @@ function PlanningContent() {
           <a href="/movimientos">Movimientos</a>
           <a href="/cuentas">Mis cuentas</a>
           <a href="/planificacion" aria-current="page">Planificación</a>
-          <a href="/algoritmo">Algoritmo</a>
           <a href="/vera">VERA</a>
           <a href="/perfil">Perfil</a>
         </nav>
