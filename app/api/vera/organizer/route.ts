@@ -121,7 +121,7 @@ export async function POST(request: Request) {
         ? supabase.from("finance_organizer_business_accounts").select("id,account_type,title,amount,currency,due_date,organizer_client_id,organizer_supplier_id,organizer_project_id,status").eq("user_id", userId).eq("workspace_id", workspace.id).eq("status", "open").order("due_date").limit(300)
         : Promise.resolve({ data: [], error: null }),
       workspace.workspace_type === "business"
-        ? supabase.from("finance_organizer_business_account_payments").select("account_id,amount").eq("user_id", userId).eq("workspace_id", workspace.id).limit(1000)
+        ? supabase.from("finance_organizer_business_account_payments").select("account_id,amount").eq("user_id", userId).eq("workspace_id", workspace.id).limit(5000)
         : Promise.resolve({ data: [], error: null }),
       supabase.from("finance_organizer_calendar_events")
         .select("title,event_type,amount,currency,category,due_date,status")
