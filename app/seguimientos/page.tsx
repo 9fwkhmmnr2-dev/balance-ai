@@ -53,6 +53,7 @@ function TrackingContent() {
   const [notificationModuleFilter, setNotificationModuleFilter] = useState("all");
   const [isPlus, setIsPlus] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [creatingTestNotification, setCreatingTestNotification] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
