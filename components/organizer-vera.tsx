@@ -82,7 +82,7 @@ export default function OrganizerVeraAssistant({ workspaceId, workspaceName }: {
       {expanded && (
         <section className="organizer-vera-panel" role="dialog" aria-label="VERA Copilot">
           <div className="organizer-vera-panel-heading">
-            <div className="organizer-vera-panel-brand"><span className="organizer-vera-mark">V</span><div><strong>VERA COPILOT</strong><small>{workspaceName}</small></div></div>
+            <div className="organizer-vera-panel-brand"><span className="organizer-vera-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3.5 6.5 8.5 17.5 12 10.5 15.5 17.5 20.5 6.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"/></svg></span><div><strong>VERA COPILOT</strong><small>{workspaceName}</small></div></div>
             <button type="button" className="organizer-vera-close" onClick={() => setExpanded(false)} aria-label="Cerrar VERA">×</button>
           </div>
           <div className="organizer-vera-intro">
@@ -115,7 +115,7 @@ export default function OrganizerVeraAssistant({ workspaceId, workspaceName }: {
         onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp}
         onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } setExpanded(value => !value); }}
         aria-label={expanded ? "Cerrar VERA Copilot" : "Abrir VERA Copilot"} aria-expanded={expanded} title="VERA Copilot">
-        <span className="organizer-vera-mark">V</span>
+        <span className="organizer-vera-mark"><svg viewBox="0 0 24 24" fill="none"><path d="M3.5 6.5 8.5 17.5 12 10.5 15.5 17.5 20.5 6.5" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"/></svg></span>
       </button>
     </div>
   );
