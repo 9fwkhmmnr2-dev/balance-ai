@@ -101,12 +101,13 @@ export default function VeraCopilotLauncher() {
     if (!current || current.pointerId !== event.pointerId) return;
     if (current.moved) {
       suppressClick.current = true;
-      window.setTimeout(() => { suppressClick.current = false; }, 0);
-      setPosition(previous => {
-        if (!previous) return previous;
-        try { window.localStorage.setItem("finance-track:vera-copilot-position", JSON.stringify(previous)); } catch {}
-        return previous;
-      });
+      window.setTimeout(() => { suppressClick.current = false; }, 250);
+      const next = {
+        x: Math.max(8, Math.min(current.originX + event.clientX - current.startX, window.innerWidth - 72)),
+        y: Math.max(8, Math.min(current.originY + event.clientY - current.startY, window.innerHeight - 72)),
+      };
+      setPosition(next);
+      try { window.localStorage.setItem("finance-track:vera-copilot-position", JSON.stringify(next)); } catch {}
     }
     drag.current = null;
   }
