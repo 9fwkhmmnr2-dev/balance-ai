@@ -178,6 +178,32 @@ function TrackingContent() {
     return Array.from(groups, ([name, value]) => ({ name, ...value })).filter(x => x.count >= 3).sort((a, b) => b.count - a.count).slice(0, 5);
   }, [expenseRows]);
 
+  async function createTestNotification() {
+    setCreatingTestNotification(true);
+    setError("");
+    try {
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error("Tu sesión no está disponible.");
+      if (!notificationPreferences.in_app_enabled) throw new Error("Activá primero las notificaciones internas en Configuración.");
+      const { data, error } = await supabase.from("finance_notifications").insert({
+        user_id: auth.user.id,
+        notification_type: "delivery_test",
+        title: "Notificación de prueba",
+        body: "La entrega interna de FINANCE.TRACK está funcionando correctamente.",
+        severity: "info",
+        status: "unread",
+        source_module: "system",
+        payload: { test: true, origin: "Seguimiento" },
+        dedupe_key: "delivery-test:" + Date.now(),
+      }).select("id, title, body, severity, status, source_module, created_at").single();
+      if (error) throw error;
+      setNotifications(current => [data as Notification, ...current]);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No pudimos crear la notificación de prueba.");
+    } finally {
+      setCreatingTestNotification(false);
+    }
+  }
   async function updateNotification(id: string, status: string) {
     try {
       const { data } = await supabase.auth.getSession();
