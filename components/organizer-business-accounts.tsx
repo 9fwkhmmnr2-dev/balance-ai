@@ -9,7 +9,7 @@ type Account = {
   id: string; account_type: "receivable" | "payable"; title: string; reference: string | null;
   amount: number; currency: string; issue_date: string; due_date: string; category: string;
   organizer_client_id: string | null; organizer_supplier_id: string | null; organizer_project_id: string | null;
-  status: "open" | "void"; notes: string | null;
+  status: "open" | "void"; notes: string | null; calendar_event_id: string | null;
 };
 type Payment = { id: string; account_id: string; amount: number; payment_date: string; notes: string | null };
 const currencies = ["ARS", "USD", "EUR", "BRL", "UYU", "CLP", "MXN"];
@@ -40,7 +40,7 @@ export default function OrganizerBusinessAccounts({ workspaceId }: { workspaceId
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { setError("No pudimos verificar tu sesión."); setLoading(false); return; }
     const [a,p,c,s,pr] = await Promise.all([
-      supabase.from("finance_organizer_business_accounts").select("id,account_type,title,reference,amount,currency,issue_date,due_date,category,organizer_client_id,organizer_supplier_id,organizer_project_id,status,notes").eq("user_id",auth.user.id).eq("workspace_id",workspaceId).order("due_date"),
+      supabase.from("finance_organizer_business_accounts").select("id,account_type,title,reference,amount,currency,issue_date,due_date,category,organizer_client_id,organizer_supplier_id,organizer_project_id,status,notes,calendar_event_id").eq("user_id",auth.user.id).eq("workspace_id",workspaceId).order("due_date"),
       supabase.from("finance_organizer_business_account_payments").select("id,account_id,amount,payment_date,notes").eq("user_id",auth.user.id).eq("workspace_id",workspaceId).order("payment_date",{ascending:false}),
       supabase.from("finance_organizer_clients").select("id,name,status").eq("user_id",auth.user.id).eq("workspace_id",workspaceId).order("name"),
       supabase.from("finance_organizer_suppliers").select("id,name,status").eq("user_id",auth.user.id).eq("workspace_id",workspaceId).order("name"),
