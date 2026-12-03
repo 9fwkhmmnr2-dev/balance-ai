@@ -67,7 +67,7 @@ export default function NotificationPush() {
       return;
     }
     if (!initialized.current) {
-      data.forEach(item => knownIds.current.add(item.id));
+      allowed.forEach(item => knownIds.current.add(item.id));
       initialized.current = true;
       return;
     }
