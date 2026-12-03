@@ -14,5 +14,8 @@ export function getOrganizerLimitMessage(message: string): string | null {
   if (message.includes("ORGANIZER_FREE_LIMIT: active_recurring_rules")) {
     return "FINANCE FREE permite hasta 3 reglas recurrentes activas por espacio. FINANCE PLUS elimina ese límite.";
   }
+  if (message.includes("ORGANIZER_FREE_LIMIT: active_suppliers")) {
+    return "FINANCE FREE permite hasta 5 proveedores activos por espacio. FINANCE PLUS elimina ese límite.";
+  }
   return null;
 }
