@@ -38,11 +38,13 @@ export default function OrganizerWork({ workspaceId, workspaceType }: { workspac
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    const [clientResult, projectResult, accountResult] = await Promise.all([
+    const [clientResult, projectResult] = await Promise.all([
       supabase.from("finance_organizer_clients").select("id,name,email,phone,status").eq("workspace_id", workspaceId).order("name"),
-      supabase.from("finance_organizer_projects").select("id,client_id,title,description,status,currency,agreed_amount,start_date,end_date,payment_due_date,client:finance_organizer_clients(name)").eq("workspace_id", workspaceId).order("created_at", { ascending: false }),
-      supabase.from("financial_accounts").select("id,name,currency").eq("is_archived", false).order("name"),
+      supabase.from("finance_organizer_projects").select("id,client_id,title,description,status,currency,agreed_amount,start_date,end_date,payment_due_date,client:finance_organizer_clients!finance_organizer_projects_client_workspace_fk(name)").eq("workspace_id", workspaceId).order("created_at", { ascending: false }),
     ]);
+    const accountResult = workspaceType === "personal"
+      ? await supabase.from("financial_accounts").select("id,name,currency").eq("is_archived", false).order("name")
+      : { data: [], error: null };
     if (clientResult.error || projectResult.error || accountResult.error) {
       const issue = clientResult.error || projectResult.error || accountResult.error;
       setError("No pudimos cargar la actividad laboral. " + issue!.message);
