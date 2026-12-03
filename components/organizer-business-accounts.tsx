@@ -127,11 +127,11 @@ export default function OrganizerBusinessAccounts({ workspaceId }: { workspaceId
       <div className="organizer-calendar-form-heading"><strong>Registrar pago o cobro parcial</strong><span>{paying.title} · Pendiente: {money(Math.max(0,Number(paying.amount)-(paidByAccount.get(paying.id)??0)),paying.currency)}</span></div>
       <div className="organizer-form-grid"><label>Importe recibido o pagado<input required type="number" min="0.01" step="0.01" value={paymentForm.amount} onChange={e=>setPaymentForm(v=>({...v,amount:e.target.value}))}/></label><label>Fecha<input required type="date" value={paymentForm.payment_date} onChange={e=>setPaymentForm(v=>({...v,payment_date:e.target.value}))}/></label></div>
       <label>Nota (opcional)<input maxLength={160} value={paymentForm.notes} onChange={e=>setPaymentForm(v=>({...v,notes:e.target.value}))}/></label>
-      <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={()=>setPaying(null)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving?"Guardando…":"Guardar pago parcial"}</button></div>
+      <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={()=>setPaying(null)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving?"Guardando…":"Guardar pago / cobro"}</button></div>
     </form>}
     <div className="organizer-work-summary">
-      <article><span>Por cobrar</span><strong>{activeAccounts.filter(a=>a.account_type==="receivable").length}</strong></article>
-      <article><span>Por pagar</span><strong>{activeAccounts.filter(a=>a.account_type==="payable").length}</strong></article>
+      <article><span>Por cobrar</span><strong>{activeAccounts.filter(a=>a.account_type==="receivable"&&getStatus(a)!=="Saldada").length}</strong></article>
+      <article><span>Por pagar</span><strong>{activeAccounts.filter(a=>a.account_type==="payable"&&getStatus(a)!=="Saldada").length}</strong></article>
       <article><span>Vencidas</span><strong>{activeAccounts.filter(a=>getStatus(a)==="Vencida").length}</strong></article>
     </div>
     {(["receivable","payable"] as const).map(type=><section className="organizer-business-ledger" key={type}>
