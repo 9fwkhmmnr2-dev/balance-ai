@@ -8,7 +8,8 @@ import FinanceTrackLoader from "../../components/finance-track-loader";
 import { supabase } from "../../lib/supabase";
 import RecurringRulesPanel from "../../components/recurring-rules-panel";
 
-type Movement = { id: string; account_id: string | null; type: "income" | "expense"; amount: number; currency: string; movement_date: string; description: string | null; category: string | null };
+type Movement = { id: string; account_id: string | null; type: "income" | "expense"; amount: number; currency: string; movement_date: string; description: string | null; category: string | null; recurring_rule_id: string | null };
+type RecurringRule = { id: string; title: string; event_type: "income" | "expense"; amount: number; currency: string; category: string; frequency: string; next_due_date: string; is_active: boolean };
 type Account = { id: string; name: string; currency: string; is_archived: boolean };
 type Goal = { id: string; title: string; target_amount: number; currency: string; status: string; target_date: string | null };
 type Contribution = { goal_id: string; amount: number; contributed_at: string };
@@ -41,6 +42,7 @@ function monthLabel(key: string) {
 
 function TrackingContent() {
   const [movements, setMovements] = useState<Movement[]>([]);
+  const [recurringRules, setRecurringRules] = useState<RecurringRule[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [goals, setGoals] = useState<Goal[]>([]);
   const [contributions, setContributions] = useState<Contribution[]>([]);
@@ -63,12 +65,13 @@ function TrackingContent() {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error("Tu sesión no está disponible.");
       const userId = auth.user.id;
-      const [profileResult, movementResult, accountResult, goalResult, notificationResult] = await Promise.all([
+      const [profileResult, movementResult, accountResult, goalResult, notificationResult, recurringResult] = await Promise.all([
         supabase.from("financial_profiles").select("currency, default_currency").eq("user_id", userId).maybeSingle(),
-        supabase.from("movements").select("id, account_id, type, amount, currency, movement_date, description, category").eq("user_id", userId).order("movement_date", { ascending: true }).limit(10000),
+        supabase.from("movements").select("id, account_id, type, amount, currency, movement_date, description, category, recurring_rule_id").eq("user_id", userId).order("movement_date", { ascending: true }).limit(10000),
         supabase.from("financial_accounts").select("id, name, currency, is_archived").eq("user_id", userId).order("created_at", { ascending: true }).limit(500),
         supabase.from("financial_goals").select("id, title, target_amount, currency, status, target_date").eq("user_id", userId).neq("status", "archived").limit(500),
         supabase.from("finance_notifications").select("id, title, body, severity, status, source_module, created_at").eq("user_id", userId).order("created_at", { ascending: false }).limit(100),
+        supabase.from("finance_recurring_rules").select("id, title, event_type, amount, currency, category, frequency, next_due_date, is_active").eq("user_id", userId).eq("is_active", true).order("next_due_date", { ascending: true }).limit(1000),
       ]);
       if (movementResult.error) throw movementResult.error;
       if (accountResult.error) throw accountResult.error;
@@ -79,6 +82,8 @@ function TrackingContent() {
       const goalRows = (goalResult.data ?? []) as Goal[];
       setMovements(rows); setAccounts(accountRows); setGoals(goalRows);
       setNotifications((notificationResult.data ?? []) as Notification[]);
+      if (recurringResult.error && !["42P01", "PGRST205"].includes(recurringResult.error.code || "")) throw recurringResult.error;
+      setRecurringRules((recurringResult.data ?? []) as RecurringRule[]);
       const preferred = profileResult.data?.default_currency || profileResult.data?.currency || "ARS";
       const available = Array.from(new Set([preferred, ...rows.map(x => x.currency), ...accountRows.map(x => x.currency), ...goalRows.map(x => x.currency)].filter(Boolean)));
       setCurrencies(available); setCurrency(current => available.includes(current) ? current : preferred);
@@ -112,9 +117,11 @@ function TrackingContent() {
     const refresh = () => { void load(); };
     window.addEventListener("finance:movement-saved", refresh);
     window.addEventListener("finance:transfer-saved", refresh);
+    window.addEventListener("finance:recurring-rules-updated", refresh);
     return () => {
       window.removeEventListener("finance:movement-saved", refresh);
       window.removeEventListener("finance:transfer-saved", refresh);
+      window.removeEventListener("finance:recurring-rules-updated", refresh);
     };
   }, [load]);
 
@@ -277,7 +284,30 @@ function TrackingContent() {
 
     {tab === "goals" && <section style={panel}><h2 style={{ fontSize: 18, marginTop: 0 }}>Evolución de objetivos</h2>{currencyGoals.length === 0 ? <p style={muted}>No hay objetivos activos o pausados registrados en {currency}.</p> : currencyGoals.map(goal => { const saved = contributionTotals.get(goal.id) ?? 0; const target = Number(goal.target_amount) || 0; const progress = target > 0 ? Math.min(100, saved / target * 100) : 0; return <article key={goal.id} style={{ padding: "14px 0", borderBottom: "1px solid #292930" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><strong>{goal.title}</strong><small style={muted}>{goal.status}</small></div><div style={{ height: 8, background: "#292930", borderRadius: 8, margin: "12px 0 8px", overflow: "hidden" }}><div style={{ width: `${progress}%`, height: "100%", background: gold }} /></div><div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}><span>{formatMoney(saved, currency)} aportados</span><strong>{formatMoney(target, currency)}</strong></div><small style={muted}>{progress.toFixed(1)}% del objetivo{goal.target_date ? ` · fecha objetivo ${new Date(goal.target_date + "T12:00:00").toLocaleDateString("es-AR")}` : ""}</small></article>; })}</section>}
 
-    {tab === "recurrences" && <RecurringRulesPanel />}
+    {tab === "recurrences" && <>
+      <section style={{ ...panel, marginBottom: 12 }}>
+        <h2 style={{ fontSize: 18, marginTop: 0 }}>Resumen de reglas y movimientos automáticos</h2>
+        <p style={muted}>Las reglas representan importes previstos. Solo los movimientos generados o registrados se incluyen en los totales reales.</p>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(170px,1fr))", gap: 10, marginTop: 14 }}>
+          <article style={{ ...panel, padding: 14 }}><small style={muted}>Reglas activas</small><strong style={{ display: "block", fontSize: 24, color: gold, marginTop: 6 }}>{recurringRules.length}</strong></article>
+          <article style={{ ...panel, padding: 14 }}><small style={muted}>Movimientos automáticos registrados</small><strong style={{ display: "block", fontSize: 24, marginTop: 6 }}>{movements.filter(item => Boolean(item.recurring_rule_id)).length}</strong></article>
+          <article style={{ ...panel, padding: 14 }}><small style={muted}>Próximos vencimientos · 30 días</small><strong style={{ display: "block", fontSize: 24, marginTop: 6 }}>{recurringRules.filter(rule => {
+            const due = new Date(rule.next_due_date + "T12:00:00");
+            const today = new Date(); today.setHours(0,0,0,0);
+            const limit = new Date(today); limit.setDate(limit.getDate() + 30);
+            return due <= limit;
+          }).length}</strong></article>
+        </div>
+      </section>
+      <section style={{ ...panel, marginBottom: 12 }}>
+        <h2 style={{ fontSize: 17, marginTop: 0 }}>Próximos vencimientos</h2>
+        {recurringRules.length === 0 ? <p style={muted}>Todavía no hay reglas activas. Podés crear una o importar datos disponibles desde tu perfil y compromisos.</p> : recurringRules.slice(0, 12).map(rule => <div key={rule.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", padding: "11px 0", borderBottom: "1px solid #292930" }}>
+          <div><strong>{rule.title}</strong><div style={{ ...muted, fontSize: 12, marginTop: 4 }}>{rule.event_type === "income" ? "Ingreso previsto" : "Gasto previsto"} · {rule.category} · {rule.frequency === "biweekly" ? "Quincenal" : rule.frequency === "weekly" ? "Semanal" : rule.frequency === "yearly" ? "Anual" : "Mensual"}</div><small style={muted}>Próxima fecha: {new Date(rule.next_due_date + "T12:00:00").toLocaleDateString("es-AR")}</small></div>
+          <strong style={{ color: rule.event_type === "income" ? "#9cc9a5" : "#d99a9a", whiteSpace: "nowrap" }}>{formatMoney(Number(rule.amount), rule.currency)}</strong>
+        </div>)}
+      </section>
+      <RecurringRulesPanel />
+    </>}
 
     {tab === "notifications" && <section style={panel}><div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", flexWrap: "wrap" }}><div><h2 style={{ fontSize: 18, margin: 0 }}>Centro de notificaciones</h2><p style={muted}>{unreadCount} sin leer · avisos generados por los módulos de FINANCE.TRACK</p></div><div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button style={button} onClick={() => void load()}>Actualizar</button><button style={{ ...button, borderColor: gold, color: gold }} onClick={() => void createTestNotification()} disabled={creatingTestNotification || !notificationPreferences.in_app_enabled || notificationPreferences.module_preferences.system === false}>{creatingTestNotification ? "Creando prueba…" : "Probar notificación interna"}</button></div></div>{!notificationPreferences.in_app_enabled && <p style={muted}>Las notificaciones dentro de la app están desactivadas. Podés volver a activarlas desde <a href="/configuracion" style={{ color: gold }}>Configuración</a>.</p>}<div style={{ display: "flex", gap: 7, flexWrap: "wrap", margin: "16px 0" }}>{[{value:"all",label:"Todas"},{value:"unread",label:"Sin leer"},{value:"read",label:"Leídas"},{value:"archived",label:"Archivadas"}].map(x => <button key={x.value} onClick={() => setNotificationFilter(x.value)} style={{ ...button, borderColor: notificationFilter === x.value ? gold : "#383840" }}>{x.label}</button>)}</div><div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 14 }}><label style={{ ...muted, fontSize: 13 }} htmlFor="notification-module-filter">Filtrar por módulo</label><select id="notification-module-filter" value={notificationModuleFilter} onChange={e => setNotificationModuleFilter(e.target.value)} style={{ background: "#09090c", color: "#eee", border: "1px solid #383840", borderRadius: 8, padding: "9px 12px" }}><option value="all">Todos los módulos</option>{[{value:"objectives",label:"Objetivos"},{value:"accounts",label:"Mis cuentas"},{value:"movements",label:"Movimientos"},{value:"savings",label:"Plan ahorro"},{value:"operations",label:"Operaciones"},{value:"algorithm",label:"FINANCE: ALGORITMO"},{value:"system",label:"Cuenta y sistema"}].map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select></div>{visibleNotifications.length === 0 ? <p style={muted}>No hay notificaciones en esta categoría.</p> : visibleNotifications.map(item => <article key={item.id} style={{ borderTop: "1px solid #303038", padding: "14px 0" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}><strong style={{ display: "inline-flex", alignItems: "center", gap: 9 }}>{item.status === "unread" && <span aria-label="Sin leer" title="Sin leer" style={{ width: 9, height: 9, borderRadius: "50%", background: "#a970ef", boxShadow: "0 0 10px rgba(169,112,239,.65)", display: "inline-block", flex: "0 0 9px" }} />}{item.title}</strong><small style={muted}>{new Date(item.created_at).toLocaleString("es-AR")}</small></div><p style={{ color: "#c5c3c8", lineHeight: 1.5 }}>{item.body}</p><small style={{ color: gold }}>{item.source_module || "FINANCE.TRACK"} · {item.severity}</small><div style={{ display: "flex", gap: 8, marginTop: 12 }}>{item.status !== "read" && <button style={button} onClick={() => void updateNotification(item.id, "read")}>Marcar leída</button>}{item.status !== "archived" && <button style={button} onClick={() => void updateNotification(item.id, "archived")}>Archivar</button>}</div></article>)}</section>}
 
