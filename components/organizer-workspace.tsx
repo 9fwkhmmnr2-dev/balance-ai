@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import OrganizerCalendar from "@/components/organizer-calendar";
 
 type WidgetId = "calendar" | "budgets" | "work" | "recurrences" | "overview";
 type ProfileContext = {
@@ -241,7 +242,7 @@ export default function OrganizerWorkspace() {
               const item = widgetDefinitions.find((widget) => widget.id === id)!;
               return (
                 <button type="button" className={"organizer-widget-card" + (activeSection === id ? " active" : "")} key={id} onClick={() => setActiveSection(id)}>
-                  <span className="organizer-widget-topline"><span>{item.title}</span><span aria-hidden="true">↗</span></span>
+                  <span className="organizer-widget-topline"><span>{item.title}</span></span>
                   <span className="organizer-widget-description">{item.description}</span>
                   <span className="organizer-widget-link">Abrir sección</span>
                 </button>
@@ -257,11 +258,15 @@ export default function OrganizerWorkspace() {
         <div className="organizer-section-heading">
           <div><p className="organizer-eyebrow">SECCIÓN SELECCIONADA</p><h3>{selectedSection.title}</h3><p>{selectedSection.detail}</p></div>
         </div>
-        <div className="organizer-coming-soon">
-          <span>BASE DEL MÓDULO</span>
-          <strong>La estructura está preparada.</strong>
-          <p>En la siguiente etapa incorporaremos los registros y herramientas de esta sección, conectados con los módulos existentes para evitar duplicar información.</p>
-        </div>
+        {activeSection === "calendar" ? (
+          <OrganizerCalendar />
+        ) : (
+          <div className="organizer-coming-soon">
+            <span>PRÓXIMA ETAPA</span>
+            <strong>{selectedSection.title}</strong>
+            <p>Esta sección se incorporará conectada con los módulos existentes para evitar duplicar información.</p>
+          </div>
+        )}
       </section>
     </div>
   );
