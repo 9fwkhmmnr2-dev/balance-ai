@@ -83,7 +83,7 @@ export async function POST(request: Request) {
       optionalRows<any>(supabase.from("movements")
         .select("id,account_id,type,amount,currency,movement_date,created_at,category")
         .eq("user_id", userId).is("voided_at", null)
-        .gte("movement_date", dayKey(addDays(now, -400))).limit(5000)),
+        .gte("movement_date", shiftDay(today, -400)).limit(5000)),
       optionalRows<any>(supabase.from("financial_goals")
         .select("id,title,target_amount,currency,status,target_date")
         .eq("user_id", userId).in("status", ["active","paused"]).limit(300)),
@@ -182,7 +182,7 @@ export async function POST(request: Request) {
         body: "Todavía no hay movimientos guardados. Cuando registres ingresos y gastos, vas a poder seguir tu evolución.",
         key: "no-movements-first-entry",
       });
-    } else if (lastMovement && lastMovement < dayKey(addDays(now, -30))) {
+    } else if (lastMovement && lastMovement < shiftDay(today, -30)) {
       candidates.push({
         type: "movement_tracking_inactive", module: "movements",
         title: "Hace un tiempo que no actualizás tus movimientos",
@@ -202,7 +202,7 @@ export async function POST(request: Request) {
     goals.forEach(goal => {
       if (!goal.target_date) return;
       const due = String(goal.target_date);
-      if (due >= today && due <= dayKey(addDays(now, 7))) {
+      if (due >= today && due <= shiftDay(today, 7)) {
         candidates.push({
           type: "goal_deadline_approaching", module: "objectives",
           title: `Se acerca la fecha de “${goal.title}”`,
@@ -257,7 +257,7 @@ export async function POST(request: Request) {
     });
     recurringRules.forEach(rule => {
       const due = String(rule.next_due_date);
-      if (due >= today && due <= dayKey(addDays(now, 3))) candidates.push({
+      if (due >= today && due <= shiftDay(today, 3)) candidates.push({
         type: "recurring_rule_due_soon", module: "operations",
         title: `Próximo movimiento: “${rule.title}”`,
         body: `La regla recurrente tiene su próxima fecha el ${new Date(due + "T12:00:00").toLocaleDateString("es-AR")}.`,
@@ -276,7 +276,7 @@ export async function POST(request: Request) {
         severity: "attention", key: `organizer-event-overdue:${event.id}:${due}`,
         entityType: "organizer_calendar_event", entityId: event.id,
       });
-      else if (due <= dayKey(addDays(now, 2))) candidates.push({
+      else if (due <= shiftDay(today, 2)) candidates.push({
         type: "organizer_event_approaching", module: "organizer",
         title: `Próximo en tu Organizador: “${event.title}”`,
         body: `Está previsto para el ${new Date(due + "T12:00:00").toLocaleDateString("es-AR")}.`,
