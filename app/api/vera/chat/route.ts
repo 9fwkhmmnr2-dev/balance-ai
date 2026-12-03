@@ -186,6 +186,26 @@ export async function POST(request: Request) {
     const eligibility = await checkVeraAiEligibility(supabase, authData.user.id);
     if (!eligibility.allowed) return NextResponse.json({ error: eligibility.error }, { status: eligibility.status });
 
+    // La conversación general de VERA permanece en el espacio Personal.
+    // Las consultas del espacio Empresas usan /api/vera/organizer y su contexto aislado.
+    let { data: personalWorkspace, error: personalWorkspaceError } = await supabase
+      .from("finance_organizer_workspaces")
+      .select("id")
+      .eq("user_id", authData.user.id)
+      .eq("workspace_type", "personal")
+      .maybeSingle();
+    if (personalWorkspaceError) throw personalWorkspaceError;
+    if (!personalWorkspace) {
+      const { data: createdWorkspace, error: createWorkspaceError } = await supabase
+        .from("finance_organizer_workspaces")
+        .insert({ user_id: authData.user.id, name: "Personal", workspace_type: "personal", is_default: true })
+        .select("id")
+        .single();
+      if (createWorkspaceError) throw createWorkspaceError;
+      personalWorkspace = createdWorkspace;
+    }
+    const personalWorkspaceId = personalWorkspace.id;
+
     const body: unknown = await request.json();
     if (!body || typeof body !== "object") {
       return NextResponse.json({ error: "La solicitud no es válida." }, { status: 400 });
@@ -266,6 +286,7 @@ export async function POST(request: Request) {
       .from("movements")
       .select("type, amount, category, currency, movement_date")
       .eq("user_id", authData.user.id)
+      .eq("workspace_id", personalWorkspaceId)
       .gte("movement_date", isPlus ? previousFrom : from)
       .lte("movement_date", today)
       .order("movement_date", { ascending: false })
@@ -296,7 +317,7 @@ export async function POST(request: Request) {
       const positionFrom = sixMonthsAgo.toISOString().slice(0, 10);
       const [{ data: accountRows, error: accountError }, { data: balanceRows, error: balanceError }] = await Promise.all([
         supabase.from("financial_accounts").select("id, currency, initial_balance, is_archived").eq("user_id", authData.user.id).eq("is_archived", false),
-        supabase.from("movements").select("account_id, type, amount, currency, movement_date").eq("user_id", authData.user.id).gte("movement_date", "2000-01-01").lte("movement_date", today).order("movement_date", { ascending: true }).limit(10000),
+        supabase.from("movements").select("account_id, type, amount, currency, movement_date").eq("user_id", authData.user.id).eq("workspace_id", personalWorkspaceId).gte("movement_date", "2000-01-01").lte("movement_date", today).order("movement_date", { ascending: true }).limit(10000),
       ]);
       if (accountError) throw accountError;
       if (balanceError) throw balanceError;
@@ -438,7 +459,7 @@ export async function POST(request: Request) {
       supabase.from("financial_accounts").select("id, name, type, currency, initial_balance, is_archived").eq("user_id", authData.user.id).order("created_at", { ascending: true }).limit(200),
       supabase.from("financial_commitments").select("id, name, category, amount, currency, frequency, due_date, amount_type, cost_type, is_active").eq("user_id", authData.user.id).eq("is_active", true).order("due_date", { ascending: true }).limit(100),
       supabase.from("account_transfers").select("from_account_id, to_account_id, amount, currency, created_at").eq("user_id", authData.user.id).order("created_at", { ascending: false }).limit(100),
-      supabase.from("movements").select("account_id, type, amount, currency").eq("user_id", authData.user.id).not("account_id", "is", null).limit(10000),
+      supabase.from("movements").select("account_id, type, amount, currency").eq("user_id", authData.user.id).eq("workspace_id", personalWorkspaceId).not("account_id", "is", null).limit(10000),
       supabase.from("finance_algorithm_preferences").select("algorithm_mode, priorities, alert_intensity, operation_types, interests, personalization_enabled, ai_assistance_consent, cross_module_data_consent, adaptive_learning_consent").eq("user_id", authData.user.id).maybeSingle(),
     ]);
     if (accountContextError) throw accountContextError;
