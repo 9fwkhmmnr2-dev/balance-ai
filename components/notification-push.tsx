@@ -43,20 +43,35 @@ export default function NotificationPush() {
   const checkNotifications = useCallback(async () => {
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) return;
-    const { data, error } = await supabase
-      .from("finance_notifications")
-      .select("id,title,body,source_module,created_at")
-      .eq("user_id", auth.user.id)
-      .eq("status", "unread")
-      .order("created_at", { ascending: false })
-      .limit(10);
+    const [{ data, error }, { data: preference }] = await Promise.all([
+      supabase.from("finance_notifications")
+        .select("id,title,body,source_module,created_at")
+        .eq("user_id", auth.user.id)
+        .eq("status", "unread")
+        .order("created_at", { ascending: false })
+        .limit(10),
+      supabase.from("finance_notification_preferences")
+        .select("in_app_enabled,module_preferences")
+        .eq("user_id", auth.user.id)
+        .maybeSingle(),
+    ]);
     if (error || !data) return;
+    const modules = preference?.module_preferences && typeof preference.module_preferences === "object"
+      ? preference.module_preferences as Record<string, boolean> : {};
+    const allowed = preference?.in_app_enabled !== false
+      ? (data as IncomingNotification[]).filter(item => modules[moduleKey(item.source_module)] !== false)
+      : [];
+    if (preference?.in_app_enabled === false) {
+      allowed.forEach(item => knownIds.current.add(item.id));
+      initialized.current = true;
+      return;
+    }
     if (!initialized.current) {
       data.forEach(item => knownIds.current.add(item.id));
       initialized.current = true;
       return;
     }
-    const fresh = (data as IncomingNotification[])
+    const fresh = allowed
       .filter(item => !knownIds.current.has(item.id))
       .reverse();
     fresh.forEach(item => knownIds.current.add(item.id));
