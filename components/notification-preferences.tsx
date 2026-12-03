@@ -96,10 +96,8 @@ export default function NotificationPreferences() {
       {preferences.phone_enabled && <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
         <label style={{ fontSize: 13, color: "#d8d4dc" }}>Número internacional</label>
         <input style={field} value={preferences.phone_number} onChange={e => setPreferences(p => ({ ...p, phone_number: e.target.value }))} placeholder="+54911XXXXXXXX" inputMode="tel" />
-        <label style={{ fontSize: 13, color: "#d8d4dc" }}>Canal telefónico</label>
-        <select style={field} value={preferences.phone_channel} onChange={e => setPreferences(p => ({ ...p, phone_channel: e.target.value as "sms" | "whatsapp" }))}>
-          <option value="whatsapp">WhatsApp</option><option value="sms">SMS</option>
-        </select>
+        <div style={{ fontSize: 13, color: "#d8d4dc" }}>Canal: <strong>SMS</strong></div>
+        <small style={{ color: "#aaa7b0" }}>WhatsApp quedará preparado para una segunda etapa.</small>
       </div>}
       <p style={{ color: "#a9a5af", fontSize: 12, margin: "12px 0 0" }}>Los avisos externos no incluirán saldos, montos ni detalles de tus movimientos.</p>
     </div>
