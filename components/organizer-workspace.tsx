@@ -87,7 +87,8 @@ export default function OrganizerWorkspace() {
       }
       setWorkspaces(availableWorkspaces);
       const savedWorkspaceId = preferenceData?.active_workspace_id;
-      setActiveWorkspaceId(savedWorkspaceId && availableWorkspaces.some(item => item.id === savedWorkspaceId) ? savedWorkspaceId : personalWorkspace.id);
+      const selectedWorkspace = savedWorkspaceId ? availableWorkspaces.find(item => item.id === savedWorkspaceId) ?? personalWorkspace : personalWorkspace;
+      setActiveWorkspaceId(selectedWorkspace.id);
       const planExpiry = planData?.expires_at ? Date.parse(planData.expires_at) : null;
       const planActive = planData?.status === "active" || (planData?.status === "cancelled" && planExpiry !== null && Number.isFinite(planExpiry) && planExpiry > Date.now());
       setIsPlus(planData?.plan === "premium" && planActive && (planExpiry === null || planExpiry > Date.now()));
@@ -97,7 +98,7 @@ export default function OrganizerWorkspace() {
         setOrder([...savedOrder, ...defaultOrder.filter(id => !savedOrder.includes(id))]);
         setHidden(validWidgetIds(saved.hidden_widgets));
         setCustomized(Boolean(saved.is_customized));
-      } else { setOrder(inferOrder(profileContext)); setHidden([]); setCustomized(false); }
+      } else { setOrder(inferOrder(selectedWorkspace.workspace_type === "personal" ? profileContext : null)); setHidden([]); setCustomized(false); }
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "No pudimos cargar la configuración del Organizador.");
     } finally { setLoading(false); }
@@ -128,7 +129,7 @@ export default function OrganizerWorkspace() {
       setError(saveError instanceof Error ? saveError.message : "No pudimos guardar tus preferencias.");
     } finally { setSaving(false); }
   };
-  const reset = () => { setOrder(inferOrder(profile)); setHidden([]); setCustomized(false); setNotice("Se restauró la distribución recomendada. Guardá los cambios para conservarla."); };
+  const reset = () => { setOrder(inferOrder(activeWorkspace?.workspace_type === "personal" ? profile : null)); setHidden([]); setCustomized(false); setNotice("Se restauró la distribución recomendada. Guardá los cambios para conservarla."); };
   const activeWorkspace = workspaces.find(item => item.id === activeWorkspaceId) ?? workspaces[0] ?? null;
   const canCreateBusinessWorkspace = isPlus || !workspaces.some(item => item.workspace_type === "business");
   const selectWorkspace = async (workspaceId: string) => {
