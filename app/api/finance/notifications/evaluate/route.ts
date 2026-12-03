@@ -70,7 +70,7 @@ export async function POST(request: Request) {
       ? preferences.module_preferences as Record<string, boolean> : {};
     const now = new Date();
     const today = dayKey(now);
-    const month = monthKey(now);
+    const month = today.slice(0, 7);
     const [year, monthNumber] = month.split("-").map(Number);
     const previousMonthDate = new Date(Date.UTC(year, monthNumber - 2, 1));
     const previousMonth = previousMonthDate.toISOString().slice(0, 7);
