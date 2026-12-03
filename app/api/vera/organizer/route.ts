@@ -83,6 +83,9 @@ export async function POST(request: Request) {
 
     const today = buenosAiresToday();
     const month = monthStart(today);
+    const ninetyDaysDate = new Date(`${today}T00:00:00Z`);
+    ninetyDaysDate.setUTCDate(ninetyDaysDate.getUTCDate() + 90);
+    const ninetyDaysFromNow = ninetyDaysDate.toISOString().slice(0, 10);
     const sixMonthsAgoDate = new Date(`${today}T00:00:00-03:00`);
     sixMonthsAgoDate.setMonth(sixMonthsAgoDate.getMonth() - 5);
     const sixMonthsAgo = [
@@ -101,13 +104,13 @@ export async function POST(request: Request) {
         .select("id,name,status").eq("user_id", userId).eq("workspace_id", workspace.id)
         .order("name").limit(100),
       supabase.from("finance_organizer_projects")
-        .select("id,title,status,currency,agreed_amount,payment_due_date,client:finance_organizer_clients(name)")
+        .select("id,title,status,currency,agreed_amount,payment_due_date,client:finance_organizer_clients!finance_organizer_projects_client_workspace_fk(name)")
         .eq("user_id", userId).eq("workspace_id", workspace.id)
         .order("created_at", { ascending: false }).limit(100),
       supabase.from("finance_organizer_calendar_events")
         .select("title,event_type,amount,currency,category,due_date,status")
         .eq("user_id", userId).eq("workspace_id", workspace.id)
-        .neq("status", "cancelled").gte("due_date", today)
+        .neq("status", "cancelled").gte("due_date", sixMonthsAgo).lte("due_date", ninetyDaysFromNow)
         .order("due_date", { ascending: true }).limit(100),
       supabase.from("finance_organizer_budgets")
         .select("category,amount_limit,currency,month_start")
