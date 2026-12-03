@@ -13,7 +13,7 @@ const money = (amount: number, currency: string) => {
   catch { return amount.toLocaleString("es-AR") + " " + currency; }
 };
 
-export default function OrganizerBudgets() {
+export default function OrganizerBudgets({ workspaceId }: { workspaceId: string }) {
   const [cursor, setCursor] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
@@ -34,8 +34,8 @@ export default function OrganizerBudgets() {
     setLoading(true);
     setError("");
     const [budgetResult, movementResult] = await Promise.all([
-      supabase.from("finance_organizer_budgets").select("id,month_start,category,amount_limit,currency").eq("month_start", period.start).order("category"),
-      supabase.from("movements").select("category,amount,currency,movement_date").eq("type", "expense").gte("movement_date", period.start).lt("movement_date", period.end),
+      supabase.from("finance_organizer_budgets").select("id,month_start,category,amount_limit,currency").eq("month_start", period.start).eq("workspace_id", workspaceId).order("category"),
+      supabase.from("movements").select("category,amount,currency,movement_date").eq("type", "expense").gte("movement_date", period.start).lt("movement_date", period.end).eq("workspace_id", workspaceId),
     ]);
     if (budgetResult.error) {
       setError("No pudimos cargar tus presupuestos. " + budgetResult.error.message);
@@ -46,7 +46,7 @@ export default function OrganizerBudgets() {
       setMovements([]);
     } else setMovements((movementResult.data ?? []) as Movement[]);
     setLoading(false);
-  }, [period]);
+  }, [period, workspaceId]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -76,12 +76,13 @@ export default function OrganizerBudgets() {
     }
     const { error: saveError } = await supabase.from("finance_organizer_budgets").upsert({
       user_id: authData.user.id,
+      workspace_id: workspaceId,
       month_start: period.start,
       category: form.category.trim(),
       amount_limit: amount,
       currency: form.currency,
       updated_at: new Date().toISOString(),
-    }, { onConflict: "user_id,month_start,category,currency" });
+    }, { onConflict: "user_id,workspace_id,month_start,category,currency" });
     if (saveError) setError("No pudimos guardar el presupuesto. " + saveError.message);
     else {
       setNotice("Presupuesto guardado y vinculado con Movimientos.");
