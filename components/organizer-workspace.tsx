@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import OrganizerCalendar from "@/components/organizer-calendar";
 import OrganizerBudgets from "@/components/organizer-budgets";
@@ -16,7 +16,8 @@ type ProfileContext = {
   default_currency: string | null;
   currency: string | null;
 };
-type OrganizerPreferences = { dashboard_widgets: string[]; hidden_widgets: string[]; is_customized: boolean };
+type OrganizerPreferences = { dashboard_widgets: string[]; hidden_widgets: string[]; is_customized: boolean; active_workspace_id?: string | null };
+type OrganizerWorkspaceRecord = { id: string; name: string; workspace_type: "personal" | "business"; business_profile: "freelancer" | "venture" | "company" | null; description: string | null; is_default: boolean };
 const widgetDefinitions: Array<{ id: WidgetId; title: string; description: string; detail: string }> = [
   { id: "calendar", title: "Calendario financiero", description: "Vencimientos, pagos y cobros esperados.", detail: "Centralizá compromisos personales y laborales en una agenda." },
   { id: "budgets", title: "Presupuestos", description: "Límites y seguimiento por categoría.", detail: "Consultá cuánto llevás utilizado y cuánto presupuesto queda." },
@@ -48,17 +49,22 @@ export default function OrganizerWorkspace() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [workspaces, setWorkspaces] = useState<OrganizerWorkspaceRecord[]>([]);
+  const [activeWorkspaceId, setActiveWorkspaceId] = useState("");
+  const [showWorkspaceForm, setShowWorkspaceForm] = useState(false);
+  const [workspaceForm, setWorkspaceForm] = useState({ name: "", business_profile: "freelancer" as "freelancer" | "venture" | "company", description: "" });
+  const [isPlus, setIsPlus] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
     try {
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError || !userData.user) throw new Error("No pudimos verificar tu sesión.");
-      const [{ data: profileData, error: profileError }, { data: preferenceData, error: preferenceError }] = await Promise.all([
+      const [{ data: profileData, error: profileError }, { data: preferenceData, error: preferenceError }, { data: workspaceData, error: workspaceError }, { data: planData }] = await Promise.all([
         supabase.from("financial_profiles").select("income_sources, pay_frequency, expense_categories, default_currency, currency").eq("user_id", userData.user.id).maybeSingle(),
         supabase.from("finance_organizer_preferences").select("dashboard_widgets, hidden_widgets, is_customized").eq("user_id", userData.user.id).maybeSingle(),
       ]);
-      if (profileError) throw profileError;
+      if (profileError) throw profileError;\n      if (workspaceError) throw workspaceError;
       if (preferenceError) {
         if (["42P01", "PGRST205"].includes(preferenceError.code || "")) throw new Error("La estructura de preferencias todavía no está disponible. Aplicá la migración de ORGANIZADOR y volvé a intentar.");
         throw preferenceError;
@@ -94,7 +100,7 @@ export default function OrganizerWorkspace() {
       const { data: userData, error: userError } = await supabase.auth.getUser();
       if (userError || !userData.user) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
       const { error: saveError } = await supabase.from("finance_organizer_preferences").upsert({
-        user_id: userData.user.id, dashboard_widgets: order, hidden_widgets: hidden, is_customized: customized, updated_at: new Date().toISOString(),
+        user_id: userData.user.id, dashboard_widgets: order, hidden_widgets: hidden, is_customized: customized, active_workspace_id: activeWorkspaceId, updated_at: new Date().toISOString(),
       }, { onConflict: "user_id" });
       if (saveError) throw saveError;
       setNotice("Tu espacio de trabajo quedó guardado en tu cuenta."); setEditing(false);
@@ -102,7 +108,7 @@ export default function OrganizerWorkspace() {
       setError(saveError instanceof Error ? saveError.message : "No pudimos guardar tus preferencias.");
     } finally { setSaving(false); }
   };
-  const reset = () => { setOrder(inferOrder(profile)); setHidden([]); setCustomized(false); setNotice("Se restauró la distribución recomendada. Guardá los cambios para conservarla."); };
+  const reset = () => { setOrder(inferOrder(profile)); setHidden([]); setCustomized(false); setNotice("Se restauró la distribución recomendada. Guardá los cambios para conservarla."); };\n  const activeWorkspace = workspaces.find(item => item.id === activeWorkspaceId) ?? workspaces[0] ?? null;\n  const canCreateBusinessWorkspace = isPlus || !workspaces.some(item => item.workspace_type === "business");\n  const selectWorkspace = async (workspaceId: string) => {\n    setActiveWorkspaceId(workspaceId); setActiveSection(null); setError(""); setNotice("");\n    const { data: userData } = await supabase.auth.getUser();\n    if (!userData.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); return; }\n    const { error: preferenceError } = await supabase.from("finance_organizer_preferences").upsert({ user_id: userData.user.id, active_workspace_id: workspaceId, updated_at: new Date().toISOString() }, { onConflict: "user_id" });\n    if (preferenceError) setError("No pudimos guardar el espacio seleccionado. " + preferenceError.message);\n  };\n  const createBusinessWorkspace = async (event: FormEvent<HTMLFormElement>) => {\n    event.preventDefault(); setSaving(true); setError(""); setNotice("");\n    const { data: userData, error: userError } = await supabase.auth.getUser();\n    if (userError || !userData.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); setSaving(false); return; }\n    const { data, error: insertError } = await supabase.from("finance_organizer_workspaces").insert({ user_id: userData.user.id, name: workspaceForm.name.trim(), workspace_type: "business", business_profile: workspaceForm.business_profile, description: workspaceForm.description.trim() || null }).select("id,name,workspace_type,business_profile,description,is_default").single();\n    if (insertError) {\n      const limitReached = insertError.message.includes("ORGANIZER_FREE_LIMIT: business_workspaces");\n      setError(limitReached ? "El plan Free permite un espacio empresarial. FINANCE PLUS habilita espacios empresariales adicionales." : "No pudimos crear el espacio. " + insertError.message);\n    } else {\n      const created = data as OrganizerWorkspaceRecord;\n      setWorkspaces(current => [...current, created]); setActiveWorkspaceId(created.id); setShowWorkspaceForm(false);\n      setWorkspaceForm({ name: "", business_profile: "freelancer", description: "" });\n      const { error: preferenceError } = await supabase.from("finance_organizer_preferences").upsert({ user_id: userData.user.id, active_workspace_id: created.id, updated_at: new Date().toISOString() }, { onConflict: "user_id" });\n      if (preferenceError) setError("El espacio se creó, pero no pudimos guardar la selección. " + preferenceError.message);\n      else setNotice("Espacio empresarial creado. Ya podés organizar esta actividad por separado.");\n    }\n    setSaving(false);\n  };
   if (loading) return <div className="organizer-state">Preparando tu espacio de organización…</div>;
 
   return <div className="organizer-workspace">
@@ -110,7 +116,7 @@ export default function OrganizerWorkspace() {
       <div><p className="organizer-eyebrow">TU ESPACIO FINANCIERO</p><h2>Organizá todo desde un solo lugar.</h2><p>Una vista para tus compromisos personales, tu actividad laboral y tus próximos pasos.</p></div>
       <button className="organizer-secondary-button" type="button" onClick={() => setEditing(value => !value)}>{editing ? "Cerrar edición" : "Personalizar espacio"}</button>
     </section>
-    <section className="organizer-profile-note">
+    <section className="organizer-workspace-switcher">\n      <div className="organizer-workspace-switcher-heading"><div><p className="organizer-eyebrow">ESPACIOS DE TRABAJO</p><strong>¿Qué querés organizar?</strong><span>Personal y actividad profesional permanecen separados.</span></div><span className="organizer-plan-label">{isPlus ? "FINANCE PLUS" : "FINANCE FREE"}</span></div>\n      <div className="organizer-workspace-switcher-controls">\n        <label className="organizer-workspace-select-label">Espacio activo\n          <select value={activeWorkspaceId} onChange={event => void selectWorkspace(event.target.value)} aria-label="Espacio activo">\n            {workspaces.map(item => <option key={item.id} value={item.id}>{item.workspace_type === "personal" ? "Personal" : item.name + " · " + (item.business_profile === "freelancer" ? "Freelancer" : item.business_profile === "venture" ? "Emprendimiento" : "Empresa")}</option>)}\n          </select>\n        </label>\n        <button type="button" className="organizer-secondary-button" disabled={!canCreateBusinessWorkspace} onClick={() => setShowWorkspaceForm(value => !value)}>{showWorkspaceForm ? "Cerrar" : "Nuevo espacio empresarial"}</button>\n      </div>\n      {activeWorkspace?.workspace_type === "business" && <p className="organizer-workspace-context">Estás trabajando en <strong>{activeWorkspace.name}</strong>. Los movimientos y compromisos de Personal no se incluyen en este espacio.</p>}\n      {!canCreateBusinessWorkspace && <small className="organizer-workspace-limit">Free incluye un espacio empresarial. Plus permite crear espacios adicionales.</small>}\n      {showWorkspaceForm && <form className="organizer-workspace-form" onSubmit={createBusinessWorkspace}>\n        <label>Nombre del espacio<input required maxLength={100} value={workspaceForm.name} onChange={event => setWorkspaceForm(current => ({ ...current, name: event.target.value }))} placeholder="Ej. Estudio creativo, Mi emprendimiento" /></label>\n        <div className="organizer-form-grid">\n          <label>Tipo de actividad<select value={workspaceForm.business_profile} onChange={event => setWorkspaceForm(current => ({ ...current, business_profile: event.target.value as "freelancer" | "venture" | "company" }))}><option value="freelancer">Freelancer / autónomo</option><option value="venture">Emprendimiento</option><option value="company">Empresa</option></select></label>\n          <label>Descripción (opcional)<input maxLength={240} value={workspaceForm.description} onChange={event => setWorkspaceForm(current => ({ ...current, description: event.target.value }))} placeholder="Actividad o rubro" /></label>\n        </div>\n        <div className="organizer-editor-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowWorkspaceForm(false)}>Cancelar</button><button type="submit" className="organizer-primary-button" disabled={saving}>{saving ? "Creando…" : "Crear espacio"}</button></div>\n      </form>}\n    </section>\n    <section className="organizer-profile-note">
       {profile ? <><strong>Configuración sugerida según tu Perfil</strong><span>{[
         profile.pay_frequency && profile.pay_frequency !== "not_set" ? "Frecuencia de ingresos: " + profile.pay_frequency : "",
         profile.default_currency || profile.currency ? "Moneda: " + (profile.default_currency || profile.currency) : "",
@@ -144,7 +150,7 @@ export default function OrganizerWorkspace() {
             </button>
             {expanded && <section className="organizer-section-detail">
               <div className="organizer-section-detail-heading"><div><p className="organizer-eyebrow">HERRAMIENTA</p><h3>{item.title}</h3><p>{item.detail}</p></div><button type="button" className="organizer-text-button" onClick={() => setActiveSection(null)}>Cerrar</button></div>
-              {id === "calendar" ? <OrganizerCalendar /> : id === "budgets" ? <OrganizerBudgets /> : id === "work" ? <OrganizerWork /> : id === "recurrences" ? <OrganizerRecurrences /> : <OrganizerOverview />}
+              {id === "calendar" ? <OrganizerCalendar workspaceId={activeWorkspaceId} /> : id === "budgets" ? <OrganizerBudgets workspaceId={activeWorkspaceId} /> : id === "work" ? <OrganizerWork workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "recurrences" ? <OrganizerRecurrences workspaceId={activeWorkspaceId} /> : <OrganizerOverview workspaceId={activeWorkspaceId} />}
             </section>}
           </div>;
         })}
