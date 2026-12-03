@@ -94,12 +94,19 @@ export async function POST(request: Request) {
       "01",
     ].join("-");
 
-    const [movementResult, clientResult, projectResult, eventResult, budgetResult, ruleResult] = await Promise.all([
-      supabase.from("movements")
+    const movementQuery = workspace.workspace_type === "business"
+      ? supabase.from("finance_organizer_business_movements")
         .select("organizer_project_id,type,amount,currency,category,movement_date")
         .eq("user_id", userId).eq("workspace_id", workspace.id)
         .gte("movement_date", sixMonthsAgo).lte("movement_date", today)
-        .order("movement_date", { ascending: false }).limit(5000),
+        .order("movement_date", { ascending: false }).limit(5000)
+      : supabase.from("movements")
+        .select("organizer_project_id,type,amount,currency,category,movement_date")
+        .eq("user_id", userId).eq("workspace_id", workspace.id)
+        .gte("movement_date", sixMonthsAgo).lte("movement_date", today)
+        .order("movement_date", { ascending: false }).limit(5000);
+    const [movementResult, clientResult, projectResult, eventResult, budgetResult, ruleResult] = await Promise.all([
+      movementQuery,
       supabase.from("finance_organizer_clients")
         .select("id,name,status").eq("user_id", userId).eq("workspace_id", workspace.id)
         .order("name").limit(100),
