@@ -50,6 +50,8 @@ export default function NotificationPreferences() {
         if (!response.ok) throw new Error(payload.error || "No pudimos cargar las preferencias.");
         if (active) {
           setPreferences({ ...defaults, ...payload.preferences, module_preferences: { ...defaults.module_preferences, ...(payload.preferences?.module_preferences ?? {}) } });
+          setEmailSaved(Boolean(payload.preferences?.email_enabled));
+          setAccountEmail(payload.email ?? null);
         }
       } catch (cause) { if (active) setError(cause instanceof Error ? cause.message : "No pudimos cargar las preferencias."); }
       finally { if (active) setLoading(false); }
