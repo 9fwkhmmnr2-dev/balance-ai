@@ -27,7 +27,8 @@ function advanceRuleDate(value: string, startDate: string, frequency: "weekly" |
  return dateKey(date);
 }
 
-export default function OrganizerCalendar({ workspaceId }: { workspaceId: string }) {\n const { rules: recurringRules } = useFinanceRecurringRules();
+export default function OrganizerCalendar({ workspaceId }: { workspaceId: string }) {
+ const { rules: recurringRules } = useFinanceRecurringRules();
  const [events,setEvents]=useState<CalendarEvent[]>([]);
  const [cursor,setCursor]=useState(()=>new Date());
  const [selectedDate,setSelectedDate]=useState(()=>dateKey(new Date()));
@@ -49,7 +50,17 @@ export default function OrganizerCalendar({ workspaceId }: { workspaceId: string
   setLoading(false);
  },[range,workspaceId]);
  useEffect(()=>{void loadEvents();},[loadEvents]);
- const eventsByDate=useMemo(()=>{const grouped:Record<string,CalendarEvent[]>={};for(const event of events)(grouped[event.due_date]??=[]).push(event);return grouped;},[events]);\n const upcomingRecurring=useMemo(()=>{\n  const result:Array<{id:string;title:string;event_type:EventType;amount:number;currency:string;category:string;due_date:string}> = [];\n  for(const rule of recurringRules){\n   if(!rule.is_active) continue;\n   let due=rule.next_due_date, guard=0;\n   while(due<dateKey(range.start)&&guard<1000){due=advanceRuleDate(due,rule.start_date,rule.frequency);guard++;}\n   while(due<=dateKey(range.end)&&(!rule.end_date||due<=rule.end_date)&&guard<1100){result.push({id:rule.id+"-"+due,title:rule.title,event_type:rule.event_type,amount:Number(rule.amount),currency:rule.currency,category:rule.category,due_date:due});due=advanceRuleDate(due,rule.start_date,rule.frequency);guard++;}\n  }\n  return result.sort((a,b)=>a.due_date.localeCompare(b.due_date));\n },[recurringRules,range]);
+ const eventsByDate=useMemo(()=>{const grouped:Record<string,CalendarEvent[]>={};for(const event of events)(grouped[event.due_date]??=[]).push(event);return grouped;},[events]);
+ const upcomingRecurring=useMemo(()=>{
+  const result:Array<{id:string;title:string;event_type:EventType;amount:number;currency:string;category:string;due_date:string}> = [];
+  for(const rule of recurringRules){
+   if(!rule.is_active) continue;
+   let due=rule.next_due_date, guard=0;
+   while(due<dateKey(range.start)&&guard<1000){due=advanceRuleDate(due,rule.start_date,rule.frequency);guard++;}
+   while(due<=dateKey(range.end)&&(!rule.end_date||due<=rule.end_date)&&guard<1100){result.push({id:rule.id+"-"+due,title:rule.title,event_type:rule.event_type,amount:Number(rule.amount),currency:rule.currency,category:rule.category,due_date:due});due=advanceRuleDate(due,rule.start_date,rule.frequency);guard++;}
+  }
+  return result.sort((a,b)=>a.due_date.localeCompare(b.due_date));
+ },[recurringRules,range]);
  const visibleDates=useMemo(()=>Array.from({length:view==="week"?7:42},(_,i)=>addDays(range.start,i)),[range,view]);
  const selectedEvents=(eventsByDate[selectedDate]??[]).filter(event=>event.status!=="cancelled");
  const summary=useMemo(()=>{const pending=events.filter(e=>e.status==="pending");return {pending:pending.length,overdue:pending.filter(e=>e.due_date<dateKey(new Date())).length};},[events]);
