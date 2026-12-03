@@ -18,7 +18,7 @@ function formatDate(value: string) { return new Date(value+"T12:00:00").toLocale
 function money(amount: number,currency: string) { try{return new Intl.NumberFormat("es-AR",{style:"currency",currency,maximumFractionDigits:2}).format(amount);}catch{return amount.toLocaleString("es-AR")+" "+currency;} }
 function getStatus(event: CalendarEvent) { if(event.status==="cancelled")return "Cancelado"; if(event.status==="completed")return event.event_type==="income"?"Cobrado":"Pagado"; if(event.due_date<dateKey(new Date()))return "Vencido"; return "Pendiente"; }
 
-export default function OrganizerCalendar() {
+export default function OrganizerCalendar({ workspaceId }: { workspaceId: string }) {
  const [events,setEvents]=useState<CalendarEvent[]>([]);
  const [cursor,setCursor]=useState(()=>new Date());
  const [selectedDate,setSelectedDate]=useState(()=>dateKey(new Date()));
@@ -35,10 +35,10 @@ export default function OrganizerCalendar() {
  },[cursor,view]);
  const loadEvents=useCallback(async()=>{
   setLoading(true);setError("");
-  const {data,error:queryError}=await supabase.from("finance_organizer_calendar_events").select("id,title,event_type,amount,currency,category,due_date,status,notes,completed_at").gte("due_date",dateKey(range.start)).lte("due_date",dateKey(range.end)).order("due_date",{ascending:true});
+  const {data,error:queryError}=await supabase.from("finance_organizer_calendar_events").select("id,title,event_type,amount,currency,category,due_date,status,notes,completed_at").gte("due_date",dateKey(range.start)).lte("due_date",dateKey(range.end)).eq("workspace_id",workspaceId).order("due_date",{ascending:true});
   if(queryError){setError("No pudimos cargar los compromisos. "+queryError.message);setEvents([]);}else setEvents((data??[]) as CalendarEvent[]);
   setLoading(false);
- },[range]);
+ },[range,workspaceId]);
  useEffect(()=>{void loadEvents();},[loadEvents]);
  const eventsByDate=useMemo(()=>{const grouped:Record<string,CalendarEvent[]>={};for(const event of events)(grouped[event.due_date]??=[]).push(event);return grouped;},[events]);
  const visibleDates=useMemo(()=>Array.from({length:view==="week"?7:42},(_,i)=>addDays(range.start,i)),[range,view]);
@@ -51,7 +51,7 @@ export default function OrganizerCalendar() {
   if(userError||!userData.user){setError("Tu sesión venció. Volvé a iniciar sesión.");setSaving(false);return;}
   const amount=Number(form.amount);
   if(!Number.isFinite(amount)||amount<=0){setError("Ingresá un importe mayor que cero.");setSaving(false);return;}
-  const {error:insertError}=await supabase.from("finance_organizer_calendar_events").insert({user_id:userData.user.id,title:form.title.trim(),event_type:form.event_type,amount,currency:form.currency,category:form.category,due_date:form.due_date,notes:form.notes.trim()||null});
+  const {error:insertError}=await supabase.from("finance_organizer_calendar_events").insert({user_id:userData.user.id,workspace_id:workspaceId,title:form.title.trim(),event_type:form.event_type,amount,currency:form.currency,category:form.category,due_date:form.due_date,notes:form.notes.trim()||null});
   if(insertError)setError("No pudimos guardar el compromiso. "+insertError.message);
   else{setNotice("Compromiso agregado al calendario.");setForm(current=>({...current,title:"",amount:"",notes:""}));setShowForm(false);setSelectedDate(form.due_date);setCursor(new Date(form.due_date+"T12:00:00"));await loadEvents();}
   setSaving(false);
