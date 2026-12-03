@@ -5,12 +5,12 @@ import { CSSProperties, useEffect, useState } from "react";
 type Modules = { objectives: boolean; accounts: boolean; movements: boolean; savings: boolean; operations: boolean; algorithm: boolean; system: boolean };
 type Preferences = {
   in_app_enabled: boolean; email_enabled: boolean; phone_enabled: boolean;
-  phone_number: string; phone_channel: "sms" | "whatsapp";
+  phone_number: string; phone_channel: "sms";
   delivery_frequency: "immediate" | "daily" | "weekly"; module_preferences: Modules;
 };
 const defaults: Preferences = {
   in_app_enabled: true, email_enabled: false, phone_enabled: false, phone_number: "",
-  phone_channel: "whatsapp", delivery_frequency: "immediate",
+  phone_channel: "sms", delivery_frequency: "immediate",
   module_preferences: { objectives: true, accounts: true, movements: true, savings: true, operations: true, algorithm: true, system: true },
 };
 const modules: Array<{ key: keyof Modules; label: string; description: string }> = [
@@ -91,7 +91,7 @@ export default function NotificationPreferences() {
       </label>
       <label style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "12px 0 8px" }}>
         <input type="checkbox" checked={preferences.phone_enabled} onChange={e => toggle("phone_enabled", e.target.checked)} />
-        <span><strong>Teléfono</strong><small style={{ display: "block", color: "#aaa7b0" }}>Elegí SMS o WhatsApp y autorizá expresamente este canal.</small></span>
+        <span><strong>Teléfono</strong><small style={{ display: "block", color: "#aaa7b0" }}>SMS para recibir avisos breves. Requiere tu autorización expresa.</small></span>
       </label>
       {preferences.phone_enabled && <div style={{ display: "grid", gap: 10, marginTop: 8 }}>
         <label style={{ fontSize: 13, color: "#d8d4dc" }}>Número internacional</label>
