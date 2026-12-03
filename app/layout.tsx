@@ -2,7 +2,6 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import "./globals.css";
-import VeraCopilotLauncher from "../components/vera-copilot-launcher";
 import NotificationPush from "../components/notification-push";
 import { RecurringRulesProvider } from "../components/recurring-rules-provider";
 
@@ -18,7 +17,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es">
-      <body><RecurringRulesProvider>{children}<VeraCopilotLauncher /><NotificationPush /></RecurringRulesProvider></body>
+      <body><RecurringRulesProvider>{children}<NotificationPush /></RecurringRulesProvider></body>
     </html>
   );
 }
