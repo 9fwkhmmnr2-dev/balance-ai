@@ -125,6 +125,13 @@ export type VeraFinancialContext = {
     commitments: Array<{ title: string; type: string; amount: number; currency: string; category: string; dueDate: string; status: string }>;
     budgets: Array<{ category: string; currency: string; monthStart: string; limit: number; spent: number; remaining: number }>;
     recurringRules: Array<{ title: string; type: string; amount: number; currency: string; category: string; frequency: string; nextDueDate: string }>;
+    businessOperations?: {
+      suppliers: Array<{ name: string; category: string; status: string }>;
+      recentOperations: Array<{
+        type: string; description: string; amount: number; currency: string; category: string; date: string;
+        project: string | null; client: string | null; supplier: string | null;
+      }>;
+    } | null;
   };
 };
 
