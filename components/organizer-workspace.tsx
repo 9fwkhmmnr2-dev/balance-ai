@@ -8,8 +8,9 @@ import OrganizerRecurrences from "@/components/organizer-recurrences";
 import OrganizerWork from "@/components/organizer-work";
 import OrganizerOverview from "@/components/organizer-overview";
 import OrganizerVeraAssistant from "@/components/organizer-vera";
+import OrganizerBusinessOperations from "@/components/organizer-business-operations";
 
-type WidgetId = "calendar" | "budgets" | "work" | "recurrences" | "overview";
+type WidgetId = "calendar" | "budgets" | "work" | "operations" | "recurrences" | "overview";
 type ProfileContext = {
   income_sources: string[] | null;
   pay_frequency: string | null;
@@ -23,10 +24,11 @@ const widgetDefinitions: Array<{ id: WidgetId; title: string; description: strin
   { id: "calendar", title: "Calendario financiero", description: "Vencimientos, pagos y cobros esperados.", detail: "Centralizá compromisos personales y laborales en una agenda." },
   { id: "budgets", title: "Presupuestos", description: "Límites y seguimiento por categoría.", detail: "Consultá cuánto llevás utilizado y cuánto presupuesto queda." },
   { id: "work", title: "Actividad laboral", description: "Clientes, trabajos, proyectos e ingresos.", detail: "Organizá tu actividad profesional sin importar tu tipo de perfil." },
+  { id: "operations", title: "Operaciones empresariales", description: "Proveedores, ingresos y gastos generales.", detail: "Administrá la actividad económica que no siempre pertenece a un proyecto." },
   { id: "recurrences", title: "Reglas y recurrencias", description: "Ingresos y gastos que se repiten.", detail: "Prepará plantillas y reglas para evitar cargas repetidas." },
   { id: "overview", title: "Resumen y proyecciones", description: "Una visión consolidada de tu organización.", detail: "Reuní compromisos, presupuestos y actividad en un solo panorama." },
 ];
-const defaultOrder: WidgetId[] = ["calendar", "budgets", "work", "recurrences", "overview"];
+const defaultOrder: WidgetId[] = ["calendar", "budgets", "work", "operations", "recurrences", "overview"];
 function validWidgetIds(values: unknown): WidgetId[] {
   if (!Array.isArray(values)) return [];
   return values.filter((value): value is WidgetId => typeof value === "string" && defaultOrder.includes(value as WidgetId));
@@ -105,7 +107,7 @@ export default function OrganizerWorkspace() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const visibleWidgets = useMemo(() => order.filter(id => !hidden.includes(id)), [order, hidden]);
+  const visibleWidgets = useMemo(() => order.filter(id => !hidden.includes(id) && (id !== "operations" || activeWorkspace?.workspace_type === "business")), [order, hidden, activeWorkspace?.workspace_type]);
   const moveWidget = (id: WidgetId, direction: -1 | 1) => {
     setOrder(current => {
       const index = current.indexOf(id); const target = index + direction;
@@ -200,7 +202,7 @@ export default function OrganizerWorkspace() {
     </section>}
     {editing && <section className="organizer-editor">
       <div className="organizer-section-heading"><div><h3>Personalizá tu panel</h3><p>Ordená las tarjetas y elegí cuáles querés mostrar primero.</p></div><button type="button" className="organizer-text-button" onClick={reset}>Restaurar sugerencia</button></div>
-      <div className="organizer-editor-list">{order.map((id, index) => {
+      <div className="organizer-editor-list">{order.filter(id => id !== "operations" || activeWorkspace?.workspace_type === "business").map((id, index) => {
         const item = widgetDefinitions.find(widget => widget.id === id)!;
         return <div className="organizer-editor-row" key={id}>
           <label className="organizer-editor-label"><input type="checkbox" checked={!hidden.includes(id)} onChange={() => toggleWidget(id)} /><span><strong>{item.title}</strong><small>{item.description}</small></span></label>
@@ -225,7 +227,7 @@ export default function OrganizerWorkspace() {
             </button>
             {expanded && <section className="organizer-section-detail">
               <div className="organizer-section-detail-heading"><div><p className="organizer-eyebrow">HERRAMIENTA</p><h3>{item.title}</h3><p>{item.detail}</p></div><button type="button" className="organizer-text-button" onClick={() => setActiveSection(null)}>Cerrar</button></div>
-              {id === "calendar" ? <OrganizerCalendar workspaceId={activeWorkspaceId} /> : id === "budgets" ? <OrganizerBudgets workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "work" ? <OrganizerWork workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "recurrences" ? <OrganizerRecurrences workspaceId={activeWorkspaceId} /> : <OrganizerOverview workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} />}
+              {id === "calendar" ? <OrganizerCalendar workspaceId={activeWorkspaceId} /> : id === "budgets" ? <OrganizerBudgets workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "work" ? <OrganizerWork workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "operations" ? <OrganizerBusinessOperations workspaceId={activeWorkspaceId} businessProfile={activeWorkspace?.business_profile ?? null} /> : id === "recurrences" ? <OrganizerRecurrences workspaceId={activeWorkspaceId} /> : <OrganizerOverview workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} />}
             </section>}
           </div>;
         })}
