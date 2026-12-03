@@ -38,8 +38,8 @@ function validWidgetIds(values: unknown): WidgetId[] {
 function inferOrder(profile: ProfileContext | null): WidgetId[] {
   const sources = (profile?.income_sources ?? []).map(value => value.toLowerCase());
   const variableIncome = ["freelance", "self_employed", "business", "business_income", "variable"];
-  if (sources.some(source => variableIncome.includes(source))) return ["work", "calendar", "budgets", "recurrences", "overview"];
-  if (profile?.pay_frequency === "daily" || profile?.pay_frequency === "variable") return ["calendar", "work", "budgets", "recurrences", "overview"];
+  if (sources.some(source => variableIncome.includes(source))) return ["work", "calendar", "budgets", "operations", "accounts", "recurrences", "overview"];
+  if (profile?.pay_frequency === "daily" || profile?.pay_frequency === "variable") return ["calendar", "work", "budgets", "operations", "accounts", "recurrences", "overview"];
   return defaultOrder;
 }
 
@@ -110,7 +110,7 @@ export default function OrganizerWorkspace() {
   useEffect(() => { void load(); }, [load]);
 
   const activeWorkspace = workspaces.find(item => item.id === activeWorkspaceId) ?? workspaces[0] ?? null;
-  const visibleWidgets = useMemo(() => order.filter(id => !hidden.includes(id) && (id !== "operations" || activeWorkspace?.workspace_type === "business")), [order, hidden, activeWorkspace?.workspace_type]);
+  const visibleWidgets = useMemo(() => order.filter(id => !hidden.includes(id) && ((id !== "operations" && id !== "accounts") || activeWorkspace?.workspace_type === "business")), [order, hidden, activeWorkspace?.workspace_type]);
   const moveWidget = (id: WidgetId, direction: -1 | 1) => {
     setOrder(current => {
       const index = current.indexOf(id); const target = index + direction;
@@ -204,7 +204,7 @@ export default function OrganizerWorkspace() {
     </section>}
     {editing && <section className="organizer-editor">
       <div className="organizer-section-heading"><div><h3>Personalizá tu panel</h3><p>Ordená las tarjetas y elegí cuáles querés mostrar primero.</p></div><button type="button" className="organizer-text-button" onClick={reset}>Restaurar sugerencia</button></div>
-      <div className="organizer-editor-list">{order.filter(id => id !== "operations" || activeWorkspace?.workspace_type === "business").map((id, index) => {
+      <div className="organizer-editor-list">{order.filter(id => (id !== "operations" && id !== "accounts") || activeWorkspace?.workspace_type === "business").map((id, index) => {
         const item = widgetDefinitions.find(widget => widget.id === id)!;
         return <div className="organizer-editor-row" key={id}>
           <label className="organizer-editor-label"><input type="checkbox" checked={!hidden.includes(id)} onChange={() => toggleWidget(id)} /><span><strong>{item.title}</strong><small>{item.description}</small></span></label>
