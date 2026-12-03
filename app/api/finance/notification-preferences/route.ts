@@ -39,7 +39,7 @@ export async function GET(request: Request) {
     email: auth.user.email ?? null,
     preferences: data ?? {
       in_app_enabled: true, email_enabled: false, phone_enabled: false,
-      phone_number: "", phone_channel: "whatsapp", delivery_frequency: "immediate",
+      phone_number: "", phone_channel: "sms", delivery_frequency: "immediate",
       module_preferences: DEFAULT_MODULES,
     },
   });
@@ -52,7 +52,7 @@ export async function PUT(request: Request) {
   if (!body || typeof body !== "object") return NextResponse.json({ error: "La solicitud no es válida." }, { status: 400 });
   const input = body as Record<string, unknown>;
   const phone = typeof input.phone_number === "string" ? input.phone_number.trim() : "";
-  const phoneChannel = input.phone_channel === "sms" ? "sms" : input.phone_channel === "whatsapp" ? "whatsapp" : null;
+  const phoneChannel = input.phone_channel === "sms" ? "sms" : null;
   const frequency = ["immediate", "daily", "weekly"].includes(String(input.delivery_frequency)) ? String(input.delivery_frequency) : null;
   const moduleInput = input.module_preferences && typeof input.module_preferences === "object" && !Array.isArray(input.module_preferences)
     ? input.module_preferences as Record<string, unknown> : null;
