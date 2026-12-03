@@ -8,29 +8,47 @@ type Friendship = { id: string; requester_id: string; addressee_id: string; stat
 type Achievement = { achievement_id: string; unlocked_at: string; catalog: { id: string; name: string; description: string; tier: "bronze" | "silver" | "gold" } | null };
 
 const avatars = [
-  { id: "avatar-01", mark: "Z", label: "Zorro" }, { id: "avatar-02", mark: "P", label: "Panda" },
-  { id: "avatar-03", mark: "R", label: "Rana" }, { id: "avatar-04", mark: "B", label: "Búho" },
-  { id: "avatar-05", mark: "T", label: "Tigre" }, { id: "avatar-06", mark: "O", label: "Pulpo" },
-  { id: "avatar-07", mark: "P", label: "Pingüino" }, { id: "avatar-08", mark: "O", label: "Oso" },
-  { id: "avatar-09", mark: "L", label: "León" }, { id: "avatar-10", mark: "K", label: "Koala" },
-  { id: "avatar-11", mark: "M", label: "Mariposa" }, { id: "avatar-12", mark: "D", label: "Delfín" },
-  { id: "avatar-13", mark: "C", label: "Perro" }, { id: "avatar-14", mark: "G", label: "Gato" },
-  { id: "avatar-15", mark: "R", label: "Ratón" }, { id: "avatar-16", mark: "H", label: "Hámster" },
-  { id: "avatar-17", mark: "A", label: "Alce" }, { id: "avatar-18", mark: "O", label: "Orangután" },
-  { id: "avatar-19", mark: "F", label: "Foca" }
+  { id: "avatar-01", label: "Zorro", ears: "M12 27 8 8 25 18 M52 27 56 8 39 18", muzzle: "fox" },
+  { id: "avatar-02", label: "Panda", ears: "M10 19 C5 5 23 4 25 18 M39 18 C41 4 59 5 54 19", muzzle: "round" },
+  { id: "avatar-03", label: "Rana", ears: "M13 23 C5 4 27 4 25 23 M39 23 C37 4 59 4 51 23", muzzle: "round" },
+  { id: "avatar-04", label: "Búho", ears: "M10 22 12 7 27 19 M54 22 52 7 37 19", muzzle: "beak" },
+  { id: "avatar-05", label: "Tigre", ears: "M11 23 9 9 25 17 M53 23 55 9 39 17", muzzle: "tiger" },
+  { id: "avatar-06", label: "Pulpo", ears: "M12 37 C2 43 8 53 17 47 M52 37 C62 43 56 53 47 47", muzzle: "round" },
+  { id: "avatar-07", label: "Pingüino", ears: "M13 22 10 9 25 18 M51 22 54 9 39 18", muzzle: "beak" },
+  { id: "avatar-08", label: "Oso", ears: "M10 20 C5 7 22 5 26 19 M38 19 C42 5 59 7 54 20", muzzle: "round" },
+  { id: "avatar-09", label: "León", ears: "M8 23 C0 11 15 3 25 15 M56 23 C64 11 49 3 39 15", muzzle: "lion" },
+  { id: "avatar-10", label: "Koala", ears: "M7 21 C0 6 18 1 27 18 M37 18 C46 1 64 6 57 21", muzzle: "round" },
+  { id: "avatar-11", label: "Mariposa", ears: "M31 27 C8 0 2 27 27 34 M33 27 C56 0 62 27 37 34", muzzle: "butterfly" },
+  { id: "avatar-12", label: "Delfín", ears: "M12 28 4 17 25 20 M52 28 60 17 39 20", muzzle: "dolphin" },
+  { id: "avatar-13", label: "Perro", ears: "M10 18 C0 12 4 38 20 35 M54 18 C64 12 60 38 44 35", muzzle: "round" },
+  { id: "avatar-14", label: "Gato", ears: "M10 27 9 6 27 19 M54 27 55 6 37 19", muzzle: "cat" },
+  { id: "avatar-15", label: "Ratón", ears: "M9 20 C1 3 24 2 26 20 M38 20 C40 2 63 3 55 20", muzzle: "mouse" },
+  { id: "avatar-16", label: "Hámster", ears: "M13 21 C7 8 23 7 27 20 M37 20 C41 7 57 8 51 21", muzzle: "round" },
+  { id: "avatar-17", label: "Alce", ears: "M13 22 4 8 17 16 20 3 27 19 M51 22 60 8 47 16 44 3 37 19", muzzle: "moose" },
+  { id: "avatar-18", label: "Orangután", ears: "M8 24 C0 8 20 4 25 19 M56 24 C64 8 44 4 39 19", muzzle: "round" },
+  { id: "avatar-19", label: "Foca", ears: "M13 28 4 17 24 21 M51 28 60 17 40 21", muzzle: "seal" }
 ];
-
 
 function AvatarMark({ avatarId }: { avatarId: string | null | undefined }) {
   const avatar = avatars.find((item) => item.id === avatarId) ?? avatars[0];
   return (
-    <span
-      role="img"
-      aria-label={avatar.label}
-      style={{ fontFamily: "Manrope, sans-serif", fontWeight: 800, letterSpacing: "-.04em" }}
-    >
-      {avatar.mark}
-    </span>
+    <svg className="social-animal-avatar" viewBox="0 0 64 64" role="img" aria-label={avatar.label} focusable="false">
+      <g fill="none" stroke="#D8BD7B" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+        <path d={avatar.ears} fill="#C8A96B" fillOpacity=".22" />
+        <path d="M14 31 C14 19 22 15 32 15 C42 15 50 19 50 31 C50 44 42 52 32 52 C22 52 14 44 14 31Z" fill="#C8A96B" fillOpacity=".16" />
+        {avatar.muzzle === "fox" && <path d="M20 37 32 49 44 37 32 40Z" fill="#D8BD7B" fillOpacity=".35" />}
+        {avatar.muzzle === "tiger" && <path d="M20 24 25 31 M44 24 39 31 M18 38 24 40 M46 38 40 40" />}
+        {avatar.muzzle === "lion" && <path d="M32 9 35 14 M18 16 22 20 M46 16 42 20 M12 32 17 32 M52 32 47 32 M20 47 24 44 M44 47 40 44" />}
+        {avatar.muzzle === "butterfly" && <path d="M32 18 32 49 M29 19 25 12 M35 19 39 12" />}
+        {avatar.muzzle === "dolphin" && <path d="M42 36 57 32 44 43Z" fill="#D8BD7B" fillOpacity=".25" />}
+        {avatar.muzzle === "moose" && <path d="M24 18 19 5 M40 18 45 5" />}
+        <path d="M23 31h.5 M41 31h.5" strokeWidth="5" />
+        {avatar.muzzle !== "beak" && avatar.muzzle !== "butterfly" && <path d="M27 40 Q32 44 37 40" />}
+        {avatar.muzzle === "beak" && <path d="M27 35 32 43 37 35Z" fill="#D8BD7B" fillOpacity=".55" />}
+        {avatar.muzzle === "mouse" && <path d="M26 39 19 42 M38 39 45 42" />}
+        {avatar.muzzle === "seal" && <path d="M25 39 18 43 M39 39 46 43 M27 44 32 46 37 44" />}
+      </g>
+    </svg>
   );
 }
 
@@ -247,7 +265,7 @@ export default function SocialProfilePanel() {
           <div className="social-field"><label htmlFor="social-display-name">Nombre visible</label><input id="social-display-name" value={displayName} onChange={e => setDisplayName(e.target.value.slice(0,32))} maxLength={32} placeholder="Cómo te van a ver tus amigos"/></div>
           <div className="social-field"><label htmlFor="social-bio">Presentación (opcional)</label><input id="social-bio" value={bio} onChange={e => setBio(e.target.value.slice(0,120))} maxLength={120} placeholder="Una breve descripción"/></div>
         </div>
-        <div className="social-field"><label>Elegí tu avatar</label><div className="social-avatar-grid">{avatars.map(item => <button type="button" key={item.id} className={avatarId === item.id ? "social-avatar-option selected" : "social-avatar-option"} onClick={() => setAvatarId(item.id)} aria-label={item.label} aria-pressed={avatarId === item.id}><span>{item.mark}</span><small>{item.label}</small></button>)}</div></div>
+        <div className="social-field"><label>Elegí tu avatar</label><div className="social-avatar-grid">{avatars.map(item => <button type="button" key={item.id} className={avatarId === item.id ? "social-avatar-option selected" : "social-avatar-option"} onClick={() => setAvatarId(item.id)} aria-label={item.label} aria-pressed={avatarId === item.id}><AvatarMark avatarId={item.id} /><small>{item.label}</small></button>)}</div></div>
         <div className="social-edit-actions"><button type="button" className="primary-button social-save" onClick={saveProfile} disabled={busy || !userId}>{busy ? "Guardando..." : "Guardar perfil"}</button>{profile && <button type="button" className="social-text-button" onClick={() => { setEditing(false); setUsername(profile.username ?? ""); setDisplayName(profile.display_name); setBio(profile.bio); setAvatarId(profile.avatar_id); }}>Cancelar</button>}</div>
       </>}
       <div className="social-privacy-note"><strong>Tu privacidad está protegida.</strong> Ser amigos permite ver tu perfil social y tus logros. No habilita el acceso a cuentas, saldos, movimientos, ingresos ni gastos.</div>
