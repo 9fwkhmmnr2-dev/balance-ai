@@ -77,7 +77,7 @@ export async function POST(request: Request) {
     const candidates: Candidate[] = [];
 
     const [
-      profileRows, accountRows, movementRows, goalRows, recurringRows,
+      profileRows, accountRows, movementRows, transferRows, goalRows, recurringRows,
       commitmentRows, calendarRows, budgetRows, businessAccountRows,
     ] = await Promise.all([
       optionalRows<any>(supabase.from("financial_profiles")
@@ -90,6 +90,9 @@ export async function POST(request: Request) {
         .select("id,account_id,type,amount,currency,movement_date,created_at,category")
         .eq("user_id", userId).is("voided_at", null)
         .gte("movement_date", shiftDay(today, -400)).limit(5000)),
+      optionalRows<any>(supabase.from("account_transfers")
+        .select("from_account_id,to_account_id,amount,currency")
+        .eq("user_id", userId).limit(3000)),
       optionalRows<any>(supabase.from("financial_goals")
         .select("id,title,target_amount,currency,status,target_date")
         .eq("user_id", userId).in("status", ["active","paused"]).limit(300)),
@@ -113,6 +116,7 @@ export async function POST(request: Request) {
     const profile = profileRows[0] ?? null;
     const activeAccounts = accountRows;
     const movements = movementRows;
+    const transfers = transferRows;
     const goals = goalRows;
     const recurringRules = recurringRows;
     const commitments = commitmentRows;
@@ -160,9 +164,18 @@ export async function POST(request: Request) {
     activeAccounts.forEach(account => accountBalances.set(account.id, Number(account.initial_balance) || 0));
     movements.forEach(movement => {
       if (!movement.account_id || !accountBalances.has(movement.account_id)) return;
+      const account = activeAccounts.find(item => item.id === movement.account_id);
+      if (account && account.currency !== movement.currency) return;
       const current = accountBalances.get(movement.account_id) ?? 0;
       const amount = Number(movement.amount) || 0;
       accountBalances.set(movement.account_id, current + (movement.type === "income" ? amount : -amount));
+    });
+    transfers.forEach(transfer => {
+      const amount = Number(transfer.amount) || 0;
+      const from = activeAccounts.find(account => account.id === transfer.from_account_id);
+      const to = activeAccounts.find(account => account.id === transfer.to_account_id);
+      if (from && from.currency === transfer.currency) accountBalances.set(from.id, (accountBalances.get(from.id) ?? 0) - amount);
+      if (to && to.currency === transfer.currency) accountBalances.set(to.id, (accountBalances.get(to.id) ?? 0) + amount);
     });
     activeAccounts.forEach(account => {
       const balance = accountBalances.get(account.id) ?? 0;
