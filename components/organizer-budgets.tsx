@@ -31,7 +31,8 @@ const money = (amount: number, currency: string) => {
   catch { return amount.toLocaleString("es-AR") + " " + currency; }
 };
 
-export default function OrganizerBudgets({ workspaceId, workspaceType }: { workspaceId: string; workspaceType: "personal" | "business" }) {\n  const { rules: recurringRules } = useFinanceRecurringRules();
+export default function OrganizerBudgets({ workspaceId, workspaceType }: { workspaceId: string; workspaceType: "personal" | "business" }) {
+  const { rules: recurringRules } = useFinanceRecurringRules();
   const [cursor, setCursor] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
@@ -72,7 +73,25 @@ export default function OrganizerBudgets({ workspaceId, workspaceType }: { works
   useEffect(() => { void load(); }, [load]);
 
   const categories = useMemo(() => [...new Set([...suggestedCategories, ...movements.map(item => item.category).filter(Boolean), ...budgets.map(item => item.category)])].sort((a, b) => a.localeCompare(b, "es")), [movements, budgets]);
-  const expectedRecurring = useMemo(() => {\n    if (workspaceType !== "personal") return [];\n    const grouped = new Map<string, { category: string; currency: string; amount: number; occurrences: number }>();\n    for (const rule of recurringRules) {\n      if (!rule.is_active || rule.event_type !== "expense") continue;\n      let due = rule.next_due_date;\n      let guard = 0;\n      while (due < period.start && guard < 1000) { due = advanceRecurringDate(due, rule.start_date, rule.frequency); guard++; }\n      while (due >= period.start && due < period.end && (!rule.end_date || due <= rule.end_date) && guard < 1100) {\n        const key = rule.currency + "|" + rule.category;\n        const item = grouped.get(key) ?? { category: rule.category, currency: rule.currency, amount: 0, occurrences: 0 };\n        item.amount += Number(rule.amount); item.occurrences += 1; grouped.set(key, item);\n        due = advanceRecurringDate(due, rule.start_date, rule.frequency); guard++;\n      }\n    }\n    return Array.from(grouped.values()).sort((a, b) => a.currency.localeCompare(b.currency) || a.category.localeCompare(b.category));\n  }, [recurringRules, period, workspaceType]);\n\n  const totals = useMemo(() => budgets.map(budget => {
+  const expectedRecurring = useMemo(() => {
+    if (workspaceType !== "personal") return [];
+    const grouped = new Map<string, { category: string; currency: string; amount: number; occurrences: number }>();
+    for (const rule of recurringRules) {
+      if (!rule.is_active || rule.event_type !== "expense") continue;
+      let due = rule.next_due_date;
+      let guard = 0;
+      while (due < period.start && guard < 1000) { due = advanceRecurringDate(due, rule.start_date, rule.frequency); guard++; }
+      while (due >= period.start && due < period.end && (!rule.end_date || due <= rule.end_date) && guard < 1100) {
+        const key = rule.currency + "|" + rule.category;
+        const item = grouped.get(key) ?? { category: rule.category, currency: rule.currency, amount: 0, occurrences: 0 };
+        item.amount += Number(rule.amount); item.occurrences += 1; grouped.set(key, item);
+        due = advanceRecurringDate(due, rule.start_date, rule.frequency); guard++;
+      }
+    }
+    return Array.from(grouped.values()).sort((a, b) => a.currency.localeCompare(b.currency) || a.category.localeCompare(b.category));
+  }, [recurringRules, period, workspaceType]);
+
+  const totals = useMemo(() => budgets.map(budget => {
     const spent = movements.filter(item => item.category === budget.category && item.currency === budget.currency)
       .reduce((sum, item) => sum + Number(item.amount), 0);
     const limit = Number(budget.amount_limit);
@@ -157,7 +176,12 @@ export default function OrganizerBudgets({ workspaceId, workspaceType }: { works
       </div>
     </form>}
 
-    {workspaceType === "personal" && expectedRecurring.length > 0 && <section style={{ border: "1px solid #383840", borderRadius: 12, padding: 14, marginBottom: 14, background: "#111115" }}>\n      <strong style={{ color: "#e0ca98" }}>Compromisos recurrentes previstos</strong>\n      <p style={{ color: "#9b9ba3", fontSize: 12, margin: "5px 0 10px" }}>Estimación del mes según tus reglas centrales. No se suma a los gastos realizados hasta que se genere el movimiento en su fecha.</p>\n      <div style={{ display: "grid", gap: 7 }}>{expectedRecurring.map(item => <div key={item.currency + item.category} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}><span>{item.category} · {item.occurrences} {item.occurrences === 1 ? "vencimiento" : "vencimientos"}</span><strong>{money(item.amount, item.currency)}</strong></div>)}</div>\n    </section>}\n    {error && <p className="organizer-message organizer-error" role="alert">{error}</p>}
+    {workspaceType === "personal" && expectedRecurring.length > 0 && <section style={{ border: "1px solid #383840", borderRadius: 12, padding: 14, marginBottom: 14, background: "#111115" }}>
+      <strong style={{ color: "#e0ca98" }}>Compromisos recurrentes previstos</strong>
+      <p style={{ color: "#9b9ba3", fontSize: 12, margin: "5px 0 10px" }}>Estimación del mes según tus reglas centrales. No se suma a los gastos realizados hasta que se genere el movimiento en su fecha.</p>
+      <div style={{ display: "grid", gap: 7 }}>{expectedRecurring.map(item => <div key={item.currency + item.category} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}><span>{item.category} · {item.occurrences} {item.occurrences === 1 ? "vencimiento" : "vencimientos"}</span><strong>{money(item.amount, item.currency)}</strong></div>)}</div>
+    </section>}
+    {error && <p className="organizer-message organizer-error" role="alert">{error}</p>}
     {notice && <p className="organizer-message organizer-success" role="status">{notice}</p>}
     {loading ? <div className="organizer-state">Actualizando presupuestos…</div> : totals.length ? <div className="organizer-budget-list">
       {totals.map(item => {
