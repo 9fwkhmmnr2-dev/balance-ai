@@ -1,6 +1,6 @@
 "use client";
 
-import { type FormEvent, useRef, useState } from "react";
+import { type FormEvent, type PointerEvent as ReactPointerEvent, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 
 type Message = { role: "user" | "model"; content: string };
@@ -16,14 +16,14 @@ export default function OrganizerVeraAssistant({ workspaceId, workspaceName }: {
   const dragRef = useRef<{ pointerId: number; startX: number; startY: number; originX: number; originY: number; moved: boolean } | null>(null);
   const suppressClick = useRef(false);
 
-  const handlePointerDown = (event: React.PointerEvent<HTMLButtonElement>) => {
+  const handlePointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (expanded) return;
     const rect = event.currentTarget.getBoundingClientRect();
     dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, originX: rect.left, originY: rect.top, moved: false };
     event.currentTarget.setPointerCapture(event.pointerId);
     setPosition({ left: rect.left, top: rect.top });
   };
-  const handlePointerMove = (event: React.PointerEvent<HTMLButtonElement>) => {
+  const handlePointerMove = (event: ReactPointerEvent<HTMLButtonElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     const dx = event.clientX - drag.startX;
@@ -32,7 +32,7 @@ export default function OrganizerVeraAssistant({ workspaceId, workspaceName }: {
     if (!drag.moved) return;
     setPosition({ left: Math.max(8, Math.min(window.innerWidth - 64, drag.originX + dx)), top: Math.max(8, Math.min(window.innerHeight - 64, drag.originY + dy)) });
   };
-  const handlePointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
+  const handlePointerUp = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (dragRef.current?.pointerId !== event.pointerId) return;
     suppressClick.current = dragRef.current.moved;
     dragRef.current = null;
@@ -78,7 +78,7 @@ export default function OrganizerVeraAssistant({ workspaceId, workspaceName }: {
   const reset = () => { setMessages([]); setDraft(""); setError(""); setRemaining(null); };
 
   return (
-    <div className="organizer-vera-assistant">
+    <div className="organizer-vera-assistant" style={position ? { left: position.left, top: position.top, right: "auto", bottom: "auto" } : undefined}>
       {expanded && (
         <section className="organizer-vera-panel" role="dialog" aria-label="VERA Copilot">
           <div className="organizer-vera-panel-heading">
@@ -114,7 +114,6 @@ export default function OrganizerVeraAssistant({ workspaceId, workspaceName }: {
       <button type="button" className="organizer-vera-fab"
         onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp}
         onClick={() => { if (suppressClick.current) { suppressClick.current = false; return; } setExpanded(value => !value); }}
-        style={position ? { left: position.left, top: position.top, right: "auto", bottom: "auto" } : undefined}
         aria-label={expanded ? "Cerrar VERA Copilot" : "Abrir VERA Copilot"} aria-expanded={expanded} title="VERA Copilot">
         <span className="organizer-vera-mark">V</span>
       </button>
