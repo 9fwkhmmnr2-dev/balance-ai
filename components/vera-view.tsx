@@ -1059,13 +1059,13 @@ export default function VeraView() {
             }} />
             <form onSubmit={handleSubmit}>
               <div className="vera-compose-tools">
-                <button className="vera-tool-trigger" type="button" aria-label="Abrir capacidades" aria-expanded={showTools} onClick={() => setShowTools((current) => !current)} disabled={sending}>Capacidades</button>
-                {showTools && <div className="vera-tools-menu" role="group" aria-label={`Capacidades de ${selectedMode}`}>
-                  <button className="vera-tools-close" type="button" aria-label="Cerrar capacidades" onClick={() => setShowTools(false)}>×</button>
+                <button className="vera-tool-trigger" type="button" aria-label="Más opciones" aria-expanded={showTools} onClick={() => setShowTools((current) => !current)} disabled={sending}>+</button>
+                {showTools && <div className="vera-tools-menu" role="group" aria-label={`Opciones de ${selectedMode}`}>
+                  <button className="vera-tools-close" type="button" aria-label="Cerrar opciones" onClick={() => setShowTools(false)}>×</button>
                   <strong className="vera-tools-title">{selectedMode === "copilot" ? "COPILOT · ANÁLISIS" : selectedMode === "planner" ? "PLANNER · PLANIFICACIÓN" : "AGENT · ACCIÓN"}</strong>
                   {!isPlus ? <div className="vera-tools-locked">Copilot, Planner y Agent forman parte de VERA PLUS.</div> : <>
                     <section className="vera-capability-intro"><strong>{veraCapabilities[selectedMode].title}</strong><p>{veraCapabilities[selectedMode].description}</p></section>
-                    {selectedMode === "agent" ? <section className="vera-capability-intro vera-agent-coming-soon"><strong>Próximamente</strong><p>Estamos preparando cursos y tutoriales de inteligencia artificial aplicada a las finanzas, junto con una conferencia especial de los creadores y administradores de FINANCE.TRACK.</p></section> : <><span className="vera-tools-title">EJEMPLOS DE LO QUE PODÉS PEDIR</span><div className="vera-capability-examples">{veraCapabilities[selectedMode].examples.map((example) => <button className="vera-capability-example" type="button" key={example} onClick={() => { setShowTools(false); void sendMessage(example); }}>{example}</button>)}</div></>}
+                    {selectedMode === "agent" ? <section className="vera-capability-intro vera-agent-coming-soon"><strong>Próximamente</strong><p>Podés pedirme que prepare una acción concreta sobre tus movimientos, objetivos, organizador o Plan ahorro. Siempre vas a revisar y aprobar los cambios antes de guardarlos.</p></section> : <><span className="vera-tools-title">EJEMPLOS DE LO QUE PODÉS PEDIR</span><div className="vera-capability-examples">{veraCapabilities[selectedMode].examples.map((example) => <button className="vera-capability-example" type="button" key={example} onClick={() => { setShowTools(false); void sendMessage(example); }}>{example}</button>)}</div></>}
                     <button className="vera-tools-action gold" type="button" onClick={() => { setShowTools(false); attachmentRef.current?.click(); }}><span className="vera-tool-icon" aria-hidden="true">▧</span><span>Analizar imagen o documento</span></button>
                   </>}
                 </div>}
