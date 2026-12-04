@@ -167,7 +167,7 @@ export async function POST(request:Request) {
     if(body.intent==="propose") {
       if(typeof body.text!=="string" || body.text.trim().length<4 || body.text.length>2000) return NextResponse.json({error:"La instrucción no es válida."},{status:400});
       let text=body.text.trim();
-      const interpretation=await interpretVeraAgentIntent(text,argentinaToday());
+      const interpretation=body.transactions===undefined ? await interpretVeraAgentIntent(text,argentinaToday()) : null;
       if(interpretation?.intent==="query") return NextResponse.json({handled:false,intent:"query"});
       if(interpretation?.intent==="unclear") return NextResponse.json({handled:false,needsClarification:true,message:interpretation.clarification||"Quiero asegurarme de entenderte. ¿Qué acción querés que prepare? No modifiqué ningún dato."});
       if(interpretation?.intent==="action") text=interpretation.canonicalInstruction;
