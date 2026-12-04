@@ -319,7 +319,7 @@ export async function POST(request:Request) {
       }
       if(!proposal && /\b(tarea|pendiente)\b/i.test(lower) && /\b(complet[aá]|termin[aá]|finaliz[aá]|reprogram[aá]|pospon[eé]|cambi[aá] la fecha|renombr[aá])\b/i.test(lower)) {
         const workspaceId=await activeOrganizerWorkspace(supabase,userId);
-        const match=text.match(/\b(?:tarea|pendiente)\s+(?:de\s+)?(.+?)(?=\s+(?:para\s+el|para\s+mañana|mañana|pasado mañana|hoy|con prioridad|prioridad|a\s+la\s+fecha)|$)/i);
+        const match=text.match(/\b(?:tarea|pendiente)\s+(?:de\s+)?(.+?)(?=\s+(?:para(?:\s+el)?|mañana|pasado mañana|hoy|con prioridad|prioridad|como|a\s+la\s+fecha)|$)/i);
         const taskTitle=(match?.[1]||"").replace(/[.,;!?]+$/,"").trim();
         if(!taskTitle) return NextResponse.json({handled:false,needsClarification:true,message:"Decime el nombre de la tarea que querés actualizar. No cambié nada."});
         const {data:matches,error:taskLookupError}=await supabase.from("finance_organizer_tasks").select("id,title").eq("workspace_id",workspaceId).eq("user_id",userId).ilike("title",taskTitle).limit(2);
@@ -328,12 +328,13 @@ export async function POST(request:Request) {
         if(matches.length>1) return NextResponse.json({handled:false,needsClarification:true,message:"Encontré más de una tarea parecida. Indicame el título completo para elegir la correcta."});
         const update:OrganizerTaskUpdate={action:"organizer.task.update",workspaceId,taskId:matches[0].id,taskTitle:matches[0].title};
         if(/\b(complet[aá]|termin[aá]|finaliz[aá])\b/i.test(lower)) update.status="completed";
+        else if(/\bcancel[aá]\b/i.test(lower)) update.status="cancelled";
         else if(/\b(reprogram[aá]|pospon[eé]|cambi[aá] la fecha)\b/i.test(lower)) {
           const dueDate=parseDate(text) || (/\bpasado mañana\b/i.test(lower) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+2);return d.toISOString().slice(0,10);})() : /\bmañana\b/i.test(lower) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);})() : /\bhoy\b/i.test(lower) ? argentinaToday() : null);
           if(!dueDate) return NextResponse.json({handled:false,needsClarification:true,message:"Indicame la nueva fecha de la tarea. No cambié nada."});
           update.dueDate=dueDate;
         } else if(/\brenombr[aá]\b/i.test(lower)) {
-          const newTitle=text.split(/\b(?:como|a)\b/i).pop()?.trim().slice(0,140);
+          const newTitle=text.match(/\bcomo\s+(.+)$/i)?.[1]?.trim().slice(0,140);
           if(!newTitle) return NextResponse.json({handled:false,needsClarification:true,message:"Indicame el nuevo título de la tarea. No cambié nada."});
           update.title=newTitle;
         }
