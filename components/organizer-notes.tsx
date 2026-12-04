@@ -135,7 +135,7 @@ export default function OrganizerNotes({ workspaceId }: { workspaceId: string })
 
   return <div className="organizer-work">
     <div className="organizer-work-toolbar">
-      <div><h4>Notas</h4><p>Guardá ideas, información y pendientes antes de convertirlos en planes o tareas.</p></div>
+      <div className="organizer-notes-heading"><span className="organizer-notes-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M6 3.75h8l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V5a1.25 1.25 0 0 1 1-1.25Z"/><path d="M14 4v4h4M8 12h8M8 16h6"/></svg></span><div><h4>Notas</h4><p>Guardá ideas e información para organizarlas después.</p></div></div>
       <button type="button" className="organizer-primary-button" onClick={() => { setShowEditor(value => !value); setEditingId(null); setForm(emptyForm()); }}>{showEditor ? "Cerrar" : "Nueva nota"}</button>
     </div>
     {error && <p className="organizer-message organizer-error" role="alert">{error}</p>}
@@ -151,7 +151,7 @@ export default function OrganizerNotes({ workspaceId }: { workspaceId: string })
       {notes.map(note => <article className="organizer-work-project organizer-note-card" key={note.id}>
         <div className="organizer-section-heading"><div><h5>{note.is_pinned ? "Fijada · " : ""}{note.title}</h5><p>Actualizada {updatedLabel(note.updated_at)}</p></div></div>
         {note.content && <p className="organizer-note-content">{note.content}</p>}
-        <div className="organizer-work-detail-actions"><span>Nota del espacio activo</span><div className="organizer-calendar-actions"><button type="button" className="organizer-secondary-button" onClick={() => void convertToTask(note)} disabled={convertingId === note.id}>{convertingId === note.id ? "Creando…" : "Crear tarea vinculada"}</button><button type="button" className="organizer-secondary-button" onClick={() => editNote(note)}>Editar</button><button type="button" className="organizer-text-button" onClick={() => void deleteNote(note)}>Eliminar</button></div></div>
+        <div className="organizer-note-actions"><button type="button" className="organizer-secondary-button" onClick={() => void convertToTask(note)} disabled={convertingId === note.id}>{convertingId === note.id ? "Creando…" : "Crear tarea"}</button><button type="button" className="organizer-secondary-button" onClick={() => editNote(note)}>Editar</button><button type="button" className="organizer-text-button" onClick={() => void deleteNote(note)}>Eliminar</button></div>
       </article>)}
     </div> : <div className="organizer-empty">Todavía no hay notas en este espacio. Podés guardar una idea o un pendiente para organizarlo después con VERA.</div>}
   </div>;
