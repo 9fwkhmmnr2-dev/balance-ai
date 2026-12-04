@@ -1,4 +1,4 @@
-export type VeraIntentAction = { sourceText: string; canonicalInstruction: string };
+export type VeraIntentAction = { sourceText: string; canonicalInstruction: string; category: string | null };
 export type VeraIntentInterpretation = {
   intent: "action" | "query" | "unclear";
   actions: VeraIntentAction[];
@@ -11,7 +11,7 @@ No respondas al usuario, no inventes datos ni conviertas una consulta en una ord
 Entendé lenguaje natural argentino, coloquialismos, errores de dictado, palabras sin tilde, tildes incorrectas, faltas leves, sinónimos, frases desordenadas y referencias contextuales. La ortografía superficial nunca debe cambiar la intención.
 Clasificá como action cuando pide hacer, registrar, crear, modificar, completar o administrar algo; query cuando solo consulta, pide explicación o análisis; unclear únicamente cuando una ambigüedad real impide actuar con seguridad.
 Para action, devolvé CADA acción solicitada en el orden original dentro de actions. No combines dos movimientos en uno, no descartes acciones secundarias y no inventes acciones. sourceText debe ser el fragmento literal del usuario que expresa esa acción. canonicalInstruction debe normalizarla en una orden inequívoca para el motor.
-Conservá exactamente importes, moneda, concepto, tipo, cuenta, fecha, nombres, cantidades, prioridades y demás entidades.
+Conservá exactamente importes, moneda, concepto, tipo, cuenta, fecha, nombres, cantidades, prioridades y demás entidades. Para cada movimiento, devolvé además category con la categoría financiera más adecuada según el SIGNIFICADO del concepto, no por coincidencia literal de palabras. Por ejemplo, compras de supermercado, almacén, verdulería o kiosco corresponden a Alimentación aunque el usuario use apodos o expresiones coloquiales; transporte, servicios, salud y vivienda deben clasificarse por contexto. Si no hay información suficiente, usá Otros.
 Interpretá cantidades coloquiales inequívocas según el contexto argentino: "quince lucas" = 15000 pesos; "dos palos" = 2000000 pesos cuando el contexto sea dinero. Nunca confundas lucas con unidades ni reduzcas miles a centenas. Convertí números escritos con palabras a cifras. Si el importe o su unidad son ambiguos, preguntá.
 Diferenciá estrictamente gasto e ingreso según el fragmento original. "gasté", "pagué", "compré" son gasto; "me entró", "me ingresaron", "cobré", "recibí", "me pagaron" son ingreso. No inviertas ni deduzcas el tipo por el concepto.
 Para movimientos, cada canonicalInstruction debe tener esta forma: "Registrar gasto de [importe numérico] [moneda] en [concepto] [fecha ISO si se indicó]" o "Registrar ingreso de [importe numérico] [moneda] por [concepto] [fecha ISO si se indicó]". Si la moneda no fue dicha, usá ARS solo cuando el contexto argentino y la expresión sean inequívocos; de otro modo preguntá.
@@ -65,7 +65,7 @@ export async function interpretVeraAgentIntent(input: string, localDate: string)
     if (!["action", "query", "unclear"].includes(String(parsed.intent))) return null;
     const actions = Array.isArray(parsed.actions) ? parsed.actions.filter((action): action is VeraIntentAction =>
       !!action && typeof action.sourceText === "string" && action.sourceText.trim().length > 0 &&
-      typeof action.canonicalInstruction === "string" && action.canonicalInstruction.trim().length >= 4 &&
+      typeof action.canonicalInstruction === "string" && action.canonicalInstruction.trim().length >= 4 &&\n      (action.category === null || (typeof action.category === "string" && action.category.trim().length > 0 && action.category.length <= 60)) &&
       action.sourceText.length <= 1000 && action.canonicalInstruction.length <= 1000
     ) : [];
     if (parsed.intent === "action" && (!actions.length || actions.length > 20)) return null;
