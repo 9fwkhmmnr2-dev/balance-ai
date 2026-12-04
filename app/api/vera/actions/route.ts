@@ -162,9 +162,10 @@ export async function POST(request:Request) {
           const key=String(basket.currency)+"|"+rows.map(item=>String(item.name).toLocaleLowerCase("es")+"|"+String(item.quantity)).sort().join(";");
           groups.set(key,[...(groups.get(key)||[]),basket]);
         }
-        const comparable=[...groups.values()].filter(group=>group.length>1).sort((a,b)=>Number(a[0].total)-Number(b[0].total));
-        const all=[...baskets].sort((a,b)=>Number(a.total)-Number(b.total));
+        const comparable=[...groups.values()].filter(group=>group.length>1);
         for(const group of comparable) group.sort((a,b)=>Number(a.total)-Number(b.total));
+        comparable.sort((a,b)=>Number(a[0].total)-Number(b[0].total));
+        const all=[...baskets].sort((a,b)=>Number(a.total)-Number(b.total));
         const chosen=comparable[0]||null;
         const reply=chosen
           ? "Comparé "+chosen.length+" canastas con los mismos productos, cantidades y moneda. La de menor total es «"+chosen[0].name+"»: "+Number(chosen[0].total).toLocaleString("es-AR")+" "+chosen[0].currency+". La siguiente cuesta "+Number(chosen[1].total).toLocaleString("es-AR")+" "+chosen[1].currency+". Diferencia: "+(Number(chosen[1].total)-Number(chosen[0].total)).toLocaleString("es-AR")+" "+chosen[0].currency+"."
@@ -176,7 +177,7 @@ export async function POST(request:Request) {
         if(workspaceError) throw workspaceError;
         if(!workspace) return NextResponse.json({handled:false,needsClarification:true,message:"Primero configurá Plan ahorro y guardá tu lista de compras. Después puedo administrarla desde acá."});
         const list=Array.isArray(workspace.shopping_list)?workspace.shopping_list as Array<Record<string,unknown>>:[];
-        if(/\bcanasta\b/i.test(lower) && /\b(quita|quit[aá]|saca|sac[aá]|elimina|borr[aá]|cambia|cambi[aá]|modifica|actualiza|ajusta|agreg[aá]|sum[aá]|incorpor[aá])\b/i.test(lower)) {
+        if(/\bcanasta\b/i.test(lower) && (/\b(quita|quit[aá]|saca|sac[aá]|elimina|borr[aá]|agreg[aá]|sum[aá]|incorpor[aá])\b/i.test(lower) || (/\b(cambia|cambi[aá]|modifica|actualiza|ajusta)\b/i.test(lower) && /\b(cantidad|precio)\b/i.test(lower)))) {
           const {data:savedBaskets,error:basketError}=await supabase.from("plan_ahorro_baskets").select("id,name,currency,items").eq("user_id",userId).order("created_at",{ascending:false}).limit(30);
           if(basketError) throw basketError;
           const matched=(savedBaskets||[]).filter(b=>lower.includes(String(b.name).toLocaleLowerCase("es")));
