@@ -167,7 +167,7 @@ export async function POST(request:Request) {
       if(!proposal) proposal=parseMovement(text);
       if(!proposal) return NextResponse.json({handled:false});
       if(!signingSecret()) return NextResponse.json({error:"No está configurada la firma segura de acciones de Agent."},{status:503});
-      const label=proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":"Crear evento en Organizador";
+      const label=proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":"Crear evento en Organizador";
       const fields=proposal.action==="movement.create"
         ? [{label:"Concepto",value:proposal.description},{label:"Tipo",value:proposal.type==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Categoría",value:proposal.category},{label:"Fecha",value:proposal.date}]
         : proposal.action==="goal.create"
