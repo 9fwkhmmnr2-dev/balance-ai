@@ -28,7 +28,7 @@ export async function POST(request:Request) {
       const qty=Number(item.quantity),price=Number(item.unitPrice);
       if(!Number.isInteger(qty)||qty<1||qty>999||!Number.isFinite(price)||price<0||price>999999999999) return NextResponse.json({error:"Hay cantidades o precios inválidos."},{status:400});
       const lineTotal=Number((qty*price).toFixed(2)); total+=lineTotal;
-      safeItems.push({id:Number.isSafeInteger(Number(item.id))?Number(item.id):safeItems.length+1,name:item.name.trim(),quantity:qty,unit:typeof item.unit==="string"?item.unit.slice(0,20):"unidad",ean:typeof item.ean==="string"?item.ean.slice(0,14):undefined,store:item.store.trim(),unitPrice:price,sourceUrl:typeof item.sourceUrl==="string"&&/^https?:\\/\\//i.test(item.sourceUrl)?item.sourceUrl.slice(0,500):"",lineTotal});
+      safeItems.push({id:Number.isSafeInteger(Number(item.id))?Number(item.id):safeItems.length+1,name:item.name.trim(),quantity:qty,unit:typeof item.unit==="string"?item.unit.slice(0,20):"unidad",ean:typeof item.ean==="string"?item.ean.slice(0,14):undefined,store:item.store.trim(),unitPrice:price,sourceUrl:typeof item.sourceUrl==="string"&&/^https?:\/\//i.test(item.sourceUrl)?item.sourceUrl.slice(0,500):"",lineTotal});
     }
     const access=await getFinancePlanAccess(auth.supabase,auth.userId);
     if(!access.isPlus) {
