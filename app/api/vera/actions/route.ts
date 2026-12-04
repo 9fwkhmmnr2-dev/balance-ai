@@ -176,7 +176,7 @@ export async function POST(request:Request) {
         if(workspaceError) throw workspaceError;
         if(!workspace) return NextResponse.json({handled:false,needsClarification:true,message:"Primero configurá Plan ahorro y guardá tu lista de compras. Después puedo administrarla desde acá."});
         const list=Array.isArray(workspace.shopping_list)?workspace.shopping_list as Array<Record<string,unknown>>:[];
-        if(/\bcanasta\b/i.test(lower) && /\b(quita|quit[aá]|saca|sac[aá]|elimina|borr[aá]|cambia|cambi[aá]|modifica|actualiza|ajusta)\b/i.test(lower)) {
+        if(/\bcanasta\b/i.test(lower) && /\b(quita|quit[aá]|saca|sac[aá]|elimina|borr[aá]|cambia|cambi[aá]|modifica|actualiza|ajusta|agreg[aá]|sum[aá]|incorpor[aá])\b/i.test(lower)) {
           const {data:savedBaskets,error:basketError}=await supabase.from("plan_ahorro_baskets").select("id,name,currency,items").eq("user_id",userId).order("created_at",{ascending:false}).limit(30);
           if(basketError) throw basketError;
           const matched=(savedBaskets||[]).filter(b=>lower.includes(String(b.name).toLocaleLowerCase("es")));
@@ -187,13 +187,21 @@ export async function POST(request:Request) {
           if(!item) return NextResponse.json({handled:false,needsClarification:true,message:"No pude identificar el producto dentro de esa canasta. Indicame su nombre exacto."});
           let nextItems=[...basketItems];
           if(/\b(quita|quit[aá]|saca|sac[aá]|elimina|borr[aá])\b/i.test(lower)) nextItems=nextItems.filter(row=>row!==item);
-          else {
+          else if(/\b(agreg[aá]|sum[aá]|incorpor[aá])\b/i.test(lower)) {
+            const listItem=list.find(row=>typeof row.name==="string"&&lower.includes(String(row.name).toLocaleLowerCase("es")));
+            if(!listItem) return NextResponse.json({handled:false,needsClarification:true,message:"Primero agregá ese producto a tu lista de Plan ahorro para incorporarlo a la canasta."});
+            const price=Number(listItem.referencePrice);
+            if(!Number.isFinite(price)||price<=0) return NextResponse.json({handled:false,needsClarification:true,message:"Ese producto todavía no tiene precio de referencia. Cargá un precio antes de sumarlo a la canasta."});
+            if(basketItems.some(row=>String(row.name).toLocaleLowerCase("es")===String(listItem.name).toLocaleLowerCase("es"))) return NextResponse.json({handled:false,needsClarification:true,message:"Ese producto ya está en la canasta. Podés cambiar su cantidad o precio."});
+            const quantity=Number(listItem.quantity)||1;
+            nextItems.push({id:Number(listItem.id),name:String(listItem.name),quantity,unit:String(listItem.unit||"unidad"),ean:typeof listItem.ean==="string"?listItem.ean:undefined,store:String(listItem.estimateSource||"Precio de referencia"),unitPrice:price,sourceUrl:"",lineTotal:price*quantity});
+          } else {
             const quantity=text.match(/\b(?:a|por)\s+(\d{1,3})\b/i);
             const price=extractAmount(text);
             const index=nextItems.indexOf(item);
             if(/cantidad/i.test(lower)&&quantity) nextItems[index]={...item,quantity:Number(quantity[1]),lineTotal:Number(quantity[1])*Number(item.unitPrice)};
             else if(/precio/i.test(lower)&&price!==null) nextItems[index]={...item,unitPrice:price,lineTotal:Number(item.quantity)*price};
-            else return NextResponse.json({handled:false,needsClarification:true,message:"Decime si querés quitar el producto o cambiar su cantidad o precio."});
+            else return NextResponse.json({handled:false,needsClarification:true,message:"Decime si querés agregar o quitar el producto, o cambiar su cantidad o precio."});
           }
           if(!nextItems.length) return NextResponse.json({handled:false,needsClarification:true,message:"La canasta quedaría vacía. Eliminá la canasta completa desde Plan ahorro si eso es lo que buscás."});
           const total=nextItems.reduce((sum,row)=>sum+Number(row.lineTotal||0),0);
