@@ -222,6 +222,7 @@ export default function PlanAhorro() {
             </section>
             <PlanAhorroWorkspace
               initialItems={items}
+              initialBaskets={savedBaskets}
               categories={categories}
               budget={budget}
               currency={currency}
