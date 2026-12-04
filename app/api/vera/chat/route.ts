@@ -213,8 +213,8 @@ export async function POST(request: Request) {
     const input = body as { messages?: unknown; period?: unknown; mode?: unknown };
     const requestedMode = input.mode === "planner" || input.mode === "agent" ? input.mode : "copilot";
     const modePlanAccess = await getFinancePlanAccess(supabase, authData.user.id);
-    if (requestedMode !== "copilot" && !modePlanAccess.isPlus) {
-      return NextResponse.json({ error: "Planner y Agent forman parte de FINANCE PLUS. Podés seguir usando Copilot en FREE." }, { status: 403 });
+    if (!modePlanAccess.isPlus) {
+      return NextResponse.json({ error: "Copilot, Planner y Agent forman parte de VERA PLUS. Actualizá tu plan para usar los tres modos." }, { status: 403 });
     }
     if (!isMessages(input.messages) || !isPeriod(input.period)) {
       return NextResponse.json({ error: "La conversación no tiene un formato válido." }, { status: 400 });
