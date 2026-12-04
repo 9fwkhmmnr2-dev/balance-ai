@@ -62,8 +62,14 @@ function parseMovement(text: string): MovementProposal | null {
   const currency = currencyMatch
     ? (/usd|us\$|d[oó]lares?/i.test(currencyMatch[1]) ? "USD" : /eur/i.test(currencyMatch[1]) ? "EUR" : "ARS")
     : "ARS";
-  const withoutAmount = normalized.replace(match[0], " ").replace(/\b(agreg[aá]|carg[aá]|registr[aá]|anot[aá]|sum[aá]|guard[aá]|cre[aá]|gast[eé]|pagu[eé]|compr[eé]|cobr[eé]|recib[ií]|ingres[eé]|en|por|de|un|una|el|la|a|movimientos?|movimiento|pesos?|d[oó]lares?|usd|ars|eur)\b/gi, " ");
-  const description = withoutAmount.replace(/[.,;:!?]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+  const amountEnd = (match.index ?? 0) + match[0].length;
+  const afterAmount = normalized.slice(amountEnd);
+  const conceptMatch = afterAmount.match(/\b(?:en|por|de)\s+(?:un|una|el|la)?\s*([a-záéíóúñ][a-záéíóúñ0-9 -]{1,55}?)(?=[.,;!?]|\s+(?:y|con|para|a)\b|$)/i);
+  const beforeAmount = normalized.slice(0, match.index ?? 0)
+    .replace(/\b(acabo de|recién|hoy|ayer|gast[eé]|pagu[eé]|compr[eé]|cobr[eé]|recib[ií]|ingres[eé]|agreg[aá]lo|agreg[aá]|carg[aá]|registr[aá]|anot[aá]|guard[aá])\b/gi, " ");
+  const description = (conceptMatch?.[1] || beforeAmount)
+    .replace(/\b(un|una|el|la|a|movimientos?|movimiento)\b/gi, " ")
+    .replace(/[.,;:!?]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
   if (!description) return null;
   return {
     action: "movement.create",
