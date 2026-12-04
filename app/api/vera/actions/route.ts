@@ -176,7 +176,29 @@ export async function POST(request:Request) {
         if(workspaceError) throw workspaceError;
         if(!workspace) return NextResponse.json({handled:false,needsClarification:true,message:"Primero configurá Plan ahorro y guardá tu lista de compras. Después puedo administrarla desde acá."});
         const list=Array.isArray(workspace.shopping_list)?workspace.shopping_list as Array<Record<string,unknown>>:[];
-        if(/\b(quita|quit[aá]|saca|sac[aá]|elimina|borr[aá])\b/i.test(lower)) {
+        if(/\bcanasta\b/i.test(lower) && /\b(quita|quit[aá]|saca|sac[aá]|elimina|borr[aá]|cambia|cambi[aá]|modifica|actualiza|ajusta)\b/i.test(lower)) {
+          const {data:savedBaskets,error:basketError}=await supabase.from("plan_ahorro_baskets").select("id,name,currency,items").eq("user_id",userId).order("created_at",{ascending:false}).limit(30);
+          if(basketError) throw basketError;
+          const matched=(savedBaskets||[]).filter(b=>lower.includes(String(b.name).toLocaleLowerCase("es")));
+          const target=matched.length===1?matched[0]:(savedBaskets?.length===1?savedBaskets[0]:null);
+          if(!target) return NextResponse.json({handled:false,needsClarification:true,message:"Indicame el nombre exacto de la canasta que querés modificar. No cambié nada."});
+          const basketItems=Array.isArray(target.items)?target.items as Array<Record<string,unknown>>:[];
+          const item=basketItems.find(row=>typeof row.name==="string"&&lower.includes(String(row.name).toLocaleLowerCase("es")));
+          if(!item) return NextResponse.json({handled:false,needsClarification:true,message:"No pude identificar el producto dentro de esa canasta. Indicame su nombre exacto."});
+          let nextItems=[...basketItems];
+          if(/\b(quita|quit[aá]|saca|sac[aá]|elimina|borr[aá])\b/i.test(lower)) nextItems=nextItems.filter(row=>row!==item);
+          else {
+            const quantity=text.match(/\b(?:a|por)\s+(\d{1,3})\b/i);
+            const price=extractAmount(text);
+            const index=nextItems.indexOf(item);
+            if(/cantidad/i.test(lower)&&quantity) nextItems[index]={...item,quantity:Number(quantity[1]),lineTotal:Number(quantity[1])*Number(item.unitPrice)};
+            else if(/precio/i.test(lower)&&price!==null) nextItems[index]={...item,unitPrice:price,lineTotal:Number(item.quantity)*price};
+            else return NextResponse.json({handled:false,needsClarification:true,message:"Decime si querés quitar el producto o cambiar su cantidad o precio."});
+          }
+          if(!nextItems.length) return NextResponse.json({handled:false,needsClarification:true,message:"La canasta quedaría vacía. Eliminá la canasta completa desde Plan ahorro si eso es lo que buscás."});
+          const total=nextItems.reduce((sum,row)=>sum+Number(row.lineTotal||0),0);
+          proposal={action:"plan.basket.update",id:target.id,name:target.name,currency:target.currency,items:nextItems as PlanBasketUpdate["items"],total};
+        } else if(/\b(quita|quit[aá]|saca|sac[aá]|elimina|borr[aá])\b/i.test(lower)) {
           const itemText=text.replace(/.*?\b(?:quita|quit[aá]|saca|sac[aá]|elimina|borr[aá])\b/i,"").replace(/\b(?:de|del|de la)\s+(?:mi\s+)?(?:lista|plan ahorro|canasta).*$/i,"").trim().replace(/[.!?]+$/,"");
           const matches=list.filter(item=>typeof item.name==="string" && itemText.toLocaleLowerCase("es").includes(String(item.name).toLocaleLowerCase("es")));
           if(matches.length===1) proposal={action:"plan.list.remove",itemId:Number(matches[0].id),itemName:String(matches[0].name)};
