@@ -9,6 +9,7 @@ type OrganizerTask = {
   id: string;
   title: string;
   description: string | null;
+  note_id: string | null;
   status: TaskStatus;
   priority: TaskPriority;
   due_date: string | null;
@@ -36,7 +37,7 @@ export default function OrganizerTasks({ workspaceId }: { workspaceId: string })
     setError("");
     const { data, error: queryError } = await supabase
       .from("finance_organizer_tasks")
-      .select("id,title,description,status,priority,due_date,completed_at,created_at")
+      .select("id,title,description,note_id,status,priority,due_date,completed_at,created_at")
       .eq("workspace_id", workspaceId)
       .order("due_date", { ascending: true, nullsFirst: false })
       .order("created_at", { ascending: false });
@@ -149,7 +150,7 @@ export default function OrganizerTasks({ workspaceId }: { workspaceId: string })
       {activeTasks.length ? <div className="organizer-work-projects">
         <div className="organizer-section-heading"><div><h5>Por hacer</h5><p>Tus tareas pendientes y en curso.</p></div></div>
         {activeTasks.map(task => <article className="organizer-work-project" key={task.id}>
-          <div className="organizer-section-heading"><div><h5>{task.title}</h5><p>{task.description || "Sin detalle adicional"}</p></div><span className="organizer-plan-label">{priorityLabels[task.priority]}</span></div>
+          <div className="organizer-section-heading"><div><h5>{task.title}</h5><p>{task.description || "Sin detalle adicional"}</p>{task.note_id && <small className="organizer-note-origin">Vinculada a una nota</small>}</div><span className="organizer-plan-label">{priorityLabels[task.priority]}</span></div>
           <div className="organizer-work-detail-actions"><span>{statusLabels[task.status]} · {dateLabel(task.due_date)}</span><div className="organizer-calendar-actions"><button type="button" className="organizer-secondary-button" onClick={() => editTask(task)}>Editar</button><button type="button" className="organizer-primary-button" onClick={() => void updateStatus(task, "completed")}>Completar</button></div></div>
         </article>)}
       </div> : <div className="organizer-empty">No tenés tareas pendientes en este espacio.</div>}
