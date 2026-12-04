@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getFinancePlanAccess } from "@/lib/server/gold-access";
 import { checkVeraAiEligibility } from "@/lib/server/vera-ai-eligibility";
+import { interpretVeraAgentIntent } from "@/lib/server/vera-intent";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -165,7 +166,11 @@ export async function POST(request:Request) {
     const body=await request.json() as {intent?:unknown;text?:unknown;proposalToken?:unknown;transactions?:unknown};
     if(body.intent==="propose") {
       if(typeof body.text!=="string" || body.text.trim().length<4 || body.text.length>2000) return NextResponse.json({error:"La instrucción no es válida."},{status:400});
-      const text=body.text.trim();
+      let text=body.text.trim();
+      const interpretation=await interpretVeraAgentIntent(text,argentinaToday());
+      if(interpretation?.intent==="query") return NextResponse.json({handled:false,intent:"query"});
+      if(interpretation?.intent==="unclear") return NextResponse.json({handled:false,needsClarification:true,message:interpretation.clarification||"Quiero asegurarme de entenderte. ¿Qué acción querés que prepare? No modifiqué ningún dato."});
+      if(interpretation?.intent==="action") text=interpretation.canonicalInstruction;
       let proposal:Proposal|null=null;
       if(body.transactions!==undefined) {
         if(!Array.isArray(body.transactions) || body.transactions.length<1 || body.transactions.length>20) return NextResponse.json({error:"Seleccioná entre 1 y 20 movimientos del documento."},{status:400});
@@ -298,7 +303,20 @@ export async function POST(request:Request) {
           else if(goal?.length>1) return NextResponse.json({handled:false,needsClarification:true,message:"Encontré más de un objetivo con ese nombre. Indicá el nombre completo para elegir el correcto."});
         }
       }
-      const taskIntentText=lower.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
+      const taskIntentText=lower.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+      if(!proposal && /\b(tarea|pendiente)\b/i.test(taskIntentText) && /\b(crea|cree|crear|creame|crearme|agrega|suma|anota|arma|agenda|programa|asigna|asignar|asigname|asignarme)\b/i.test(taskIntentText)) {
+        const workspaceId=await activeOrganizerWorkspace(supabase,userId);
+        const dueDate=parseDate(text) || (/\bpasado manana\b/i.test(taskIntentText) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+2);return d.toISOString().slice(0,10);})() : /\bmanana\b/i.test(taskIntentText) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);})() : /\bhoy\b/i.test(taskIntentText) ? argentinaToday() : null);
+        const priority=/\b(urgente|prioridad alta|alta prioridad)\b/i.test(taskIntentText)?"high":/\b(prioridad baja|baja prioridad)\b/i.test(taskIntentText)?"low":"normal";
+        const taskWord=text.match(/\b(?:tarea|pendiente)\b/i);
+        const tail=taskWord?text.slice((taskWord.index??0)+taskWord[0].length):"";
+        const title=tail.replace(/^\s*(?:para|de)\s+/i,"").replace(/^[:–-]\s*/,"")
+          .replace(/\b(?:pasado mañana|mañana|hoy|prioridad\s+(?:alta|media|normal|baja)|alta prioridad|baja prioridad)\b/gi," ")
+          .replace(/\b\d{4}-\d{2}-\d{2}\b/g," ")
+          .replace(/\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/g," ")
+          .replace(/\s+/g," ").replace(/[.,;!?]+$/,"").trim().slice(0,140);
+        if(title) proposal={action:"organizer.task.create",workspaceId,title,description:null,dueDate,priority};
+      }
       if(!proposal && /\\b(tarea|pendiente)\\b/i.test(taskIntentText) && /\\b(crea|cree|crear|creame|crearme|agrega|suma|anota|arma|agenda|programa|asigna|asignar|asigname|asignarme)\\b/i.test(taskIntentText)) {
         const workspaceId=await activeOrganizerWorkspace(supabase,userId);
         const dueDate=parseDate(text) || (/\\bpasado manana\\b/i.test(taskIntentText) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+2);return d.toISOString().slice(0,10);})() : /\\bmanana\\b/i.test(taskIntentText) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);})() : /\\bhoy\\b/i.test(taskIntentText) ? argentinaToday() : null);
