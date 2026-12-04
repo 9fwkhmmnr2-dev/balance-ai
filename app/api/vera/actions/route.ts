@@ -17,7 +17,8 @@ type PlanListAdd = { action:"plan.list.add"; item:{id:number;name:string;quantit
 type PlanListRemove = { action:"plan.list.remove"; itemId:number; itemName:string };
 type PlanListUpdate = { action:"plan.list.update"; itemId:number; itemName:string; quantity?:number; referencePrice?:number };
 type PlanBasketCreate = { action:"plan.basket.create"; name:string; currency:string; items:Array<{id:number;name:string;quantity:number;unit:string;ean?:string;store:string;unitPrice:number;sourceUrl:string;lineTotal:number}>; total:number };
-type Proposal = MovementCreate | GoalCreate | GoalContribution | OrganizerEvent | DocumentBatch | PlanListAdd | PlanListRemove | PlanListUpdate | PlanBasketCreate;
+type PlanBasketUpdate = { action:"plan.basket.update"; id:string; name:string; currency:string; items:Array<{id:number;name:string;quantity:number;unit:string;ean?:string;store:string;unitPrice:number;sourceUrl:string;lineTotal:number}>; total:number };
+type Proposal = MovementCreate | GoalCreate | GoalContribution | OrganizerEvent | DocumentBatch | PlanListAdd | PlanListRemove | PlanListUpdate | PlanBasketCreate | PlanBasketUpdate;
 
 function argentinaToday() {
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
@@ -102,7 +103,7 @@ function verifyToken(token: string, userId: string): Proposal | null {
     if(p.action==="plan.list.add") return Number.isSafeInteger(p.item.id) && p.item.id>0 && p.item.name.trim().length>0 && p.item.name.length<=100 && Number.isInteger(p.item.quantity) && p.item.quantity>0 && p.item.quantity<=999 ? p : null;
     if(p.action==="plan.list.remove") return Number.isSafeInteger(p.itemId) && p.itemId>0 && !!p.itemName ? p : null;
     if(p.action==="plan.list.update") return Number.isSafeInteger(p.itemId) && p.itemId>0 && !!p.itemName && (p.quantity===undefined || (Number.isInteger(p.quantity)&&p.quantity>0&&p.quantity<=999)) && (p.referencePrice===undefined || (Number.isFinite(p.referencePrice)&&p.referencePrice>=0)) ? p : null;
-    if(p.action==="plan.basket.create") return !!p.name && p.name.length<=80 && /^[A-Z]{3}$/.test(p.currency) && p.items.length>0 && p.items.length<=100 && p.items.every(i=>Number.isInteger(i.quantity)&&i.quantity>0&&Number.isFinite(i.unitPrice)&&i.unitPrice>=0&&!!i.name&&!!i.store) && Number.isFinite(p.total)&&p.total>=0 ? p : null;
+    if(p.action==="plan.basket.create"||p.action==="plan.basket.update") return (p.action!=="plan.basket.update"||/^[0-9a-f-]{36}$/i.test(p.id)) && !!p.name && p.name.length<=80 && /^[A-Z]{3}$/.test(p.currency) && p.items.length>0 && p.items.length<=100 && p.items.every(i=>Number.isInteger(i.quantity)&&i.quantity>0&&Number.isFinite(i.unitPrice)&&i.unitPrice>=0&&!!i.name&&!!i.store) && Number.isFinite(p.total)&&p.total>=0 ? p : null;
     return null;
   } catch { return null; }
 }
@@ -185,6 +186,18 @@ export async function POST(request:Request) {
           const price=extractAmount(text);
           if(item && /precio/i.test(lower) && price!==null) proposal={action:"plan.list.update",itemId:Number(item.id),itemName:String(item.name),referencePrice:price};
           else if(item && /cantidad/i.test(lower) && quantity) proposal={action:"plan.list.update",itemId:Number(item.id),itemName:String(item.name),quantity:Number(quantity[1])};
+        } else if(/\b(canasta)\b/i.test(lower) && /\b(actualiza|actualiz[aá]|modifica|renueva)\b/i.test(lower)) {
+          const {data:savedBaskets,error:basketError}=await supabase.from("plan_ahorro_baskets").select("id,name,currency").eq("user_id",userId).order("created_at",{ascending:false}).limit(30);
+          if(basketError) throw basketError;
+          const matched=(savedBaskets||[]).filter(b=>lower.includes(String(b.name).toLocaleLowerCase("es")));
+          const target=matched.length===1?matched[0]:(savedBaskets?.length===1?savedBaskets[0]:null);
+          const priced=list.filter(item=>(typeof item.referencePrice==="string"||typeof item.referencePrice==="number")&&Number(item.referencePrice)>0);
+          if(!target) return NextResponse.json({handled:false,needsClarification:true,message:"Indicame el nombre exacto de la canasta que querés actualizar. No modifiqué ninguna."});
+          if(!priced.length||priced.length!==list.length) return NextResponse.json({handled:false,needsClarification:true,message:"Hay productos de tu lista sin precio de referencia. Completá esos precios antes de actualizar la simulación."});
+          const currency=typeof workspace.budget_currency==="string"?workspace.budget_currency:"ARS";
+          if(target.currency!==currency) return NextResponse.json({handled:false,needsClarification:true,message:"La moneda de esa canasta no coincide con la moneda actual del plan. No voy a convertir importes automáticamente."});
+          const items=priced.map((item,index)=>{const price=Number(item.referencePrice);const quantity=Number(item.quantity)||1;return {id:Number(item.id)||index+1,name:String(item.name),quantity,unit:String(item.unit||"unidad"),ean:typeof item.ean==="string"?item.ean:undefined,store:String(item.estimateSource||"Precio de referencia"),unitPrice:price,sourceUrl:"",lineTotal:price*quantity};});
+          proposal={action:"plan.basket.update",id:target.id,name:target.name,currency,items,total:items.reduce((sum,item)=>sum+item.lineTotal,0)};
         } else if(/\b(canasta|simulaci[oó]n)\b/i.test(lower) && /\b(cre[aá]|arm[aá]|prepar[aá]|guard[aá])\b/i.test(lower)) {
           const priced=list.filter(item=>(typeof item.referencePrice==="string"||typeof item.referencePrice==="number") && Number(item.referencePrice)>0);
           if(priced.length && priced.length===list.length) {
@@ -229,7 +242,7 @@ export async function POST(request:Request) {
       if(!proposal) proposal=parseMovement(text);
       if(!proposal) return NextResponse.json({handled:false});
       if(!signingSecret()) return NextResponse.json({error:"No está configurada la firma segura de acciones de Agent."},{status:503});
-      const label=proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":proposal.action==="plan.list.add"?"Agregar producto a Plan ahorro":proposal.action==="plan.list.remove"?"Quitar producto de Plan ahorro":proposal.action==="plan.list.update"?"Actualizar producto de Plan ahorro":proposal.action==="plan.basket.create"?"Guardar simulación de canasta":"Crear evento en Organizador";
+      const label=proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":proposal.action==="plan.list.add"?"Agregar producto a Plan ahorro":proposal.action==="plan.list.remove"?"Quitar producto de Plan ahorro":proposal.action==="plan.list.update"?"Actualizar producto de Plan ahorro":proposal.action==="plan.basket.create"?"Guardar simulación de canasta":proposal.action==="plan.basket.update"?"Actualizar canasta guardada":"Crear evento en Organizador";
       const fields=proposal.action==="movement.create"
         ? [{label:"Concepto",value:proposal.description},{label:"Tipo",value:proposal.type==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Categoría",value:proposal.category},{label:"Fecha",value:proposal.date}]
         : proposal.action==="goal.create"
@@ -241,7 +254,7 @@ export async function POST(request:Request) {
         : proposal.action==="plan.list.add" ? [{label:"Producto",value:proposal.item.name},{label:"Cantidad",value:`${proposal.item.quantity} ${proposal.item.unit}`},{label:"Lista",value:"Plan ahorro"}]
         : proposal.action==="plan.list.remove" ? [{label:"Quitar producto",value:proposal.itemName},{label:"Lista",value:"Plan ahorro"}]
         : proposal.action==="plan.list.update" ? [{label:"Producto",value:proposal.itemName},{label:"Nueva cantidad",value:proposal.quantity===undefined?"Sin cambios":String(proposal.quantity)},{label:"Nuevo precio",value:proposal.referencePrice===undefined?"Sin cambios":`${proposal.referencePrice}`}]
-        : proposal.action==="plan.basket.create" ? [{label:"Canasta",value:proposal.name},{label:"Productos",value:String(proposal.items.length)},{label:"Total estimado",value:`${proposal.total.toFixed(2)} ${proposal.currency}`}]
+        : (proposal.action==="plan.basket.create"||proposal.action==="plan.basket.update") ? [{label:"Canasta",value:proposal.name},{label:"Productos",value:String(proposal.items.length)},{label:"Total estimado",value:`${proposal.total.toFixed(2)} ${proposal.currency}`}]
         : [{label:"Evento",value:proposal.title},{label:"Tipo",value:proposal.eventType==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Fecha",value:proposal.date}];
       return NextResponse.json({handled:true,proposal:{action:proposal.action,label,fields},proposalToken:issueToken(proposal,userId)});
     }
@@ -310,6 +323,13 @@ export async function POST(request:Request) {
         const {data,error}=await supabase.from("plan_ahorro_baskets").insert({user_id:userId,name:p.name,currency:p.currency,items:p.items,total:Number(calculatedTotal.toFixed(2))}).select("id").single();
         if(error) throw error;
         return NextResponse.json({success:true,action:p.action,entityId:data.id},{status:201});
+      }
+      if(p.action==="plan.basket.update") {
+        const calculatedTotal=p.items.reduce((sum,item)=>sum+item.quantity*item.unitPrice,0);
+        const {data,error}=await supabase.from("plan_ahorro_baskets").update({name:p.name,currency:p.currency,items:p.items,total:Number(calculatedTotal.toFixed(2)),captured_at:new Date().toISOString()}).eq("id",p.id).eq("user_id",userId).select("id").maybeSingle();
+        if(error) throw error;
+        if(!data) return NextResponse.json({error:"La canasta ya no existe o no está disponible."},{status:404});
+        return NextResponse.json({success:true,action:p.action,entityId:data.id},{status:200});
       }
       if(p.action==="organizer.event.create") {
         const workspaceId=await personalWorkspace(supabase,userId);
