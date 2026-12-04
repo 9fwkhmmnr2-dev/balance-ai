@@ -163,6 +163,7 @@ export async function POST(request:Request) {
         }
         const comparable=[...groups.values()].filter(group=>group.length>1).sort((a,b)=>Number(a[0].total)-Number(b[0].total));
         const all=[...baskets].sort((a,b)=>Number(a.total)-Number(b.total));
+        for(const group of comparable) group.sort((a,b)=>Number(a.total)-Number(b.total));
         const chosen=comparable[0]||null;
         const reply=chosen
           ? "Comparé "+chosen.length+" canastas con los mismos productos, cantidades y moneda. La de menor total es «"+chosen[0].name+"»: "+Number(chosen[0].total).toLocaleString("es-AR")+" "+chosen[0].currency+". La siguiente cuesta "+Number(chosen[1].total).toLocaleString("es-AR")+" "+chosen[1].currency+". Diferencia: "+(Number(chosen[1].total)-Number(chosen[0].total)).toLocaleString("es-AR")+" "+chosen[0].currency+"."
@@ -294,7 +295,7 @@ export async function POST(request:Request) {
           if(list.some(item=>String(item.name).toLocaleLowerCase("es")===p.item.name.toLocaleLowerCase("es"))) return NextResponse.json({error:"Ese producto ya está en tu lista. Pedime que actualice su cantidad."},{status:409});
           next=[...list,p.item];
         } else {
-          const index=list.findIndex(item=>Number(item.id)===p.itemId);
+          const index=list.findIndex(item=>Number(item.id)===p.itemId && String(item.name)===p.itemName);
           if(index<0) return NextResponse.json({error:"El producto ya no está en tu lista."},{status:404});
           next=[...list];
           if(p.action==="plan.list.remove") next.splice(index,1);
