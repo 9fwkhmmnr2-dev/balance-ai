@@ -84,6 +84,12 @@ function validDate(s: string | null): s is string {
   return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10) === s;
 }
 function parseMovement(text: string): MovementCreate | null {
+  const canonical=text.match(/^registrar\\s+(gasto|ingreso)\\s+de\\s+([0-9.,]+)\\s+(ARS|USD|EUR)\\s+(?:en|por)\\s+(.+?)(?:\\s+(20\\d{2}-\\d{2}-\\d{2}))?$/i);
+  if(canonical) {
+    const description=canonical[4].trim().replace(/[.,;!?]+$/,"").slice(0,120);
+    const amount=parseAmount(canonical[2]);
+    if(description && Number.isFinite(amount) && amount>0) return {action:"movement.create",description:description.charAt(0).toLocaleUpperCase("es")+description.slice(1),type:canonical[1].toLocaleLowerCase("es")==="ingreso"?"income":"expense",amount,currency:canonical[3].toUpperCase(),category:categoryOf(description),date:canonical[5]||argentinaToday(),accountId:null};
+  }
   if (!/\b(agreg(?:ar|a|á)|carg(?:ar|a|á)|registr(?:ar|a|á)|anot(?:ar|a|á)|sum(?:ar|a|á)|guard(?:ar|a|á)|cre(?:ar|a|á)|gast(?:ar|é|e)|pag(?:ar|ué|ue)|compr(?:ar|é|e)|cobr(?:ar|é|e)|recib(?:ir|í|i)|ingres(?:ar|é|e))\b/i.test(text)) return null;
   const amount = extractAmount(text);
   if (!amount) return null;
