@@ -7,7 +7,7 @@ import { checkVeraAiEligibility } from "@/lib/server/vera-ai-eligibility";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type MovementCreate = { action: "movement.create"; description: string; type: "income" | "expense"; amount: number; currency: string; category: string; date: string };
+type MovementCreate = { action: "movement.create"; description: string; type: "income" | "expense"; amount: number; currency: string; category: string; date: string; accountId: string | null };
 type GoalCreate = { action: "goal.create"; title: string; targetAmount: number; currency: string; targetDate: string | null };
 type GoalContribution = { action: "goal.contribution"; goalId: string; goalTitle: string; amount: number; currency: string; date: string; note: string };
 type OrganizerEvent = { action: "organizer.event.create"; title: string; eventType: "income" | "expense"; amount: number; currency: string; category: string; date: string; notes: string };
@@ -67,18 +67,18 @@ function validDate(s: string | null): s is string {
   return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10) === s;
 }
 function parseMovement(text: string): MovementCreate | null {
-  if (!/\b(agreg[aá]|carg[aá]|registr[aá]|anot[aá]|sum[aá]|guard[aá]|cre[aá]|gast[eé]|pagu[eé]|compr[eé]|cobr[eé]|recib[ií]|ingres[eé])\b/i.test(text)) return null;
+  if (!/\b(agreg(?:ar|a|á)|carg(?:ar|a|á)|registr(?:ar|a|á)|anot(?:ar|a|á)|sum(?:ar|a|á)|guard(?:ar|a|á)|cre(?:ar|a|á)|gast(?:ar|é|e)|pag(?:ar|ué|ue)|compr(?:ar|é|e)|cobr(?:ar|é|e)|recib(?:ir|í|i)|ingres(?:ar|é|e))\b/i.test(text)) return null;
   const amount = extractAmount(text);
   if (!amount) return null;
   const type = /\b(cobr[eé]|recib[ií]|ingres[eé]|me pagaron|sueldo|ingreso)\b/i.test(text) ? "income" : "expense";
-  const after = text.replace(/\b(agreg[aá]|carg[aá]|registr[aá]|anot[aá]|gast[eé]|pagu[eé]|compr[eé]|cobr[eé]|recib[ií]|ingres[eé]|hoy|ayer|acabo de|reci[eé]n)\b/gi, " ");
+  const after = text.replace(/\b(quiero|quisiera|agreg(?:ar|a|á)|carg(?:ar|a|á)|registr(?:ar|a|á)|anot(?:ar|a|á)|gast(?:ar|é|e)|pag(?:ar|ué|ue)|compr(?:ar|é|e)|cobr(?:ar|é|e)|recib(?:ir|í|i)|ingres(?:ar|é|e)|gasto|hoy|ayer|acabo de|reci[eé]n)\b/gi, " ");
   const amountMatch = after.match(/(?:\$\s*|usd\s*|ars\s*)?(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?|\d+)(?:\s*(?:ars|usd|eur|pesos?|d[oó]lares?))?/i);
   const before = amountMatch ? after.slice(0, amountMatch.index) : after;
   const afterAmount = amountMatch ? after.slice((amountMatch.index ?? 0) + amountMatch[0].length) : "";
   const desc = (afterAmount.match(/\b(?:en|por|de)\s+(?:un|una|el|la)?\s*([a-záéíóúñ][a-záéíóúñ0-9 -]{1,55}?)(?=[.,;!?]|\s+(?:y|con|para)\b|$)/i)?.[1] || before)
     .replace(/\b(un|una|el|la|movimiento|movimientos)\b/gi," ").replace(/[.,;:!?]/g," ").replace(/\s+/g," ").trim().slice(0,120);
   if (!desc) return null;
-  return { action:"movement.create", description:desc.charAt(0).toLocaleUpperCase("es")+desc.slice(1), type, amount, currency:currencyOf(text), category:categoryOf(desc), date:parseDate(text) || argentinaToday() };
+  return { action:"movement.create", description:desc.charAt(0).toLocaleUpperCase("es")+desc.slice(1), type, amount, currency:currencyOf(text), category:categoryOf(desc), date:parseDate(text) || argentinaToday(), accountId:null };
 }
 function signingSecret() { return process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_JWT_SECRET || process.env.GEMINI_API_KEY || ""; }
 function sign(v: string) { return createHmac("sha256", signingSecret()).update(v).digest("base64url"); }
@@ -95,7 +95,7 @@ function verifyToken(token: string, userId: string): Proposal | null {
     const data=JSON.parse(Buffer.from(payload,"base64url").toString("utf8")) as {proposal:Proposal;userId:string;expiresAt:number};
     if(data.userId!==userId || data.expiresAt<Date.now() || !data.proposal || typeof data.proposal!=="object") return null;
     const p=data.proposal;
-    if(p.action==="movement.create") return p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) && !!p.description ? p : null;
+     if(p.action==="movement.create") return p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) && !!p.description && (p.accountId===null || /^[0-9a-f-]{36}$/i.test(p.accountId)) ? p : null;
     if(p.action==="goal.create") return p.targetAmount>0 && ["ARS","USD","EUR"].includes(p.currency) && p.title.trim().length>0 && (p.targetDate===null || validDate(p.targetDate)) ? p : null;
     if(p.action==="goal.contribution") return /^[0-9a-f-]{36}$/i.test(p.goalId) && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
     if(p.action==="organizer.event.create") return p.title.trim().length>0 && p.title.length<=120 && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
@@ -277,11 +277,18 @@ export async function POST(request:Request) {
       }
       if(!proposal && /plan ahorro|lista de compras|canasta/i.test(lower)) return NextResponse.json({handled:false,needsClarification:true,message:"No pude identificar con seguridad el producto o la canasta. Indicame el nombre exacto y la cantidad o el precio que querés cambiar. No modifiqué nada."});
       if(!proposal) proposal=parseMovement(text);
+      if(proposal?.action==="movement.create" && /\b(efectivo|en efectivo)\b/i.test(lower)) {
+        const {data:cashAccounts,error:cashError}=await supabase.from("financial_accounts").select("id,name,type,currency,is_archived").eq("user_id",userId).eq("type","cash").eq("currency",proposal.currency).eq("is_archived",false);
+        if(cashError) throw cashError;
+        if(!cashAccounts?.length) return NextResponse.json({handled:false,needsClarification:true,message:"No encontré una cuenta de tipo Efectivo activa en "+proposal.currency+". Creá o activá esa cuenta en Mis cuentas y volvé a pedírmelo. No se guardó nada."});
+        if(cashAccounts.length>1) return NextResponse.json({handled:false,needsClarification:true,message:"Tenés más de una cuenta de Efectivo en "+proposal.currency+". Indicame cuál querés usar: "+cashAccounts.map((account:any)=>account.name).join(", ")+". No se guardó nada."});
+        proposal={...proposal,accountId:cashAccounts[0].id};
+      }
       if(!proposal) return NextResponse.json({handled:false});
       if(!signingSecret()) return NextResponse.json({error:"No está configurada la firma segura de acciones de Agent."},{status:503});
       const label=proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":proposal.action==="plan.list.add"?"Agregar producto a Plan ahorro":proposal.action==="plan.list.remove"?"Quitar producto de Plan ahorro":proposal.action==="plan.list.update"?"Actualizar producto de Plan ahorro":proposal.action==="plan.basket.create"?"Guardar simulación de canasta":proposal.action==="plan.basket.update"?"Actualizar canasta guardada":"Crear evento en Organizador";
       const fields=proposal.action==="movement.create"
-        ? [{label:"Concepto",value:proposal.description},{label:"Tipo",value:proposal.type==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Categoría",value:proposal.category},{label:"Fecha",value:proposal.date}]
+        ? [{label:"Concepto",value:proposal.description},{label:"Tipo",value:proposal.type==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Categoría",value:proposal.category},{label:"Cuenta",value:proposal.accountId?"Efectivo":"Sin cuenta asignada"},{label:"Fecha",value:proposal.date}]
         : proposal.action==="goal.create"
         ? [{label:"Objetivo",value:proposal.title},{label:"Meta",value:`${proposal.targetAmount} ${proposal.currency}`},{label:"Fecha objetivo",value:proposal.targetDate||"Sin fecha"}]
         : proposal.action==="goal.contribution"
@@ -304,7 +311,7 @@ export async function POST(request:Request) {
         const {data:duplicate,error:dupError}=await supabase.from("movements").select("id").eq("user_id",userId).eq("workspace_id",workspaceId).eq("description",p.description).eq("type",p.type).eq("amount",p.amount).eq("currency",p.currency).eq("movement_date",p.date).gte("created_at",new Date(Date.now()-15*60_000).toISOString()).limit(1).maybeSingle();
         if(dupError) throw dupError;
         if(duplicate) return NextResponse.json({error:"Este movimiento parece haberse registrado hace unos minutos. Revisá Movimientos antes de repetirlo."},{status:409});
-        const {data,error}=await supabase.from("movements").insert({user_id:userId,workspace_id:workspaceId,description:p.description,type:p.type,amount:p.amount,currency:p.currency,category:p.category,movement_date:p.date,account_id:null,is_automatic:false}).select("id").single();
+        const {data,error}=await supabase.from("movements").insert({user_id:userId,workspace_id:workspaceId,description:p.description,type:p.type,amount:p.amount,currency:p.currency,category:p.category,movement_date:p.date,account_id:p.accountId,is_automatic:false}).select("id").single();
         if(error) throw error;
         return NextResponse.json({success:true,action:p.action,entityId:data.id},{status:201});
       }
