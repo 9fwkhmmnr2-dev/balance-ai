@@ -39,6 +39,30 @@ function pickWelcomePhrase(previous?: string) {
 }
 const periodLabels: Record<Period, string> = { daily: "Hoy", weekly: "Últimos 7 días", monthly: "Este mes", yearly: "Este año" };
 
+type VeraMode = "copilot" | "planner" | "agent";
+
+function VeraModeIsotype({ mode, className = "" }: { mode: VeraMode; className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {mode === "copilot" ? (
+        <path d="M12 2.8c1.15 4.15 2.05 5.05 6.2 6.2-4.15 1.15-5.05 2.05-6.2 6.2-1.15-4.15-2.05-5.05-6.2-6.2 4.15-1.15 5.05-2.05 6.2-6.2Z" />
+      ) : mode === "planner" ? (
+        <>
+          <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="4" />
+          <path d="M7.2 15.8h3.1M7.2 11.9h6.4M7.2 8h9.5" />
+          <circle cx="16.8" cy="15.8" r="1.15" fill="currentColor" stroke="none" />
+        </>
+      ) : (
+        <>
+          <circle cx="12" cy="12" r="8.8" />
+          <path d="M8 15.8 16 8M9.2 8H16v6.8" />
+          <circle cx="8" cy="15.8" r="1.1" fill="currentColor" stroke="none" />
+        </>
+      )}
+    </svg>
+  );
+}
+
 type VeraTool = { module: string; label: string; prompt?: string; action?: "attachment" };
 const veraToolCatalog: Record<"copilot" | "planner" | "agent", VeraTool[]> = {
   copilot: [
@@ -902,9 +926,9 @@ export default function VeraView() {
               <span><strong>{selectedMode === "copilot" ? "Copilot" : selectedMode === "planner" ? "Planner" : "Agent"}</strong><small>{selectedMode === "copilot" ? "INSIGHTS · SOLO LECTURA" : selectedMode === "planner" ? "HOJA DE RUTA" : "EJECUCIÓN · ACCIÓN"}</small></span><span className="chevron" aria-hidden="true">⌄</span>
             </button>
             {showModeMenu && <div className="vera-mode-menu" role="menu" aria-label="Modo de inteligencia de VERA">
-              <button className={`vera-mode-option${selectedMode === "copilot" ? " active" : ""}`} type="button" role="menuitem" onClick={() => { setSelectedMode("copilot"); setShowModeMenu(false); setShowTools(false); }}><span className="mode-symbol">✧</span><span className="mode-copy"><strong>Copilot</strong><small>Piensa contigo. Analiza, interpreta y recomienda sin modificar datos.</small></span><span className="mode-state">{selectedMode === "copilot" ? "✓" : " "}</span></button>
-              <button className={`vera-mode-option${selectedMode === "planner" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("planner"); setShowModeMenu(false); setShowTools(false); }}><span className="mode-symbol">▦</span><span className="mode-copy"><strong>Planner</strong><small>Diseña etapas, fechas, prioridades y hojas de ruta.</small></span><span className="mode-state">{isPlus ? (selectedMode === "planner" ? "✓" : "") : "▣"}</span></button>
-              <button className={`vera-mode-option agent${selectedMode === "agent" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("agent"); setShowModeMenu(false); setShowTools(false); }}><span className="mode-symbol">A</span><span className="mode-copy"><strong>Agent</strong><small>Prepara y ejecuta acciones autorizadas sobre tus módulos.</small></span><span className="mode-state">{isPlus ? (selectedMode === "agent" ? "✓" : "") : "▣"}</span></button>
+              <button className={`vera-mode-option${selectedMode === "copilot" ? " active" : ""}`} type="button" role="menuitem" onClick={() => { setSelectedMode("copilot"); setShowModeMenu(false); setShowTools(false); }}><VeraModeIsotype mode="copilot" className="mode-symbol" /><span className="mode-copy"><strong>Copilot</strong><small>Piensa contigo. Analiza, interpreta y recomienda sin modificar datos.</small></span><span className="mode-state">{selectedMode === "copilot" ? "✓" : " "}</span></button>
+              <button className={`vera-mode-option${selectedMode === "planner" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("planner"); setShowModeMenu(false); setShowTools(false); }}><VeraModeIsotype mode="planner" className="mode-symbol" /><span className="mode-copy"><strong>Planner</strong><small>Diseña etapas, fechas, prioridades y hojas de ruta.</small></span><span className="mode-state">{isPlus ? (selectedMode === "planner" ? "✓" : "") : "▣"}</span></button>
+              <button className={`vera-mode-option agent${selectedMode === "agent" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("agent"); setShowModeMenu(false); setShowTools(false); }}><VeraModeIsotype mode="agent" className="mode-symbol" /><span className="mode-copy"><strong>Agent</strong><small>Prepara y ejecuta acciones autorizadas sobre tus módulos.</small></span><span className="mode-state">{isPlus ? (selectedMode === "agent" ? "✓" : "") : "▣"}</span></button>
               {!isPlus && <p style={{ margin: "5px 10px 8px", color: "#a99dbb", fontSize: "10px", lineHeight: 1.5 }}>Planner y Agent se pueden explorar acá, pero se desbloquean con FINANCE PLUS.</p>}
             </div>}
           </div>
@@ -967,7 +991,7 @@ export default function VeraView() {
                           if (tool.action === "attachment") { attachmentRef.current?.click(); return; }
                           if (tool.prompt) void sendMessage(tool.prompt);
                         }}>
-                          <span className="vera-tool-icon" aria-hidden="true">{selectedMode === "agent" ? "A" : selectedMode === "planner" ? "P" : "C"}</span>
+                          <span className="vera-tool-icon" aria-hidden="true"><VeraModeIsotype mode={selectedMode} /></span>
                           <span style={{display:"flex",flexDirection:"column",gap:2,minWidth:0}}>
                             <small style={{fontSize:9,letterSpacing:".08em",opacity:.68,textTransform:"uppercase"}}>{tool.module}</small>
                             <span>{tool.label}</span>
