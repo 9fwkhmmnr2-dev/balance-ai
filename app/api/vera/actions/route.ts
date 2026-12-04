@@ -317,19 +317,6 @@ export async function POST(request:Request) {
           .replace(/\s+/g," ").replace(/[.,;!?]+$/,"").trim().slice(0,140);
         if(title) proposal={action:"organizer.task.create",workspaceId,title,description:null,dueDate,priority};
       }
-      if(!proposal && /\\b(tarea|pendiente)\\b/i.test(taskIntentText) && /\\b(crea|cree|crear|creame|crearme|agrega|suma|anota|arma|agenda|programa|asigna|asignar|asigname|asignarme)\\b/i.test(taskIntentText)) {
-        const workspaceId=await activeOrganizerWorkspace(supabase,userId);
-        const dueDate=parseDate(text) || (/\\bpasado manana\\b/i.test(taskIntentText) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+2);return d.toISOString().slice(0,10);})() : /\\bmanana\\b/i.test(taskIntentText) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);})() : /\\bhoy\\b/i.test(taskIntentText) ? argentinaToday() : null);
-        const priority=/\\b(urgente|prioridad alta|alta prioridad)\\b/i.test(taskIntentText)?"high":/\\b(prioridad baja|baja prioridad)\\b/i.test(taskIntentText)?"low":"normal";
-        const taskWord=text.match(/\\b(?:tarea|pendiente)\\b/i);
-        const tail=taskWord?text.slice((taskWord.index??0)+taskWord[0].length):"";
-        const title=tail.replace(/^\\s*(?:para|de)\\s+/i,"").replace(/^[:–-]\\s*/,"")
-          .replace(/\\b(?:pasado mañana|mañana|hoy|prioridad\\s+(?:alta|media|normal|baja)|alta prioridad|baja prioridad)\\b/gi," ")
-          .replace(/\\b\\d{4}-\\d{2}-\\d{2}\\b/g," ")
-          .replace(/\\b\\d{1,2}[/-]\\d{1,2}(?:[/-]\\d{2,4})?\\b/g," ")
-          .replace(/\\s+/g," ").replace(/[.,;!?]+$/,"").trim().slice(0,140);
-        if(title) proposal={action:"organizer.task.create",workspaceId,title,description:null,dueDate,priority};
-      }
       if(!proposal && /\b(tarea|pendiente)\b/i.test(lower) && /\b(complet[aá]|termin[aá]|finaliz[aá]|reprogram[aá]|pospon[eé]|cambi[aá] la fecha|renombr[aá])\b/i.test(lower)) {
         const workspaceId=await activeOrganizerWorkspace(supabase,userId);
         const match=text.match(/\b(?:tarea|pendiente)\s+(?:de\s+)?(.+?)(?=\s+(?:para\s+el|para\s+mañana|mañana|pasado mañana|hoy|con prioridad|prioridad|a\s+la\s+fecha)|$)/i);
