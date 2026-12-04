@@ -39,6 +39,43 @@ function pickWelcomePhrase(previous?: string) {
 }
 const periodLabels: Record<Period, string> = { daily: "Hoy", weekly: "Últimos 7 días", monthly: "Este mes", yearly: "Este año" };
 
+type VeraTool = { module: string; label: string; prompt?: string; action?: "attachment" };
+const veraToolCatalog: Record<"copilot" | "planner" | "agent", VeraTool[]> = {
+  copilot: [
+    { module: "Inicio", label: "Lectura financiera del día", prompt: "Prepará una lectura de mi situación financiera actual usando únicamente los datos registrados. Resumí lo importante y señalá qué información falta." },
+    { module: "Movimientos", label: "Detectar patrones de gasto", prompt: "Analizá mis movimientos y detectá patrones, recurrencias o registros que merezcan revisión. No modifiques nada." },
+    { module: "Mis cuentas", label: "Analizar distribución de saldos", prompt: "Analizá la distribución de mis saldos por cuenta y moneda. Explicá concentración y liquidez sin modificar datos." },
+    { module: "Transferencias", label: "Evaluar distribución entre cuentas", prompt: "Revisá mis cuentas y explicá si la distribución actual presenta desequilibrios. No inicies transferencias." },
+    { module: "Conversor", label: "Evaluar impacto cambiario", prompt: "Analizá el impacto de convertir entre las monedas que uso, aclarando cotización, fecha y supuestos." },
+    { module: "Seguimiento", label: "Revisar desvíos y límites", prompt: "Revisá mis seguimientos y detectá desvíos respecto de límites u objetivos registrados." },
+    { module: "Documentos", label: "Interpretar un documento", action: "attachment" },
+    { module: "Comparador", label: "Comparar mi canasta", prompt: "Ayudame a comparar los productos y precios de mi canasta. Indicá qué datos faltan y no inventes precios." },
+    { module: "Mercados", label: "Analizar contexto de mercado", prompt: "Prepará un análisis contextual de mercados usando datos disponibles y aclarando fecha y fuente. No recomiendes operaciones automáticas." },
+    { module: "Cotizaciones", label: "Interpretar variaciones", prompt: "Explicá las variaciones recientes de las cotizaciones disponibles, indicando período y fuente." },
+    { module: "Algoritmo", label: "Explicar patrones detectados", prompt: "Explicá los patrones detectados por FINANCE.TRACK, qué datos los respaldan y cuáles son sus límites." },
+    { module: "Notificaciones", label: "Priorizar alertas", prompt: "Revisá las alertas disponibles y ordenalas por relevancia, explicando por qué requieren atención." }
+  ],
+  planner: [
+    { module: "Organizador", label: "Diseñar mi agenda", prompt: "Convertí mis pendientes y fechas mencionadas en una hoja de ruta para el Organizador. Proponé eventos, plazos y recordatorios; no los guardes." },
+    { module: "Objetivos", label: "Crear una hoja de ruta", prompt: "Transformá mis objetivos registrados en etapas, aportes y fechas tentativas. Mostrá los supuestos y no cambies los objetivos." },
+    { module: "Plan ahorro", label: "Planificar mi ahorro", prompt: "Diseñá un plan de ahorro a partir de mis objetivos y datos registrados, con etapas y escenarios claros. No modifiques mi lista ni mis cuentas." },
+    { module: "Operaciones", label: "Preparar una operación", prompt: "Estructurá los pasos y requisitos de la operación que describa, evaluando riesgos y datos faltantes. No la ejecutes." },
+    { module: "Planificación", label: "Construir un plan por etapas", prompt: "Convertí mi pedido en un plan accionable con etapas, dependencias, fechas y prioridades. No crees registros." },
+    { module: "Seguimiento", label: "Programar revisiones", prompt: "Diseñá un cronograma de revisión de mis objetivos y compromisos, con hitos y fechas propuestas. No guardes cambios." }
+  ],
+  agent: [
+    { module: "Movimientos", label: "Preparar un nuevo movimiento", prompt: "Ayudame a cargar el movimiento que describa. Identificá tipo, importe, moneda, fecha, cuenta y categoría; pedí los datos faltantes y mostrame una vista previa para confirmar. No afirmes que quedó guardado." },
+    { module: "Organizador", label: "Crear evento o recordatorio", prompt: "Prepará en el Organizador el evento o recordatorio que describa. Extraé título, fecha, hora y repetición si corresponde; preguntá lo que falte y pedí confirmación antes de guardar. No afirmes que quedó creado." },
+    { module: "Objetivos", label: "Preparar un objetivo", prompt: "Prepará el alta o actualización del objetivo que describa. Identificá nombre, monto, moneda y fecha objetivo; pedí lo que falte y solicitá confirmación antes de guardar. No afirmes que quedó guardado." },
+    { module: "Seguimiento", label: "Crear un seguimiento", prompt: "Prepará un seguimiento para el compromiso o límite que describa. Identificá título, fecha y prioridad, preguntá lo que falte y pedí confirmación antes de guardar." },
+    { module: "Notificaciones", label: "Preparar una alerta", prompt: "Prepará una alerta relacionada con el evento o condición que describa. Definí motivo, fecha y prioridad; pedí confirmación antes de crearla." },
+    { module: "Perfil", label: "Preparar un cambio de preferencias", prompt: "Ayudame a preparar el cambio de preferencias de perfil que describa. Mostrá exactamente qué campos cambiarían y pedí confirmación antes de guardar." },
+    { module: "Documentos", label: "Preparar datos desde un archivo", action: "attachment" },
+    { module: "Plan ahorro", label: "Actualizar mi lista de ahorro", prompt: "Prepará los cambios solicitados para mi Plan ahorro. Mostrá productos, cantidades y precios identificados, señalá datos faltantes y pedí confirmación antes de guardar. No inventes precios." }
+  ]
+};
+
+
 function formatFinancialAmount(amount: number, currency: string) {
   try {
     return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount);
@@ -608,8 +645,8 @@ export default function VeraView() {
         .vera-core-visual.is-thinking:before{animation-duration:2.1s,1.5s;filter:brightness(1.2) saturate(1.12)}.vera-core-visual.is-thinking .vera-core-filament{animation-duration:2.2s}.vera-core-visual.is-thinking .vera-core-glint{opacity:1}
         .vera-core-visual.is-thinking:after{animation-duration:1.7s}
         .vera-head-actions{display:flex;align-items:center;gap:8px}
-        .vera-mode-wrap{position:relative;z-index:8}
-        .vera-mode-trigger{display:flex;align-items:center;gap:9px;min-width:142px;justify-content:space-between;padding:9px 12px;border:1px solid rgba(196,181,253,.22);border-radius:12px;background:rgba(20,16,29,.92);color:#f4efff;font:inherit;font-size:12px;cursor:pointer}
+        .vera-mode-wrap{position:relative;z-index:8;display:flex;justify-content:flex-end;margin:0 16px 7px;min-height:25px}
+        .vera-mode-trigger{display:inline-flex;align-items:center;gap:8px;min-width:0;justify-content:space-between;padding:4px 8px;border:1px solid rgba(196,181,253,.17);border-radius:8px;background:rgba(20,16,29,.38);color:#f4efff;font:inherit;font-size:11px;cursor:pointer}
         .vera-mode-trigger small{display:block;margin-top:2px;color:#a99dbb;font-size:9px;letter-spacing:.08em;text-align:left}
         .vera-mode-trigger strong{display:block;font-size:12px;text-align:left}
         .vera-mode-trigger .chevron{color:#c4b5fd;font-size:15px}
@@ -865,9 +902,9 @@ export default function VeraView() {
               <span><strong>{selectedMode === "copilot" ? "Copilot" : selectedMode === "planner" ? "Planner" : "Agent"}</strong><small>{selectedMode === "copilot" ? "INSIGHTS · SOLO LECTURA" : selectedMode === "planner" ? "HOJA DE RUTA" : "EJECUCIÓN · ACCIÓN"}</small></span><span className="chevron" aria-hidden="true">⌄</span>
             </button>
             {showModeMenu && <div className="vera-mode-menu" role="menu" aria-label="Modo de inteligencia de VERA">
-              <button className={`vera-mode-option${selectedMode === "copilot" ? " active" : ""}`} type="button" role="menuitem" onClick={() => { setSelectedMode("copilot"); setShowModeMenu(false); }}><span className="mode-symbol">✧</span><span className="mode-copy"><strong>Copilot</strong><small>Piensa contigo. Analiza, interpreta y recomienda sin modificar datos.</small></span><span className="mode-state">{selectedMode === "copilot" ? "✓" : " "}</span></button>
-              <button className={`vera-mode-option${selectedMode === "planner" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("planner"); setShowModeMenu(false); }}><span className="mode-symbol">▦</span><span className="mode-copy"><strong>Planner</strong><small>Diseña etapas, fechas, prioridades y hojas de ruta.</small></span><span className="mode-state">{isPlus ? (selectedMode === "planner" ? "✓" : "") : "▣"}</span></button>
-              <button className={`vera-mode-option agent${selectedMode === "agent" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("agent"); setShowModeMenu(false); }}><span className="mode-symbol">↗</span><span className="mode-copy"><strong>Agent</strong><small>Prepara y ejecuta acciones autorizadas sobre tus módulos.</small></span><span className="mode-state">{isPlus ? (selectedMode === "agent" ? "✓" : "") : "▣"}</span></button>
+              <button className={`vera-mode-option${selectedMode === "copilot" ? " active" : ""}`} type="button" role="menuitem" onClick={() => { setSelectedMode("copilot"); setShowModeMenu(false); setShowTools(false); }}><span className="mode-symbol">✧</span><span className="mode-copy"><strong>Copilot</strong><small>Piensa contigo. Analiza, interpreta y recomienda sin modificar datos.</small></span><span className="mode-state">{selectedMode === "copilot" ? "✓" : " "}</span></button>
+              <button className={`vera-mode-option${selectedMode === "planner" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("planner"); setShowModeMenu(false); setShowTools(false); }}><span className="mode-symbol">▦</span><span className="mode-copy"><strong>Planner</strong><small>Diseña etapas, fechas, prioridades y hojas de ruta.</small></span><span className="mode-state">{isPlus ? (selectedMode === "planner" ? "✓" : "") : "▣"}</span></button>
+              <button className={`vera-mode-option agent${selectedMode === "agent" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("agent"); setShowModeMenu(false); setShowTools(false); }}><span className="mode-symbol">A</span><span className="mode-copy"><strong>Agent</strong><small>Prepara y ejecuta acciones autorizadas sobre tus módulos.</small></span><span className="mode-state">{isPlus ? (selectedMode === "agent" ? "✓" : "") : "▣"}</span></button>
               {!isPlus && <p style={{ margin: "5px 10px 8px", color: "#a99dbb", fontSize: "10px", lineHeight: 1.5 }}>Planner y Agent se pueden explorar acá, pero se desbloquean con FINANCE PLUS.</p>}
             </div>}
           </div>
@@ -912,26 +949,26 @@ export default function VeraView() {
             <form onSubmit={handleSubmit}>
               <div className="vera-compose-tools">
                 <button className="vera-tool-trigger" type="button" aria-label="Abrir herramientas" aria-expanded={showTools} onClick={() => setShowTools((current) => !current)} disabled={sending}>＋</button>
-                {showTools && <div className="vera-tools-menu" role="group" aria-label="Herramientas rápidas">
+                {showTools && <div className="vera-tools-menu" role="group" aria-label={`Herramientas de ${selectedMode}`}>
                   <button className="vera-tools-close" type="button" aria-label="Cerrar herramientas" onClick={() => setShowTools(false)}>×</button>
-                  <VeraIsotype className="vera-menu-isotype" /><strong className="vera-tools-title">Funciones disponibles</strong>
-                  <section className="vera-tools-group">
-                    <VeraIsotype className="vera-menu-isotype" /><span className="vera-tools-group-title">VERA FREE</span>
-                    <button className="vera-tools-action" type="button" onClick={() => { setShowTools(false); void sendMessage("Analizá mis principales gastos del período seleccionado y explicame qué patrones encontrás."); }}><span className="vera-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 19V11M10 19V5M16 19v-7M22 19V8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/><path d="M2.5 21h20" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round"/></svg></span>Analizar mis gastos</button>
-                    <button className="vera-tools-action" type="button" onClick={() => { setShowTools(false); void sendMessage("Ayudame a revisar mi progreso financiero en el período seleccionado."); }}><span className="vera-tool-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 18.5 9 13l3.5 3.2L20 7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/><path d="M14.8 7H20v5.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg></span>Revisar mi progreso</button>
-                  </section>
-                  <section className="vera-tools-group gold">
-                    <VeraIsotype className="vera-menu-isotype" /><span className="vera-tools-group-title">FINANCE PLUS</span>
-                    {isPlus ? <>
-                      <button className="vera-tools-action gold" type="button" title="Compara ingresos, gastos y categorías con el período anterior equivalente; muestra variaciones y tendencias respaldadas por tus movimientos." onClick={() => { setShowTools(false); void sendMessage("Analizá mis finanzas en profundidad comparando el período seleccionado con el anterior equivalente. Identificá los principales cambios en ingresos, gastos y categorías, explicá qué datos respaldan cada conclusión y señalá cualquier límite de la información disponible."); }}><span className="vera-tool-icon" aria-hidden="true">✦</span>Análisis comparativo avanzado</button>
-                      
-                      <button className="vera-tools-action gold" type="button" onClick={() => { setShowTools(false); setPlusWorkspaceMode("actions"); }}><span className="vera-tool-icon" aria-hidden="true">◇</span>Simulador de acciones</button>
-                      <button className="vera-tools-action gold" type="button" onClick={() => { setShowTools(false); setPlusWorkspaceMode("planning"); }}><span className="vera-tool-icon" aria-hidden="true">✧</span>Planificación personalizada</button>
-                      <button className="vera-tools-action gold" type="button" onClick={() => { setShowTools(false); setPeriod("monthly"); void sendMessage("Prepará mi cierre mensual inteligente de FINANCE PLUS. Analizá el mes calendario actual y comparalo con el mes anterior equivalente. Incluí ingresos, gastos, balance neto, variaciones absolutas y porcentuales, categorías que más explican los cambios, movimientos relevantes y compromisos próximos si están disponibles. Separá datos registrados de estimaciones, indicá si hay datos incompletos y no inventes importes ni saldos. Terminá con hasta tres acciones concretas y prudentes para el próximo mes, sin modificar mis cuentas.", "monthly"); }}><span className="vera-tool-icon" aria-hidden="true">▣</span>Generar cierre mensual inteligente</button>
-                      <button className="vera-tools-action gold" type="button" onClick={() => { setShowTools(false); attachmentRef.current?.click(); }}><span className="vera-tool-icon" aria-hidden="true">▤</span>Elegir imagen o documento</button>
-                    </> : <div className="vera-tools-locked">Análisis avanzado, simulaciones y documentos se habilitan con FINANCE PLUS.
-                      </div>}
-                  </section>
+                  <strong className="vera-tools-title">{selectedMode === "copilot" ? "COPILOT · INSIGHTS" : selectedMode === "planner" ? "PLANNER · HOJA DE RUTA" : "AGENT · EJECUCIÓN"}</strong>
+                  {!isPlus && selectedMode !== "copilot" ? <div className="vera-tools-locked">Este catálogo pertenece a FINANCE PLUS. Las herramientas se habilitan al desbloquear este modo.</div> : (
+                    <section className={`vera-tools-group${selectedMode === "agent" ? " gold" : ""}`}>
+                      {veraToolCatalog[selectedMode].map((tool) => (
+                        <button className={`vera-tools-action${selectedMode === "agent" ? " gold" : ""}`} type="button" key={tool.module} onClick={() => {
+                          setShowTools(false);
+                          if (tool.action === "attachment") { attachmentRef.current?.click(); return; }
+                          if (tool.prompt) void sendMessage(tool.prompt);
+                        }}>
+                          <span className="vera-tool-icon" aria-hidden="true">{selectedMode === "agent" ? "A" : selectedMode === "planner" ? "P" : "C"}</span>
+                          <span style={{display:"flex",flexDirection:"column",gap:2,minWidth:0}}>
+                            <small style={{fontSize:9,letterSpacing:".08em",opacity:.68,textTransform:"uppercase"}}>{tool.module}</small>
+                            <span>{tool.label}</span>
+                          </span>
+                        </button>
+                      ))}
+                    </section>
+                  )}
                   <label className="vera-tools-label" htmlFor="vera-compose-period">Período para el análisis</label>
                   <select id="vera-compose-period" className="vera-tools-period" value={period} onChange={(event) => setPeriod(event.target.value as Period)}>
                     {Object.entries(periodLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
