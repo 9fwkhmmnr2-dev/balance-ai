@@ -550,7 +550,7 @@ export default function VeraView() {
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
           body: JSON.stringify({ intent: "propose", text }),
         });
-        const actionPayload = await actionResponse.json() as { handled?: boolean; error?: string; message?: string; reply?: string; proposal?: Omit<AgentProposal, "proposalToken">; proposalToken?: string };
+        const actionPayload = await actionResponse.json() as { handled?: boolean; intent?: "query" | "action"; error?: string; message?: string; reply?: string; proposal?: Omit<AgentProposal, "proposalToken">; proposalToken?: string };
         if (!actionResponse.ok) throw new Error(actionPayload.error || "No pude preparar la acción de Agent.");
         if (actionPayload.handled && actionPayload.proposal && actionPayload.proposalToken) {
           const completedMessages = [...nextMessages, {
@@ -563,13 +563,16 @@ export default function VeraView() {
           await saveConversation(completedMessages, conversationId);
           return;
         }
-        const unsupportedMessages = [...nextMessages, {
-          role: "model" as const,
-          content: actionPayload.reply || actionPayload.message || "Todavía no pude identificar una operación compatible. Podés pedirme que registre movimientos, gestione objetivos, organice eventos o administre tu lista de Plan ahorro. No se modificó ningún dato.",
-        }];
-        setMessages(unsupportedMessages);
-        await saveConversation(unsupportedMessages, conversationId);
-        return;
+        if (actionPayload.intent !== "query") {
+          const unsupportedMessages = [...nextMessages, {
+            role: "model" as const,
+            content: actionPayload.reply || actionPayload.message || "Todavía no pude identificar una operación compatible. Podés pedirme que registre movimientos, gestione objetivos, organice eventos o administre tu lista de Plan ahorro. No se modificó ningún dato.",
+          }];
+          setMessages(unsupportedMessages);
+          await saveConversation(unsupportedMessages, conversationId);
+          return;
+  
+        }
       }
       const response = await fetch("/api/vera/chat", {
         method: "POST",
