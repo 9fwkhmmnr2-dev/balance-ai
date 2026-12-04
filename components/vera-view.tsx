@@ -533,7 +533,7 @@ export default function VeraView() {
     }
   }
 
-  async function sendMessage(value: string, selectedPeriod: Period = period) {
+  async function sendMessage(value: string, selectedPeriod: Period = period, modeOverride: VeraMode = selectedMode) {
     const text = value.trim();
     if (!text || sending) return;
     setError("");
@@ -544,7 +544,7 @@ export default function VeraView() {
     setSending(true);
     try {
       const accessToken = await getToken();
-      if (selectedMode === "agent") {
+      if (modeOverride === "agent") {
         const actionResponse = await fetch("/api/vera/actions", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
@@ -574,7 +574,7 @@ export default function VeraView() {
       const response = await fetch("/api/vera/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
-        body: JSON.stringify({ messages: nextMessages.slice(isPlus ? -32 : -12).filter((message, index) => index > 0 || message.role === "user").map(({ role, content }) => ({ role, content })), period: selectedPeriod, mode: selectedMode }),
+        body: JSON.stringify({ messages: nextMessages.slice(isPlus ? -32 : -12).filter((message, index) => index > 0 || message.role === "user").map(({ role, content }) => ({ role, content })), period: selectedPeriod, mode: modeOverride }),
       });
       const payload = await response.json() as { reply?: string; error?: string; usage?: { plan: "free" | "plus"; remaining: number; dailyAllowance: number; maxCredits: number; resetAt: string | null }; financialSummary?: FinancialSummary };
       if (payload.usage) setUsage(payload.usage);
@@ -775,7 +775,7 @@ export default function VeraView() {
         .vera-compose{padding:13px 15px 15px;border-top:1px solid var(--line);background:rgba(8,7,12,.45);transition:background .25s ease,box-shadow .25s ease}.vera-compose:focus-within{background:linear-gradient(110deg,rgba(36,23,56,.72),rgba(10,8,15,.72));box-shadow:inset 0 1px 0 rgba(196,181,253,.12),0 -8px 28px rgba(91,33,182,.08)}
         .vera-compose form{display:flex;align-items:flex-end;gap:8px;position:relative}
         .vera-compose-tools{position:relative;flex:0 0 auto}
-        .vera-tool-trigger,.vera-mic{display:grid;place-items:center;width:auto;min-width:44px;padding:0 12px;height:46px;flex:0 0 auto;border:1px solid rgba(196,181,253,.19);border-radius:14px;background:linear-gradient(150deg,#211a2d,#15111d);color:#d9cafa;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 5px 14px rgba(0,0,0,.16);transition:transform .18s ease,border-color .2s ease,background .2s ease,box-shadow .2s ease}
+        .vera-tool-trigger,.vera-mic{display:grid;place-items:center;width:46px;min-width:46px;padding:0;height:46px;flex:0 0 46px;border:1px solid rgba(196,181,253,.19);border-radius:14px;background:linear-gradient(150deg,#211a2d,#15111d);color:#d9cafa;font-size:24px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 5px 14px rgba(0,0,0,.16);transition:transform .18s ease,border-color .2s ease,background .2s ease,box-shadow .2s ease}.vera-mic svg{display:block;width:25px;height:25px;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;fill:none}
         .vera-tool-trigger:hover,.vera-mic:hover{transform:translateY(-2px);border-color:rgba(196,181,253,.52);box-shadow:0 7px 18px rgba(91,33,182,.2)}
         .vera-tool-trigger:active,.vera-mic:active{transform:scale(.95)}
         .vera-action-backdrop{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;padding:16px;background:rgba(3,3,6,.76);backdrop-filter:blur(9px);animation:vera-message-in .18s ease both}
@@ -1059,19 +1059,21 @@ export default function VeraView() {
             }} />
             <form onSubmit={handleSubmit}>
               <div className="vera-compose-tools">
-                <button className="vera-tool-trigger" type="button" aria-label="Más opciones" aria-expanded={showTools} onClick={() => setShowTools((current) => !current)} disabled={sending}>+</button>
+                <button className="vera-tool-trigger" type="button" aria-label="Más opciones" aria-expanded={showTools} onClick={() => setShowTools((current) => !current)} disabled={sending}><span aria-hidden="true">+</span></button>
                 {showTools && <div className="vera-tools-menu" role="group" aria-label={`Opciones de ${selectedMode}`}>
                   <button className="vera-tools-close" type="button" aria-label="Cerrar opciones" onClick={() => setShowTools(false)}>×</button>
-                  <strong className="vera-tools-title">{selectedMode === "copilot" ? "COPILOT · ANÁLISIS" : selectedMode === "planner" ? "PLANNER · PLANIFICACIÓN" : "AGENT · ACCIÓN"}</strong>
-                  {!isPlus ? <div className="vera-tools-locked">Copilot, Planner y Agent forman parte de VERA PLUS.</div> : <>
-                    <section className="vera-capability-intro"><strong>{veraCapabilities[selectedMode].title}</strong><p>{veraCapabilities[selectedMode].description}</p></section>
-                    {selectedMode === "agent" ? <section className="vera-capability-intro vera-agent-coming-soon"><strong>Próximamente</strong><p>Podés pedirme que prepare una acción concreta sobre tus movimientos, objetivos, organizador o Plan ahorro. Siempre vas a revisar y aprobar los cambios antes de guardarlos.</p></section> : <><span className="vera-tools-title">EJEMPLOS DE LO QUE PODÉS PEDIR</span><div className="vera-capability-examples">{veraCapabilities[selectedMode].examples.map((example) => <button className="vera-capability-example" type="button" key={example} onClick={() => { setShowTools(false); void sendMessage(example); }}>{example}</button>)}</div></>}
+                  <strong className="vera-tools-title">HERRAMIENTAS GENERALES</strong>
+                  {!isPlus ? <div className="vera-tools-locked">Las herramientas avanzadas de VERA forman parte de FINANCE PLUS.</div> : <>
                     <button className="vera-tools-action gold" type="button" onClick={() => { setShowTools(false); attachmentRef.current?.click(); }}><span className="vera-tool-icon" aria-hidden="true">▧</span><span>Analizar imagen o documento</span></button>
+                    <button className="vera-tools-action" type="button" onClick={() => { setShowTools(false); void sendMessage("Prepará mi cierre de mes con los movimientos reales registrados. Resumí ingresos, gastos, balance por moneda, categorías principales, variaciones relevantes y pendientes. No modifiques ningún dato.", period, "copilot"); }}><span className="vera-tool-icon" aria-hidden="true">▤</span><span>Cierre de mes</span></button>
+                    <div className="vera-tools-group-title">HERRAMIENTAS DEL MODO ACTUAL</div>
+                    <section className="vera-capability-intro"><strong>{veraCapabilities[selectedMode].title}</strong><p>{veraCapabilities[selectedMode].description}</p></section>
+                    {selectedMode !== "agent" && <><span className="vera-tools-title">EJEMPLOS DE LO QUE PODÉS PEDIR</span><div className="vera-capability-examples">{veraCapabilities[selectedMode].examples.map((example) => <button className="vera-capability-example" type="button" key={example} onClick={() => { setShowTools(false); void sendMessage(example); }}>{example}</button>)}</div></>}
                   </>}
                 </div>}
               </div>
               <textarea ref={composeRef} className="vera-input" rows={1} value={draft} onChange={(event) => handleDraftChange(event.target.value)} placeholder="Escribile a VERA…" aria-label="Mensaje para VERA" maxLength={3000} disabled={sending} />
-              <button className={`vera-mic${listening ? " is-listening" : ""}`} type="button" onClick={toggleDictation} aria-label={listening ? "Detener dictado" : "Dictar mensaje"} aria-pressed={listening} disabled={sending}>{listening ? "◉" : "⌁"}</button>
+              <button className={`vera-mic${listening ? " is-listening" : ""}`} type="button" onClick={toggleDictation} aria-label={listening ? "Detener dictado" : "Dictar mensaje"} aria-pressed={listening} disabled={sending}>{listening ? <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2" /></svg> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.2 2.8 5.8 13h5.1l-.8 8.2L18.2 11h-5.1l.1-8.2Z" /></svg>}</button>
               <button className={`vera-send${draft.trim() ? " ready" : ""}`} type="submit" aria-label="Enviar mensaje" disabled={sending || !draft.trim()}><span className="vera-send-arrow">↑</span></button>
             </form>
             {listening && <p className="vera-listening-label" role="status">Escuchando… hablá con claridad. Tocá el micrófono para terminar.</p>}
