@@ -61,6 +61,19 @@ function parseDate(text: string) {
   }
   return null;
 }
+function parseRelativeGoalDate(text: string) {
+  const match=text.match(/\b(?:dentro de|en)\s+(un|una|1|dos|2|tres|3|cuatro|4|cinco|5|seis|6|siete|7|ocho|8|nueve|9|diez|10|once|11|doce|12)\s+mes(?:es)?\b/i);
+  if(!match) return null;
+  const monthWords: Record<string,number>={un:1,una:1,uno:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho:8,nueve:9,diez:10,once:11,doce:12};
+  const months=Number(match[1])||monthWords[match[1].toLocaleLowerCase("es")];
+  if(!months) return null;
+  const [year,month,day]=argentinaToday().split("-").map(Number);
+  const targetMonth=month-1+months;
+  const targetYear=year+Math.floor(targetMonth/12);
+  const normalizedMonth=targetMonth%12;
+  const lastDay=new Date(Date.UTC(targetYear,normalizedMonth+1,0)).getUTCDate();
+  return String(targetYear)+"-"+String(normalizedMonth+1).padStart(2,"0")+"-"+String(Math.min(day,lastDay)).padStart(2,"0");
+}
 function validDate(s: string | null): s is string {
   if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(s + "T00:00:00Z");
@@ -256,9 +269,10 @@ export async function POST(request:Request) {
       }
       if(!proposal && /\b(objetivo|meta)\b/i.test(lower) && /\b(cre[aá]|abr[ií]|arm[aá]|nuevo|nueva)\b/i.test(lower)) {
         const amount=extractAmount(text);
-        const titleMatch=text.match(/\b(?:objetivo|meta)\s+(?:de\s+)?["“]?(.+?)["”]?(?=\s+(?:de|por|con|para)\s+\$?\s*\d|$)/i);
-        const title=(titleMatch?.[1]||"").replace(/[.,;!?]+$/,"").trim().slice(0,80);
-        if(amount && title) proposal={action:"goal.create",title,targetAmount:amount,currency:currencyOf(text),targetDate:parseDate(text)};
+        const namedTitle=text.match(/\b(?:objetivo|meta)\s+(?:llamado|llamada|denominado|denominada|de nombre)\s+["“]?([^"”,.;]+)["”]?/i);
+        const simpleTitle=text.match(/\b(?:objetivo|meta)\s+(?:de\s+)?["“]?([^,.;]+?)["”]?(?=\s+(?:con|por|para)\b|$)/i);
+        const title=(namedTitle?.[1]||simpleTitle?.[1]||"").replace(/[.,;!?]+$/,"").trim().slice(0,80);
+        if(amount && title) proposal={action:"goal.create",title,targetAmount:amount,currency:currencyOf(text),targetDate:parseDate(text)||parseRelativeGoalDate(text)};
       }
       if(!proposal && /\b(aport[aá]|sum[aá]|agreg[aá]|deposit[aá])\b/i.test(lower) && /\b(objetivo|meta)\b/i.test(lower)) {
         const amount=extractAmount(text);
