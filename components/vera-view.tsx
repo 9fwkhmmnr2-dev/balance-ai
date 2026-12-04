@@ -550,7 +550,7 @@ export default function VeraView() {
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
           body: JSON.stringify({ intent: "propose", text }),
         });
-        const actionPayload = await actionResponse.json() as { handled?: boolean; error?: string; message?: string; proposal?: Omit<AgentProposal, "proposalToken">; proposalToken?: string };
+        const actionPayload = await actionResponse.json() as { handled?: boolean; error?: string; message?: string; reply?: string; proposal?: Omit<AgentProposal, "proposalToken">; proposalToken?: string };
         if (!actionResponse.ok) throw new Error(actionPayload.error || "No pude preparar la acción de Agent.");
         if (actionPayload.handled && actionPayload.proposal && actionPayload.proposalToken) {
           const completedMessages = [...nextMessages, {
@@ -565,7 +565,7 @@ export default function VeraView() {
         }
         const unsupportedMessages = [...nextMessages, {
           role: "model" as const,
-          content: actionPayload.message || "Todavía no pude identificar una operación compatible. Podés pedirme que registre un movimiento, cree un objetivo, registre un aporte o agende un evento financiero. No se modificó ningún dato.",
+          content: actionPayload.reply || actionPayload.message || "Todavía no pude identificar una operación compatible. Podés pedirme que registre movimientos, gestione objetivos, organice eventos o administre tu lista de Plan ahorro. No se modificó ningún dato.",
         }];
         setMessages(unsupportedMessages);
         await saveConversation(unsupportedMessages, conversationId);
