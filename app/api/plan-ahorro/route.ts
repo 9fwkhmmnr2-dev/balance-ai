@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { getFinancePlanAccess } from "@/lib/server/gold-access";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +31,7 @@ export async function GET(request:Request) {
     const auth=await authenticate(request); if("response" in auth) return auth.response;
     const {data,error}=await auth.supabase.from("plan_ahorro_workspaces").select("*").eq("user_id",auth.userId).maybeSingle();
     if(error) throw error;
-    const {data:baskets,basketError}=await auth.supabase.from("plan_ahorro_baskets").select("id,name,currency,items,total,captured_at,created_at").eq("user_id",auth.userId).order("created_at",{ascending:false}).limit(100);
+    const {data:baskets,error:basketError}=await auth.supabase.from("plan_ahorro_baskets").select("id,name,currency,items,total,captured_at,created_at").eq("user_id",auth.userId).order("created_at",{ascending:false}).limit(100);
     if(basketError) throw basketError;
     return NextResponse.json({workspace:data??null,baskets:baskets??[]});
   } catch(error) {
