@@ -156,7 +156,7 @@ export async function POST(request:Request) {
         const {data:baskets,error:basketError}=await supabase.from("plan_ahorro_baskets").select("name,currency,items,total,created_at").eq("user_id",userId).order("created_at",{ascending:false}).limit(20);
         if(basketError) throw basketError;
         if(!baskets?.length) return NextResponse.json({handled:false,message:"Todavía no hay canastas guardadas para comparar. Primero guardá al menos una simulación en Plan ahorro."});
-        const groups=new Map<string,typeof baskets>();
+        const groups=new Map<string,Array<{name:string;currency:string;items:any;total:any;created_at:string}>>();
         for(const basket of baskets) {
           const rows=Array.isArray(basket.items)?basket.items as Array<Record<string,unknown>>:[];
           const key=String(basket.currency)+"|"+rows.map(item=>String(item.name).toLocaleLowerCase("es")+"|"+String(item.quantity)).sort().join(";");
