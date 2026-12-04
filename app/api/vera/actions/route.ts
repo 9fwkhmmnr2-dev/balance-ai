@@ -192,7 +192,18 @@ export async function POST(request:Request) {
           }
           interpretedMovementBatch=parsedMovements;
         } else {
-          text=interpretation.actions[0]?.canonicalInstruction || text;
+          const action=interpretation.actions[0];
+          const normalized=action?.canonicalInstruction || text;
+          if(/^registrar\\s+(?:un\\s+)?(?:gasto|ingreso)\\b/i.test(normalized)) {
+            const source=action.sourceText.toLocaleLowerCase("es").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
+            const sourceIncome=/\\b(me entro|me entraron|me ingresaron|cobre|recibi|me pagaron|ingreso|ingresaron|cobro)\\b/i.test(source);
+            const sourceExpense=/\\b(gaste|pague|compre|abone|consumi|pago|gasto)\\b/i.test(source);
+            const normalizedIncome=/^registrar\\s+(?:un\\s+)?ingreso\\b/i.test(normalized);
+            if((sourceIncome && !normalizedIncome) || (sourceExpense && normalizedIncome) || (!sourceIncome && !sourceExpense)) {
+              return NextResponse.json({handled:false,needsClarification:true,message:"Quiero confirmar si esta operación es un ingreso o un gasto para conservar exactamente lo que dijiste. No preparé ni guardé nada."});
+            }
+          }
+          text=normalized;
         }
       }
       let proposal:Proposal|null=null;
@@ -404,6 +415,18 @@ export async function POST(request:Request) {
       if(typeof body.proposalToken!=="string") return NextResponse.json({error:"La aprobación no es válida."},{status:400});
       const p=verifyToken(body.proposalToken,userId);
       if(!p) return NextResponse.json({error:"La propuesta venció o ya no es válida. Volvé a prepararla."},{status:409});
+      if(p.action==="movement.batch.create") {
+        const workspaceId=await personalWorkspace(supabase,userId);
+        const rows=p.movements.map(movement=>({user_id:userId,workspace_id:workspaceId,description:movement.description,type:movement.type,amount:movement.amount,currency:movement.currency,category:movement.category,movement_date:movement.date,account_id:movement.accountId,is_automatic:false}));
+        for(const movement of p.movements) {
+          const {data:duplicate,error:dupError}=await supabase.from("movements").select("id").eq("user_id",userId).eq("workspace_id",workspaceId).eq("description",movement.description).eq("type",movement.type).eq("amount",movement.amount).eq("currency",movement.currency).eq("movement_date",movement.date).gte("created_at",new Date(Date.now()-15*60_000).toISOString()).limit(1).maybeSingle();
+          if(dupError) throw dupError;
+          if(duplicate) return NextResponse.json({error:`El movimiento «${movement.description}» parece estar registrado. Revisá Movimientos antes de aprobar el conjunto.`},{status:409});
+        }
+        const {data,error}=await supabase.from("movements").insert(rows).select("id");
+        if(error) throw error;
+        return NextResponse.json({success:true,action:p.action,entityId:data?.[0]?.id,createdCount:data?.length??0},{status:201});
+      }
       if(p.action==="movement.create") {
         const workspaceId=await personalWorkspace(supabase,userId);
         const {data:duplicate,error:dupError}=await supabase.from("movements").select("id").eq("user_id",userId).eq("workspace_id",workspaceId).eq("description",p.description).eq("type",p.type).eq("amount",p.amount).eq("currency",p.currency).eq("movement_date",p.date).gte("created_at",new Date(Date.now()-15*60_000).toISOString()).limit(1).maybeSingle();
