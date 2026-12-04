@@ -7,195 +7,201 @@ import { checkVeraAiEligibility } from "@/lib/server/vera-ai-eligibility";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-type MovementProposal = {
-  action: "movement.create";
-  description: string;
-  type: "income" | "expense";
-  amount: number;
-  currency: string;
-  category: string;
-  movementDate: string;
-};
+type MovementCreate = { action: "movement.create"; description: string; type: "income" | "expense"; amount: number; currency: string; category: string; date: string };
+type GoalCreate = { action: "goal.create"; title: string; targetAmount: number; currency: string; targetDate: string | null };
+type GoalContribution = { action: "goal.contribution"; goalId: string; goalTitle: string; amount: number; currency: string; date: string; note: string };
+type OrganizerEvent = { action: "organizer.event.create"; title: string; eventType: "income" | "expense"; amount: number; currency: string; category: string; date: string; notes: string };
+type Proposal = MovementCreate | GoalCreate | GoalContribution | OrganizerEvent;
 
-function todayInArgentina() {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Argentina/Buenos_Aires",
-    year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(new Date());
-  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
-  return `${values.year}-${values.month}-${values.day}`;
+function argentinaToday() {
+  const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+  const v = Object.fromEntries(p.map(x => [x.type, x.value]));
+  return `${v.year}-${v.month}-${v.day}`;
 }
-
 function parseAmount(raw: string) {
-  const normalized = raw.replace(/\s/g, "");
-  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(normalized)) {
-    return Number(normalized.replace(/\./g, "").replace(",", "."));
-  }
-  if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(normalized)) {
-    return Number(normalized.replace(/,/g, ""));
-  }
-  return Number(normalized.replace(",", "."));
+  const n = raw.replace(/\s/g, "");
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(n)) return Number(n.replace(/\./g, "").replace(",", "."));
+  if (/^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(n)) return Number(n.replace(/,/g, ""));
+  return Number(n.replace(",", "."));
 }
-
-function inferCategory(description: string) {
-  const value = description.toLocaleLowerCase("es");
-  if (/chupet[ií]n|comida|almuerzo|cena|desayuno|super|kiosco|pan|caf[eé]/.test(value)) return "Alimentación";
-  if (/taxi|uber|colectivo|tren|subte|nafta|combustible/.test(value)) return "Transporte";
-  if (/luz|gas|agua|internet|tel[eé]fono/.test(value)) return "Servicios";
-  if (/farmacia|m[eé]dico|salud/.test(value)) return "Salud";
-  if (/alquiler|expensas/.test(value)) return "Vivienda";
+function extractAmount(text: string) {
+  const m = text.match(/(?:\$\s*|usd\s*|ars\s*)?(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?|\d+)(?:\s*(?:ars|usd|eur|pesos?|d[oó]lares?))?/i);
+  if (!m) return null;
+  const amount = parseAmount(m[1]);
+  return Number.isFinite(amount) && amount > 0 && amount <= 999999999999 ? amount : null;
+}
+function currencyOf(text: string) {
+  const m = text.match(/\b(usd|us\$|d[oó]lares?|eur|ars|pesos?)\b/i);
+  if (!m) return "ARS";
+  return /usd|us\$|d[oó]lares?/i.test(m[1]) ? "USD" : /eur/i.test(m[1]) ? "EUR" : "ARS";
+}
+function categoryOf(text: string) {
+  const s = text.toLocaleLowerCase("es");
+  if (/comida|almuerzo|cena|super|kiosco|pan|cafe/.test(s)) return "Alimentación";
+  if (/taxi|uber|colectivo|tren|subte|nafta|transporte/.test(s)) return "Transporte";
+  if (/luz|gas|agua|internet|telefono/.test(s)) return "Servicios";
+  if (/farmacia|medic|salud/.test(s)) return "Salud";
+  if (/alquiler|expensas/.test(s)) return "Vivienda";
   return "Otros";
 }
-
-function parseMovement(text: string): MovementProposal | null {
-  const normalized = text.trim();
-  if (!/\b(agreg[aá]|carg[aá]|registr[aá]|anot[aá]|sum[aá]|guard[aá]|cre[aá])\b/i.test(normalized) &&
-      !/\b(gast[eé]|pagu[eé]|compr[eé]|cobr[eé]|recib[ií]|ingres[eé])\b/i.test(normalized)) return null;
-  const match = normalized.match(/(?:\$\s*|usd\s*|ars\s*)?(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?|\d+)(?:\s*(?:ars|usd|eur|pesos?|d[oó]lares?))?/i);
-  if (!match?.[1]) return null;
-  const amount = parseAmount(match[1]);
-  if (!Number.isFinite(amount) || amount <= 0 || amount > 999999999999) return null;
-
-  const lower = normalized.toLocaleLowerCase("es");
-  const type: "income" | "expense" = /\b(cobr[eé]|recib[ií]|ingres[eé]|me pagaron|sueldo|ingreso)\b/i.test(lower) ? "income" : "expense";
-  const currencyMatch = normalized.match(/\b(usd|us\$|d[oó]lares?|eur|ars|pesos?)\b/i);
-  const currency = currencyMatch
-    ? (/usd|us\$|d[oó]lares?/i.test(currencyMatch[1]) ? "USD" : /eur/i.test(currencyMatch[1]) ? "EUR" : "ARS")
-    : "ARS";
-  const amountEnd = (match.index ?? 0) + match[0].length;
-  const afterAmount = normalized.slice(amountEnd);
-  const conceptMatch = afterAmount.match(/\b(?:en|por|de)\s+(?:un|una|el|la)?\s*([a-záéíóúñ][a-záéíóúñ0-9 -]{1,55}?)(?=[.,;!?]|\s+(?:y|con|para|a)\b|$)/i);
-  const beforeAmount = normalized.slice(0, match.index ?? 0)
-    .replace(/\b(acabo de|recién|hoy|ayer|gast[eé]|pagu[eé]|compr[eé]|cobr[eé]|recib[ií]|ingres[eé]|agreg[aá]lo|agreg[aá]|carg[aá]|registr[aá]|anot[aá]|guard[aá])\b/gi, " ");
-  const description = (conceptMatch?.[1] || beforeAmount)
-    .replace(/\b(un|una|el|la|a|movimientos?|movimiento)\b/gi, " ")
-    .replace(/[.,;:!?]/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
-  if (!description) return null;
-  return {
-    action: "movement.create",
-    description: description.charAt(0).toLocaleUpperCase("es") + description.slice(1),
-    type, amount, currency, category: inferCategory(description), movementDate: todayInArgentina(),
-  };
+function parseDate(text: string) {
+  const iso = text.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+  if (iso) return iso[1];
+  const short = text.match(/\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\b/);
+  if (short) {
+    const year = short[3] ? (short[3].length === 2 ? "20" + short[3] : short[3]) : argentinaToday().slice(0,4);
+    return `${year}-${short[2].padStart(2,"0")}-${short[1].padStart(2,"0")}`;
+  }
+  return null;
 }
-
-function signingSecret() {
-  return process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_JWT_SECRET || process.env.GEMINI_API_KEY || "";
+function validDate(s: string | null): s is string {
+  if (!s || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(s + "T00:00:00Z");
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10) === s;
 }
-
-function sign(value: string) {
-  return createHmac("sha256", signingSecret()).update(value).digest("base64url");
+function parseMovement(text: string): MovementCreate | null {
+  if (!/\b(agreg[aá]|carg[aá]|registr[aá]|anot[aá]|sum[aá]|guard[aá]|cre[aá]|gast[eé]|pagu[eé]|compr[eé]|cobr[eé]|recib[ií]|ingres[eé])\b/i.test(text)) return null;
+  const amount = extractAmount(text);
+  if (!amount) return null;
+  const type = /\b(cobr[eé]|recib[ií]|ingres[eé]|me pagaron|sueldo|ingreso)\b/i.test(text) ? "income" : "expense";
+  const after = text.replace(/\b(agreg[aá]|carg[aá]|registr[aá]|anot[aá]|gast[eé]|pagu[eé]|compr[eé]|cobr[eé]|recib[ií]|ingres[eé]|hoy|ayer|acabo de|reci[eé]n)\b/gi, " ");
+  const amountMatch = after.match(/(?:\$\s*|usd\s*|ars\s*)?(\d{1,3}(?:[.,]\d{3})*(?:[.,]\d{1,2})?|\d+)(?:\s*(?:ars|usd|eur|pesos?|d[oó]lares?))?/i);
+  const before = amountMatch ? after.slice(0, amountMatch.index) : after;
+  const afterAmount = amountMatch ? after.slice((amountMatch.index ?? 0) + amountMatch[0].length) : "";
+  const desc = (afterAmount.match(/\b(?:en|por|de)\s+(?:un|una|el|la)?\s*([a-záéíóúñ][a-záéíóúñ0-9 -]{1,55}?)(?=[.,;!?]|\s+(?:y|con|para)\b|$)/i)?.[1] || before)
+    .replace(/\b(un|una|el|la|movimiento|movimientos)\b/gi," ").replace(/[.,;:!?]/g," ").replace(/\s+/g," ").trim().slice(0,120);
+  if (!desc) return null;
+  return { action:"movement.create", description:desc.charAt(0).toLocaleUpperCase("es")+desc.slice(1), type, amount, currency:currencyOf(text), category:categoryOf(desc), date:parseDate(text) || argentinaToday() };
 }
-
-function issueToken(proposal: MovementProposal, userId: string) {
-  const payload = Buffer.from(JSON.stringify({ ...proposal, userId, expiresAt: Date.now() + 15 * 60 * 1000, nonce: crypto.randomUUID() })).toString("base64url");
-  return payload + "." + sign(payload);
+function signingSecret() { return process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_JWT_SECRET || process.env.GEMINI_API_KEY || ""; }
+function sign(v: string) { return createHmac("sha256", signingSecret()).update(v).digest("base64url"); }
+function issueToken(proposal: Proposal, userId: string) {
+  const payload = Buffer.from(JSON.stringify({ proposal, userId, expiresAt:Date.now()+15*60_000, nonce:crypto.randomUUID() })).toString("base64url");
+  return payload+"."+sign(payload);
 }
-
-function verifyToken(token: string, userId: string): MovementProposal | null {
+function verifyToken(token: string, userId: string): Proposal | null {
   const [payload, signature] = token.split(".");
   if (!payload || !signature || !signingSecret()) return null;
-  const expected = Buffer.from(sign(payload));
-  const received = Buffer.from(signature);
-  if (expected.length !== received.length || !timingSafeEqual(expected, received)) return null;
+  const expected=Buffer.from(sign(payload)), received=Buffer.from(signature);
+  if(expected.length!==received.length || !timingSafeEqual(expected,received)) return null;
   try {
-    const decoded = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as MovementProposal & { userId: string; expiresAt: number };
-    if (decoded.userId !== userId || decoded.expiresAt < Date.now() || decoded.action !== "movement.create" ||
-        !Number.isFinite(decoded.amount) || decoded.amount <= 0 ||
-        !["ARS", "USD", "EUR"].includes(decoded.currency) ||
-        !["income", "expense"].includes(decoded.type) ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(decoded.movementDate) ||
-        !decoded.description || decoded.description.length > 120) return null;
-    return {
-      action: decoded.action, description: decoded.description, type: decoded.type,
-      amount: decoded.amount, currency: decoded.currency, category: decoded.category,
-      movementDate: decoded.movementDate,
-    };
-  } catch {
+    const data=JSON.parse(Buffer.from(payload,"base64url").toString("utf8")) as {proposal:Proposal;userId:string;expiresAt:number};
+    if(data.userId!==userId || data.expiresAt<Date.now() || !data.proposal || typeof data.proposal!=="object") return null;
+    const p=data.proposal;
+    if(p.action==="movement.create") return p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) && !!p.description ? p : null;
+    if(p.action==="goal.create") return p.targetAmount>0 && ["ARS","USD","EUR"].includes(p.currency) && p.title.trim().length>0 && (p.targetDate===null || validDate(p.targetDate)) ? p : null;
+    if(p.action==="goal.contribution") return /^[0-9a-f-]{36}$/i.test(p.goalId) && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
+    if(p.action==="organizer.event.create") return p.title.trim().length>0 && p.title.length<=120 && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
     return null;
-  }
+  } catch { return null; }
 }
-
 async function authenticate(request: Request) {
-  const authorization = request.headers.get("authorization") || "";
-  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
-  if (!token) return { response: NextResponse.json({ error: "Tu sesión no está disponible." }, { status: 401 }) };
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) return { response: NextResponse.json({ error: "El servicio financiero no está configurado." }, { status: 503 }) };
-  const supabase = createClient(url, key, {
-    global: { headers: { Authorization: `Bearer ${token}` } },
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-  });
-  const { data, error } = await supabase.auth.getUser(token);
-  if (error || !data.user) return { response: NextResponse.json({ error: "Tu sesión venció. Volvé a iniciar sesión." }, { status: 401 }) };
-  const eligibility = await checkVeraAiEligibility(supabase, data.user.id);
-  if (!eligibility.allowed) return { response: NextResponse.json({ error: eligibility.error }, { status: eligibility.status }) };
-  const access = await getFinancePlanAccess(supabase, data.user.id);
-  if (!access.isPlus) return { response: NextResponse.json({ error: "Agent forma parte de FINANCE PLUS." }, { status: 403 }) };
-  return { supabase, userId: data.user.id };
+  const authorization=request.headers.get("authorization")||"", token=authorization.startsWith("Bearer ")?authorization.slice(7):"";
+  if(!token) return {response:NextResponse.json({error:"Tu sesión no está disponible."},{status:401})};
+  const url=process.env.NEXT_PUBLIC_SUPABASE_URL, key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if(!url||!key) return {response:NextResponse.json({error:"El servicio financiero no está configurado."},{status:503})};
+  const supabase=createClient(url,key,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+  const {data,error}=await supabase.auth.getUser(token);
+  if(error||!data.user) return {response:NextResponse.json({error:"Tu sesión venció. Volvé a iniciar sesión."},{status:401})};
+  const eligibility=await checkVeraAiEligibility(supabase,data.user.id);
+  if(!eligibility.allowed) return {response:NextResponse.json({error:eligibility.error},{status:eligibility.status})};
+  const access=await getFinancePlanAccess(supabase,data.user.id);
+  if(!access.isPlus) return {response:NextResponse.json({error:"Agent forma parte de FINANCE PLUS."},{status:403})};
+  return {supabase,userId:data.user.id};
+}
+async function personalWorkspace(supabase:any,userId:string) {
+  const {data,error}=await supabase.from("finance_organizer_workspaces").select("id").eq("user_id",userId).eq("workspace_type","personal").maybeSingle();
+  if(error) throw error;
+  if(data) return data.id as string;
+  const created=await supabase.from("finance_organizer_workspaces").insert({user_id:userId,name:"Personal",workspace_type:"personal",is_default:true}).select("id").single();
+  if(created.error) throw created.error;
+  return created.data.id as string;
 }
 
-export async function POST(request: Request) {
+export async function POST(request:Request) {
   try {
-    const auth = await authenticate(request);
-    if ("response" in auth) return auth.response;
-    const { supabase, userId } = auth;
-    const body = await request.json() as { intent?: unknown; text?: unknown; proposalToken?: unknown };
-    if (body.intent === "propose") {
-      if (typeof body.text !== "string" || body.text.trim().length < 4 || body.text.length > 2000) {
-        return NextResponse.json({ error: "La instrucción no es válida." }, { status: 400 });
+    const auth=await authenticate(request);
+    if("response" in auth) return auth.response;
+    const {supabase,userId}=auth;
+    const body=await request.json() as {intent?:unknown;text?:unknown;proposalToken?:unknown};
+    if(body.intent==="propose") {
+      if(typeof body.text!=="string" || body.text.trim().length<4 || body.text.length>2000) return NextResponse.json({error:"La instrucción no es válida."},{status:400});
+      const text=body.text.trim();
+      let proposal:Proposal|null=null;
+      const lower=text.toLocaleLowerCase("es");
+      if(/\b(objetivo|meta)\b/i.test(lower) && /\b(cre[aá]|abr[ií]|arm[aá]|nuevo|nueva)\b/i.test(lower)) {
+        const amount=extractAmount(text);
+        const titleMatch=text.match(/\b(?:objetivo|meta)\s+(?:de\s+)?["“]?(.+?)["”]?(?=\s+(?:de|por|con|para)\s+\$?\s*\d|$)/i);
+        const title=(titleMatch?.[1]||"").replace(/[.,;!?]+$/,"").trim().slice(0,80);
+        if(amount && title) proposal={action:"goal.create",title,targetAmount:amount,currency:currencyOf(text),targetDate:parseDate(text)};
       }
-      const proposal = parseMovement(body.text);
-      if (!proposal) return NextResponse.json({ handled: false });
-      if (!signingSecret()) return NextResponse.json({ error: "No está configurada la firma segura de acciones de Agent." }, { status: 503 });
-      return NextResponse.json({
-        handled: true,
-        proposal: {
-          ...proposal,
-          currencyWasInferred: !/\b(usd|us\$|d[oó]lares?|eur|ars|pesos?)\b/i.test(body.text),
-        },
-        proposalToken: issueToken(proposal, userId),
-      });
-    }
-    if (body.intent === "execute") {
-      if (typeof body.proposalToken !== "string") return NextResponse.json({ error: "La aprobación no es válida." }, { status: 400 });
-      const proposal = verifyToken(body.proposalToken, userId);
-      if (!proposal) return NextResponse.json({ error: "La propuesta venció o ya no es válida. Volvé a prepararla." }, { status: 409 });
-
-      let { data: workspace, error: workspaceError } = await supabase
-        .from("finance_organizer_workspaces").select("id")
-        .eq("user_id", userId).eq("workspace_type", "personal").maybeSingle();
-      if (workspaceError) throw workspaceError;
-      if (!workspace) {
-        const created = await supabase.from("finance_organizer_workspaces")
-          .insert({ user_id: userId, name: "Personal", workspace_type: "personal", is_default: true })
-          .select("id").single();
-        if (created.error) throw created.error;
-        workspace = created.data;
+      if(!proposal && /\b(aport[aá]|sum[aá]|agreg[aá]|deposit[aá])\b/i.test(lower) && /\b(objetivo|meta)\b/i.test(lower)) {
+        const amount=extractAmount(text);
+        const name=text.match(/\b(?:objetivo|meta)\s+(?:de\s+)?["“]?(.+?)["”]?(?=\s+(?:con|por|de)\s+\$?\s*\d|$)/i)?.[1]?.trim();
+        if(amount && name) {
+          const {data:goal,error}=await supabase.from("financial_goals").select("id,title,currency").eq("user_id",userId).ilike("title",name).limit(2);
+          if(error) throw error;
+          if(goal?.length===1) proposal={action:"goal.contribution",goalId:goal[0].id,goalTitle:goal[0].title,amount,currency:goal[0].currency,date:parseDate(text)||argentinaToday(),note:"Aporte registrado por VERA Agent"};
+          else if(goal?.length>1) return NextResponse.json({handled:false,needsClarification:true,message:"Encontré más de un objetivo con ese nombre. Indicá el nombre completo para elegir el correcto."});
+        }
       }
-
-      const duplicateWindow = new Date(Date.now() - 15 * 60_000).toISOString();
-      const { data: duplicate, error: duplicateError } = await supabase.from("movements")
-        .select("id").eq("user_id", userId).eq("workspace_id", workspace.id)
-        .eq("description", proposal.description).eq("type", proposal.type)
-        .eq("amount", proposal.amount).eq("currency", proposal.currency)
-        .eq("movement_date", proposal.movementDate).gte("created_at", duplicateWindow).limit(1).maybeSingle();
-      if (duplicateError) throw duplicateError;
-      if (duplicate) return NextResponse.json({ error: "Parece que este movimiento ya se registró. Revisá Movimientos antes de volver a intentarlo." }, { status: 409 });
-
-      const { data: movement, error } = await supabase.from("movements").insert({
-        user_id: userId, workspace_id: workspace.id,
-        description: proposal.description, type: proposal.type, amount: proposal.amount,
-        currency: proposal.currency, category: proposal.category, movement_date: proposal.movementDate,
-        account_id: null, is_automatic: false,
-      }).select("id, description, type, amount, currency, category, movement_date").single();
-      if (error) throw error;
-      return NextResponse.json({ success: true, movement }, { status: 201 });
+      if(!proposal && /\b(record[aá]me|agend[aá]|program[aá]|anot[aá]me|cre[aá] (?:un )?(?:evento|recordatorio))\b/i.test(lower)) {
+        const amount=extractAmount(text), date=parseDate(text);
+        const title=text.replace(/\b(record[aá]me|agend[aá]|program[aá]|anot[aá]me|cre[aá] (?:un )?(?:evento|recordatorio)|el|para|por|de)\b/gi," ").replace(/\b\d{4}-\d{2}-\d{2}\b/g," ").replace(/\$?\s*\d[\d.,]*/g," ").replace(/\b(ars|usd|eur|pesos?)\b/gi," ").replace(/\s+/g," ").trim().slice(0,120);
+        if(amount && date && title) proposal={action:"organizer.event.create",title,eventType:/\b(cobrar|ingreso|recibir|sueldo)\b/i.test(lower)?"income":"expense",amount,currency:currencyOf(text),category:categoryOf(title),date,notes:"Creado por VERA Agent"};
+      }
+      if(!proposal) proposal=parseMovement(text);
+      if(!proposal) return NextResponse.json({handled:false});
+      if(!signingSecret()) return NextResponse.json({error:"No está configurada la firma segura de acciones de Agent."},{status:503});
+      const label=proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":"Crear evento en Organizador";
+      const fields=proposal.action==="movement.create"
+        ? [{label:"Concepto",value:proposal.description},{label:"Tipo",value:proposal.type==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Categoría",value:proposal.category},{label:"Fecha",value:proposal.date}]
+        : proposal.action==="goal.create"
+        ? [{label:"Objetivo",value:proposal.title},{label:"Meta",value:`${proposal.targetAmount} ${proposal.currency}`},{label:"Fecha objetivo",value:proposal.targetDate||"Sin fecha"}]
+        : proposal.action==="goal.contribution"
+        ? [{label:"Objetivo",value:proposal.goalTitle},{label:"Aporte",value:`${proposal.amount} ${proposal.currency}`},{label:"Fecha",value:proposal.date}]
+        : [{label:"Evento",value:proposal.title},{label:"Tipo",value:proposal.eventType==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Fecha",value:proposal.date}];
+      return NextResponse.json({handled:true,proposal:{action:proposal.action,label,fields},proposalToken:issueToken(proposal,userId)});
     }
-    return NextResponse.json({ error: "La operación solicitada no está disponible." }, { status: 400 });
-  } catch (error) {
-    const detail = error as { code?: string; message?: string };
-    console.error("[VERA_AGENT_ACTION]", { code: detail.code ?? null, message: detail.message ?? "Unknown error" });
-    return NextResponse.json({ error: "No pude completar la operación. No se confirmó ningún cambio." }, { status: 500 });
+    if(body.intent==="execute") {
+      if(typeof body.proposalToken!=="string") return NextResponse.json({error:"La aprobación no es válida."},{status:400});
+      const p=verifyToken(body.proposalToken,userId);
+      if(!p) return NextResponse.json({error:"La propuesta venció o ya no es válida. Volvé a prepararla."},{status:409});
+      if(p.action==="movement.create") {
+        const workspaceId=await personalWorkspace(supabase,userId);
+        const {data:duplicate,error:dupError}=await supabase.from("movements").select("id").eq("user_id",userId).eq("workspace_id",workspaceId).eq("description",p.description).eq("type",p.type).eq("amount",p.amount).eq("currency",p.currency).eq("movement_date",p.date).gte("created_at",new Date(Date.now()-15*60_000).toISOString()).limit(1).maybeSingle();
+        if(dupError) throw dupError;
+        if(duplicate) return NextResponse.json({error:"Este movimiento parece haberse registrado hace unos minutos. Revisá Movimientos antes de repetirlo."},{status:409});
+        const {data,error}=await supabase.from("movements").insert({user_id:userId,workspace_id:workspaceId,description:p.description,type:p.type,amount:p.amount,currency:p.currency,category:p.category,movement_date:p.date,account_id:null,is_automatic:false}).select("id").single();
+        if(error) throw error;
+        return NextResponse.json({success:true,action:p.action,entityId:data.id},{status:201});
+      }
+      if(p.action==="goal.create") {
+        const {data,error}=await supabase.from("financial_goals").insert({user_id:userId,title:p.title,target_amount:p.targetAmount,currency:p.currency,target_date:p.targetDate,status:"active"}).select("id,title").single();
+        if(error) throw error;
+        return NextResponse.json({success:true,action:p.action,entityId:data.id,entity:data},{status:201});
+      }
+      if(p.action==="goal.contribution") {
+        const {data:goal,error:goalError}=await supabase.from("financial_goals").select("id,title,currency").eq("id",p.goalId).eq("user_id",userId).maybeSingle();
+        if(goalError) throw goalError;
+        if(!goal) return NextResponse.json({error:"El objetivo ya no está disponible."},{status:404});
+        if(goal.currency!==p.currency) return NextResponse.json({error:"La moneda del aporte debe coincidir con la del objetivo. No se aplicó ninguna conversión."},{status:409});
+        const now=new Date().toISOString();
+        const {data,error}=await supabase.from("financial_goal_movements").insert({goal_id:p.goalId,user_id:userId,type:"income",amount:p.amount,currency:p.currency,goal_amount:p.amount,exchange_rate:1,rate_source:"same_currency",rate_at:now,category:"Aporte",description:p.note,movement_date:p.date,status:"posted",source:"manual",verification_status:"not_required"}).select("id").single();
+        if(error) throw error;
+        return NextResponse.json({success:true,action:p.action,entityId:data.id},{status:201});
+      }
+      if(p.action==="organizer.event.create") {
+        const workspaceId=await personalWorkspace(supabase,userId);
+        const {data,error}=await supabase.from("finance_organizer_calendar_events").insert({user_id:userId,workspace_id:workspaceId,title:p.title,event_type:p.eventType,amount:p.amount,currency:p.currency,category:p.category,due_date:p.date,status:"pending",notes:p.notes}).select("id").single();
+        if(error) throw error;
+        return NextResponse.json({success:true,action:p.action,entityId:data.id},{status:201});
+      }
+    }
+    return NextResponse.json({error:"La operación solicitada no está disponible."},{status:400});
+  } catch(error) {
+    const detail=error as {code?:string;message?:string};
+    console.error("[VERA_AGENT_ACTION]",{code:detail.code??null,message:detail.message??"Unknown error"});
+    return NextResponse.json({error:"No pude completar la operación. No se confirmó ningún cambio."},{status:500});
   }
 }
