@@ -11,7 +11,7 @@ const VeraCore3D = dynamic(() => import("./vera-core-3d"), {
 });
 
 type FinancialSummary = { currency: string; period: Period; income: number; expenses: number; netBalance: number; movementsCount: number };
-type AgentProposal = { action: "movement.create"; description: string; type: "income" | "expense"; amount: number; currency: string; category: string; movementDate: string; currencyWasInferred?: boolean; proposalToken: string };
+type AgentProposal = { action: string; label: string; fields: Array<{ label: string; value: string }>; proposalToken: string };
 type ChatMessage = { role: "user" | "model"; content: string; financialSummary?: FinancialSummary; agentProposal?: AgentProposal; agentProposalState?: "pending" | "done" | "cancelled" };
 type Period = "daily" | "weekly" | "monthly" | "yearly";
 type Conversation = { id: string; title: string; last_message_at: string; archived_at: string | null; created_at?: string };
@@ -550,7 +550,7 @@ export default function VeraView() {
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
           body: JSON.stringify({ intent: "propose", text }),
         });
-        const actionPayload = await actionResponse.json() as { handled?: boolean; error?: string; proposal?: Omit<AgentProposal, "proposalToken">; proposalToken?: string };
+        const actionPayload = await actionResponse.json() as { handled?: boolean; error?: string; message?: string; proposal?: Omit<AgentProposal, "proposalToken">; proposalToken?: string };
         if (!actionResponse.ok) throw new Error(actionPayload.error || "No pude preparar la acción de Agent.");
         if (actionPayload.handled && actionPayload.proposal && actionPayload.proposalToken) {
           const completedMessages = [...nextMessages, {
@@ -565,7 +565,7 @@ export default function VeraView() {
         }
         const unsupportedMessages = [...nextMessages, {
           role: "model" as const,
-          content: "Estoy habilitando las acciones de Agent por etapas. Por ahora puedo preparar el alta de un ingreso o gasto en Movimientos. Todavía no ejecuté ningún cambio.",
+          content: actionPayload.message || "Todavía no pude identificar una operación compatible. Podés pedirme que registre un movimiento, cree un objetivo, registre un aporte o agende un evento financiero. No se modificó ningún dato.",
         }];
         setMessages(unsupportedMessages);
         await saveConversation(unsupportedMessages, conversationId);
@@ -606,10 +606,10 @@ export default function VeraView() {
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
         body: JSON.stringify({ intent: "execute", proposalToken: proposal.proposalToken }),
       });
-      const payload = await response.json() as { success?: boolean; error?: string; movement?: { id: string } };
-      if (!response.ok || !payload.success || !payload.movement?.id) throw new Error(payload.error || "No se pudo verificar el movimiento guardado.");
+      const payload = await response.json() as { success?: boolean; error?: string; entityId?: string; action?: string };
+      if (!response.ok || !payload.success || !payload.entityId) throw new Error(payload.error || "No se pudo verificar la operación guardada.");
       const completedMessages = messages.map((item, itemIndex) => itemIndex === index
-        ? { ...item, agentProposalState: "done" as const, content: "Movimiento guardado y verificado en Movimientos." }
+        ? { ...item, agentProposalState: "done" as const, content: "Operación guardada y verificada correctamente." }
         : item);
       setMessages(completedMessages);
       await saveConversation(completedMessages, conversationId);
@@ -1004,21 +1004,15 @@ export default function VeraView() {
             {messages.length > 0 && messages.map((message, index) => <div className={`vera-bubble ${message.role === "user" ? "user" : "model"}`} key={index}>{message.role === "model" ? <>{renderModelContent(message.content)}
                 {message.agentProposal && <section className="vera-agent-proposal" aria-label="Revisión de operación">
                   <div className="vera-agent-proposal-kicker">AGENT · REVISIÓN ANTES DE GUARDAR</div>
-                  <strong>{message.agentProposal.type === "income" ? "Registrar ingreso" : "Registrar gasto"}</strong>
-                  <div className="vera-agent-proposal-amount">{formatFinancialAmount(message.agentProposal.amount, message.agentProposal.currency)}</div>
-                  <dl>
-                    <div><dt>Concepto</dt><dd>{message.agentProposal.description}</dd></div>
-                    <div><dt>Categoría</dt><dd>{message.agentProposal.category}</dd></div>
-                    <div><dt>Fecha</dt><dd>{message.agentProposal.movementDate}</dd></div>
-                  </dl>
-                  {message.agentProposal.currencyWasInferred && <p className="vera-agent-proposal-note">Interpreté la moneda como ARS. Revisá este dato antes de aprobar.</p>}
-                  {message.agentProposalState === "done" ? <p className="vera-agent-proposal-success">Movimiento guardado y verificado en Movimientos.</p>
+                  <strong>{message.agentProposal.label}</strong>
+                  <dl>{message.agentProposal.fields.map((field) => <div key={field.label}><dt>{field.label}</dt><dd>{field.value}</dd></div>)}</dl>
+                  {message.agentProposalState === "done" ? <p className="vera-agent-proposal-success">Operación guardada y verificada correctamente.</p>
                     : message.agentProposalState === "cancelled" ? <p className="vera-agent-proposal-note">Operación cancelada. No se guardó.</p>
                     : <div className="vera-agent-proposal-actions">
                       <button type="button" disabled={agentActionBusyIndex === index} onClick={() => void approveAgentProposal(index)}>{agentActionBusyIndex === index ? "Guardando…" : "Aprobar y guardar"}</button>
                       <button type="button" disabled={agentActionBusyIndex === index} onClick={() => setMessages((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, agentProposalState: "cancelled" } : item))}>Cancelar</button>
                     </div>}
-                </section>}{message.financialSummary && (() => { const summary = message.financialSummary; const comparison = getFinancialComparison(summary); return <div className="vera-financial-card" aria-label="Comparación de ingresos y gastos del período"><div className="vera-financial-card-head"><span className="vera-financial-card-title">Tu período en cifras</span><span className="vera-financial-card-period">{periodLabels[summary.period]}</span></div><div className="vera-financial-grid"><div className="vera-financial-metric"><span>Ingresos</span><strong>{formatFinancialAmount(summary.income, summary.currency)}</strong></div><div className="vera-financial-metric"><span>Gastos</span><strong>{formatFinancialAmount(summary.expenses, summary.currency)}</strong></div><div className="vera-financial-metric net"><span>Balance neto</span><strong>{formatFinancialAmount(summary.netBalance, summary.currency)}</strong></div></div><div className="vera-financial-comparison"><div className="vera-financial-comparison-head"><strong>Ingresos vs. gastos</strong><span>{comparison.expenseRatio === null ? "Sin ingresos para comparar" : `${comparison.expenseRatio.toLocaleString("es-AR",{maximumFractionDigits:1})}% de los ingresos`}</span></div><div className="vera-financial-bar-row"><span className="vera-financial-bar-label">Ingresos</span><div className="vera-financial-track"><div className="vera-financial-fill income" style={{width:`${comparison.incomeWidth}%`}} /></div></div><div className="vera-financial-bar-row"><span className="vera-financial-bar-label">Gastos</span><div className="vera-financial-track"><div className="vera-financial-fill expenses" style={{width:`${comparison.expensesWidth}%`}} /></div></div><div className="vera-financial-insight"><strong>{comparison.outcome}.</strong> {comparison.difference > 0 ? `${summary.netBalance > 0 ? "Quedaron" : "Faltaron"} ${formatFinancialAmount(comparison.difference,summary.currency)} en el período.` : "El total de ingresos y gastos fue el mismo."}</div></div><div className="vera-financial-foot">{summary.movementsCount} movimientos registrados · {summary.currency}</div></div>; })()}</> : message.content}</div>)}
+                </section>}}{message.financialSummary && (() => { const summary = message.financialSummary; const comparison = getFinancialComparison(summary); return <div className="vera-financial-card" aria-label="Comparación de ingresos y gastos del período"><div className="vera-financial-card-head"><span className="vera-financial-card-title">Tu período en cifras</span><span className="vera-financial-card-period">{periodLabels[summary.period]}</span></div><div className="vera-financial-grid"><div className="vera-financial-metric"><span>Ingresos</span><strong>{formatFinancialAmount(summary.income, summary.currency)}</strong></div><div className="vera-financial-metric"><span>Gastos</span><strong>{formatFinancialAmount(summary.expenses, summary.currency)}</strong></div><div className="vera-financial-metric net"><span>Balance neto</span><strong>{formatFinancialAmount(summary.netBalance, summary.currency)}</strong></div></div><div className="vera-financial-comparison"><div className="vera-financial-comparison-head"><strong>Ingresos vs. gastos</strong><span>{comparison.expenseRatio === null ? "Sin ingresos para comparar" : `${comparison.expenseRatio.toLocaleString("es-AR",{maximumFractionDigits:1})}% de los ingresos`}</span></div><div className="vera-financial-bar-row"><span className="vera-financial-bar-label">Ingresos</span><div className="vera-financial-track"><div className="vera-financial-fill income" style={{width:`${comparison.incomeWidth}%`}} /></div></div><div className="vera-financial-bar-row"><span className="vera-financial-bar-label">Gastos</span><div className="vera-financial-track"><div className="vera-financial-fill expenses" style={{width:`${comparison.expensesWidth}%`}} /></div></div><div className="vera-financial-insight"><strong>{comparison.outcome}.</strong> {comparison.difference > 0 ? `${summary.netBalance > 0 ? "Quedaron" : "Faltaron"} ${formatFinancialAmount(comparison.difference,summary.currency)} en el período.` : "El total de ingresos y gastos fue el mismo."}</div></div><div className="vera-financial-foot">{summary.movementsCount} movimientos registrados · {summary.currency}</div></div>; })()}</> : message.content}</div>)}
             {sending && <div className="vera-thinking" role="status"><span className="vera-mini-coin" aria-hidden="true" /><span>VERA está pensando</span><span className="vera-dots" aria-hidden="true"><i /><i /><i /></span></div>}
           </div>
           {messages.length === 0 && <div className="vera-starters"><div className="vera-starters-label">Algunas ideas para empezar</div>{starters.map((starter) => <button className="vera-starter" key={starter} type="button" disabled={sending} onClick={() => void sendMessage(starter)}>{starter}</button>)}</div>}
