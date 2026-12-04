@@ -63,7 +63,35 @@ function VeraModeIsotype({ mode, className = "" }: { mode: VeraMode; className?:
   );
 }
 
-type VeraTool = { module: string; label: string; prompt?: string; action?: "attachment" };
+type VeraActionField = { name: string; label: string; type: "text" | "number" | "date" | "time" | "select"; required?: boolean; placeholder?: string; options?: { value: string; label: string }[]; min?: string; step?: string };
+type VeraActionForm = { title: string; description: string; submitLabel: string; fields: VeraActionField[] };
+const agentActionForms: Record<string, VeraActionForm> = {
+  movement: { title: "Nuevo movimiento", description: "Completá los datos principales. VERA revisará la información y preparará el registro para que lo confirmes.", submitLabel: "Preparar movimiento", fields: [
+    { name: "type", label: "Tipo de movimiento", type: "select", required: true, options: [{ value: "expense", label: "Gasto" }, { value: "income", label: "Ingreso" }, { value: "transfer", label: "Transferencia" }] },
+    { name: "description", label: "Concepto o comercio", type: "text", required: true, placeholder: "Ej.: supermercado, sueldo, alquiler" },
+    { name: "amount", label: "Importe", type: "number", required: true, min: "0.01", step: "0.01", placeholder: "0,00" },
+    { name: "currency", label: "Moneda", type: "select", required: true, options: [{ value: "ARS", label: "ARS · Peso argentino" }, { value: "USD", label: "USD · Dólar" }, { value: "EUR", label: "EUR · Euro" }] },
+    { name: "date", label: "Fecha", type: "date", required: true },
+    { name: "account", label: "Cuenta", type: "text", placeholder: "Ej.: BBVA, Mercado Pago" },
+    { name: "category", label: "Categoría", type: "text", placeholder: "Ej.: Alimentación, Servicios" }
+  ]},
+  organizer: { title: "Evento o recordatorio", description: "Definí cuándo querés que VERA lo organice. La repetición y la prioridad son opcionales.", submitLabel: "Preparar recordatorio", fields: [
+    { name: "title", label: "¿Qué necesitás recordar?", type: "text", required: true, placeholder: "Ej.: Pagar la factura de luz" },
+    { name: "date", label: "Fecha", type: "date", required: true },
+    { name: "time", label: "Hora", type: "time" },
+    { name: "repeat", label: "Repetición", type: "select", options: [{ value: "none", label: "No se repite" }, { value: "weekly", label: "Cada semana" }, { value: "monthly", label: "Cada mes" }, { value: "yearly", label: "Cada año" }] },
+    { name: "priority", label: "Prioridad", type: "select", options: [{ value: "normal", label: "Normal" }, { value: "high", label: "Alta" }, { value: "urgent", label: "Urgente" }] },
+    { name: "notes", label: "Notas", type: "text", placeholder: "Información adicional (opcional)" }
+  ]},
+  objective: { title: "Nuevo objetivo", description: "Cargá el objetivo y su fecha estimada. VERA puede ayudarte a estructurar el camino antes de guardarlo.", submitLabel: "Preparar objetivo", fields: [
+    { name: "name", label: "Nombre del objetivo", type: "text", required: true, placeholder: "Ej.: Comprar una computadora" },
+    { name: "amount", label: "Monto objetivo", type: "number", required: true, min: "0.01", step: "0.01", placeholder: "0,00" },
+    { name: "currency", label: "Moneda", type: "select", required: true, options: [{ value: "ARS", label: "ARS · Peso argentino" }, { value: "USD", label: "USD · Dólar" }, { value: "EUR", label: "EUR · Euro" }] },
+    { name: "targetDate", label: "Fecha objetivo", type: "date", required: true },
+    { name: "savedAmount", label: "¿Ya tenés una parte ahorrada?", type: "number", min: "0", step: "0.01", placeholder: "0,00 (opcional)" }
+  ]}
+};
+type VeraTool = { module: string; label: string; prompt?: string; action?: "attachment"; formId?: keyof typeof agentActionForms };
 const veraToolCatalog: Record<"copilot" | "planner" | "agent", VeraTool[]> = {
   copilot: [
     { module: "Inicio", label: "Lectura financiera del día", prompt: "Prepará una lectura de mi situación financiera actual usando únicamente los datos registrados. Resumí lo importante y señalá qué información falta." },
@@ -88,9 +116,9 @@ const veraToolCatalog: Record<"copilot" | "planner" | "agent", VeraTool[]> = {
     { module: "Seguimiento", label: "Programar revisiones", prompt: "Diseñá un cronograma de revisión de mis objetivos y compromisos, con hitos y fechas propuestas. No guardes cambios." }
   ],
   agent: [
-    { module: "Movimientos", label: "Preparar un nuevo movimiento", prompt: "Ayudame a cargar el movimiento que describa. Identificá tipo, importe, moneda, fecha, cuenta y categoría; pedí los datos faltantes y mostrame una vista previa para confirmar. No afirmes que quedó guardado." },
-    { module: "Organizador", label: "Crear evento o recordatorio", prompt: "Prepará en el Organizador el evento o recordatorio que describa. Extraé título, fecha, hora y repetición si corresponde; preguntá lo que falte y pedí confirmación antes de guardar. No afirmes que quedó creado." },
-    { module: "Objetivos", label: "Preparar un objetivo", prompt: "Prepará el alta o actualización del objetivo que describa. Identificá nombre, monto, moneda y fecha objetivo; pedí lo que falte y solicitá confirmación antes de guardar. No afirmes que quedó guardado." },
+    { module: "Movimientos", label: "Preparar un nuevo movimiento", formId: "movement", prompt: "Ayudame a cargar el movimiento que describa. Identificá tipo, importe, moneda, fecha, cuenta y categoría; pedí los datos faltantes y mostrame una vista previa para confirmar. No afirmes que quedó guardado." },
+    { module: "Organizador", label: "Crear evento o recordatorio", formId: "organizer", prompt: "Prepará en el Organizador el evento o recordatorio que describa. Extraé título, fecha, hora y repetición si corresponde; preguntá lo que falte y pedí confirmación antes de guardar. No afirmes que quedó creado." },
+    { module: "Objetivos", label: "Preparar un objetivo", formId: "objective", prompt: "Prepará el alta o actualización del objetivo que describa. Identificá nombre, monto, moneda y fecha objetivo; pedí lo que falte y solicitá confirmación antes de guardar. No afirmes que quedó guardado." },
     { module: "Seguimiento", label: "Crear un seguimiento", prompt: "Prepará un seguimiento para el compromiso o límite que describa. Identificá título, fecha y prioridad, preguntá lo que falte y pedí confirmación antes de guardar." },
     { module: "Notificaciones", label: "Preparar una alerta", prompt: "Prepará una alerta relacionada con el evento o condición que describa. Definí motivo, fecha y prioridad; pedí confirmación antes de crearla." },
     { module: "Perfil", label: "Preparar un cambio de preferencias", prompt: "Ayudame a preparar el cambio de preferencias de perfil que describa. Mostrá exactamente qué campos cambiarían y pedí confirmación antes de guardar." },
@@ -214,6 +242,9 @@ export default function VeraView() {
   const [showGoldWelcome, setShowGoldWelcome] = useState(false);
   const [goldDemoPhase, setGoldDemoPhase] = useState<"idle" | "unstable" | "nucleus-gold" | "focus" | "transform" | "complete" | "dismissed">("idle");
   const [showTools, setShowTools] = useState(false);
+  const [activeActionForm, setActiveActionForm] = useState<keyof typeof agentActionForms | null>(null);
+  const [actionFormValues, setActionFormValues] = useState<Record<string, string>>({});
+
   const [selectedMode, setSelectedMode] = useState<"copilot" | "planner" | "agent">("copilot");
   const [showModeMenu, setShowModeMenu] = useState(false);
   const [plusWorkspaceMode, setPlusWorkspaceMode] = useState<"actions" | "planning" | null>(null);
@@ -632,6 +663,33 @@ export default function VeraView() {
     event.preventDefault();
     void sendMessage(draft);
   }
+  function openAgentActionForm(formId: keyof typeof agentActionForms) {
+    const form = agentActionForms[formId];
+    const today = new Date().toLocaleDateString("en-CA");
+    const defaults: Record<string, string> = {};
+    form.fields.forEach((field) => {
+      defaults[field.name] = field.type === "date" ? today : field.type === "select" ? field.options?.[0]?.value ?? "" : "";
+    });
+    setActionFormValues(defaults);
+    setActiveActionForm(formId);
+    setShowTools(false);
+    setError("");
+  }
+
+  function submitAgentActionForm(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!activeActionForm || sending) return;
+    const form = agentActionForms[activeActionForm];
+    const details = form.fields.filter((field) => actionFormValues[field.name]?.trim()).map((field) => {
+      const option = field.options?.find((item) => item.value === actionFormValues[field.name]);
+      return `- ${field.label}: ${option?.label ?? actionFormValues[field.name].trim()}`;
+    }).join("\\n");
+    const moduleName = activeActionForm === "movement" ? "Movimientos" : activeActionForm === "organizer" ? "Organizador" : "Objetivos";
+    const instruction = `Quiero preparar una acción en el módulo ${moduleName}. Estos son los datos que completé en el formulario:\\n${details}\\n\\nRevisá si los datos son coherentes y señalá cualquier dato obligatorio que falte. Mostrame una vista previa clara de lo que se registraría y pedime confirmación explícita antes de guardar. No digas que fue creado o guardado, no modifiques la base de datos en esta etapa y no realices pagos, transferencias ni movimientos de dinero.`;
+    setActiveActionForm(null);
+    void sendMessage(instruction);
+  }
+
 
   const visibleConversations = showArchived ? archived : conversations;
 
@@ -718,7 +776,20 @@ export default function VeraView() {
         .vera-tool-trigger,.vera-mic{display:grid;place-items:center;width:44px;height:46px;flex:0 0 44px;border:1px solid rgba(196,181,253,.19);border-radius:14px;background:linear-gradient(150deg,#211a2d,#15111d);color:#d9cafa;font-size:21px;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 5px 14px rgba(0,0,0,.16);transition:transform .18s ease,border-color .2s ease,background .2s ease,box-shadow .2s ease}
         .vera-tool-trigger:hover,.vera-mic:hover{transform:translateY(-2px);border-color:rgba(196,181,253,.52);box-shadow:0 7px 18px rgba(91,33,182,.2)}
         .vera-tool-trigger:active,.vera-mic:active{transform:scale(.95)}
-        .vera-tools-menu{position:absolute;left:0;bottom:56px;z-index:20;width:min(340px,calc(100vw - 30px));max-height:min(58vh,440px);overflow-y:auto;overscroll-behavior:contain;padding:10px;border:1px solid rgba(196,181,253,.22);border-radius:14px;background:linear-gradient(155deg,rgba(35,27,49,.98),rgba(14,11,20,.98));box-shadow:0 18px 48px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(18px);animation:vera-tools-in .18s ease both}
+        .vera-action-backdrop{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;padding:16px;background:rgba(3,3,6,.76);backdrop-filter:blur(9px);animation:vera-message-in .18s ease both}
+         .vera-action-modal{width:min(100%,520px);max-height:min(88dvh,760px);overflow-y:auto;padding:20px;border:1px solid rgba(196,181,253,.24);border-radius:19px;background:radial-gradient(ellipse at 0 0,rgba(124,58,237,.16),transparent 55%),linear-gradient(155deg,#1b1525,#0c0a11 76%);box-shadow:0 28px 90px rgba(0,0,0,.58)}
+         .vera-action-modal.gold{border-color:rgba(200,169,107,.34);background:radial-gradient(ellipse at 0 0,rgba(200,169,107,.14),transparent 55%),linear-gradient(155deg,#211b11,#0c0b09 76%)}
+         .vera-action-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}.vera-action-kicker{color:#bca8e8;font-size:9px;font-weight:800;letter-spacing:.16em}.vera-action-modal.gold .vera-action-kicker{color:#d8bf83}
+         .vera-action-head h2{margin:7px 0 0;color:#f4efff;font-size:20px;letter-spacing:-.35px}.vera-action-modal.gold .vera-action-head h2{color:#f2e8d1}
+         .vera-action-close{width:31px;height:31px;flex:0 0 31px;border:1px solid rgba(196,181,253,.2);border-radius:9px;background:rgba(255,255,255,.035);color:#ded3f3;font-size:20px;cursor:pointer}.vera-action-modal.gold .vera-action-close{border-color:rgba(200,169,107,.25);color:#e4d1a6}
+         .vera-action-description{margin:10px 0 18px;color:#aaa1b8;font-size:12px;line-height:1.6}.vera-action-modal.gold .vera-action-description{color:#b8ad98}
+         .vera-action-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.vera-action-field{display:flex;flex-direction:column;gap:6px;min-width:0}.vera-action-field:first-child:nth-last-child(odd){grid-column:1/-1}.vera-action-field span{color:#cfc3e2;font-size:10px;font-weight:700}.vera-action-field span i{color:#d8bf83;font-style:normal}
+         .vera-action-field input,.vera-action-field select{width:100%;min-width:0;box-sizing:border-box;min-height:42px;padding:10px 11px;border:1px solid rgba(196,181,253,.19);border-radius:10px;background:#100d17;color:#f3eefb;font:inherit;font-size:12px;color-scheme:dark;outline:none}.vera-action-field input:focus,.vera-action-field select:focus{border-color:rgba(196,181,253,.62);box-shadow:0 0 0 3px rgba(167,139,250,.1)}
+         .vera-action-modal.gold .vera-action-field span{color:#e2d2ad}.vera-action-modal.gold .vera-action-field input,.vera-action-modal.gold .vera-action-field select{border-color:rgba(200,169,107,.22);background:#120f0a;color:#f5edda}.vera-action-modal.gold .vera-action-field input:focus,.vera-action-modal.gold .vera-action-field select:focus{border-color:rgba(200,169,107,.62);box-shadow:0 0 0 3px rgba(200,169,107,.1)}
+         .vera-action-notice{margin:15px 0 0;padding:10px 11px;border:1px solid rgba(200,169,107,.16);border-radius:10px;background:rgba(200,169,107,.055);color:#a99e87;font-size:10px;line-height:1.55}
+         .vera-action-footer{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}.vera-action-cancel,.vera-action-submit{min-height:39px;padding:9px 13px;border-radius:9px;font-size:11px;font-weight:700;cursor:pointer}.vera-action-cancel{border:1px solid rgba(196,181,253,.18);background:transparent;color:#cfc3e2}.vera-action-submit{border:1px solid rgba(200,169,107,.42);background:linear-gradient(120deg,#9b793f,#6f5128);color:#fff4d9}.vera-action-submit:disabled{opacity:.5;cursor:default}
+         @media(max-width:520px){.vera-action-modal{padding:16px;border-radius:16px}.vera-action-fields{grid-template-columns:1fr}.vera-action-field:first-child:nth-last-child(odd){grid-column:auto}.vera-action-head h2{font-size:18px}.vera-action-backdrop{align-items:end;padding:8px}.vera-action-modal{max-height:90dvh}}
+         .vera-tools-menu{position:absolute;left:0;bottom:56px;z-index:20;width:min(340px,calc(100vw - 30px));max-height:min(58vh,440px);overflow-y:auto;overscroll-behavior:contain;padding:10px;border:1px solid rgba(196,181,253,.22);border-radius:14px;background:linear-gradient(155deg,rgba(35,27,49,.98),rgba(14,11,20,.98));box-shadow:0 18px 48px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(18px);animation:vera-tools-in .18s ease both}
         .vera-tools-title{display:block;margin:1px 2px 7px;color:#bca8e8;font-size:9px;letter-spacing:1px;text-transform:uppercase}
         .vera-tools-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:0 0 6px;margin:0 0 6px;border-bottom:1px solid rgba(196,181,253,.12)}.vera-tools-group.gold{border-bottom:0;margin-bottom:2px}.vera-tools-group-title{display:block;padding:5px 8px;color:#bca8e8;font-size:9px;font-weight:750;letter-spacing:1.15px}.vera-tools-group.gold .vera-tools-group-title{color:#e3c98f}.vera-tools-locked{margin:5px 8px 8px;color:#b7aebf;font-size:11px;line-height:1.5}
         .vera-tools-label{display:block;margin:0 2px 6px;color:#a99dbb;font-size:10px}
@@ -869,6 +940,31 @@ export default function VeraView() {
         </div>
       </div>}
 
+      {activeActionForm && <div className="vera-action-backdrop" role="presentation" onClick={() => setActiveActionForm(null)}>
+        <section className={`vera-action-modal${selectedMode === "agent" ? " gold" : ""}`} role="dialog" aria-modal="true" aria-labelledby="vera-action-title" onClick={(event) => event.stopPropagation()}>
+          <header className="vera-action-head">
+            <div><span className="vera-action-kicker">AGENT · ACCIÓN ASISTIDA</span><h2 id="vera-action-title">{agentActionForms[activeActionForm].title}</h2></div>
+            <button type="button" className="vera-action-close" onClick={() => setActiveActionForm(null)} aria-label="Cerrar formulario">×</button>
+          </header>
+          <p className="vera-action-description">{agentActionForms[activeActionForm].description}</p>
+          <form className="vera-action-form" onSubmit={submitAgentActionForm}>
+            <div className="vera-action-fields">
+              {agentActionForms[activeActionForm].fields.map((field) => <label className="vera-action-field" key={field.name}>
+                <span>{field.label}{field.required ? <i> *</i> : null}</span>
+                {field.type === "select" ? <select required={field.required} value={actionFormValues[field.name] ?? ""} onChange={(event) => setActionFormValues((current) => ({ ...current, [field.name]: event.target.value }))}>
+                  {field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+                </select> : <input type={field.type} required={field.required} min={field.min} step={field.step} placeholder={field.placeholder} value={actionFormValues[field.name] ?? ""} onChange={(event) => setActionFormValues((current) => ({ ...current, [field.name]: event.target.value }))} />}
+              </label>)}
+            </div>
+            <p className="vera-action-notice">Los datos se envían a VERA para preparar una vista previa. Nada se guarda hasta que revises y confirmes la acción.</p>
+            <footer className="vera-action-footer">
+              <button type="button" className="vera-action-cancel" onClick={() => setActiveActionForm(null)}>Cancelar</button>
+              <button type="submit" className="vera-action-submit" disabled={sending}>{agentActionForms[activeActionForm].submitLabel}</button>
+            </footer>
+          </form>
+        </section>
+      </div>}
+
       {showHistory && <div className="vera-drawer-backdrop" onClick={() => setShowHistory(false)}>
         <aside className="vera-drawer" aria-label="Historial de conversaciones" onClick={(event) => event.stopPropagation()}>
           <div className="vera-drawer-top"><strong>Tu historial</strong><button className="vera-drawer-close" type="button" onClick={() => setShowHistory(false)} aria-label="Cerrar historial">×</button></div>
@@ -987,8 +1083,9 @@ export default function VeraView() {
                     <section className={`vera-tools-group${selectedMode === "agent" ? " gold" : ""}`}>
                       {veraToolCatalog[selectedMode].filter((tool) => tool.action !== "attachment").map((tool) => (
                         <button className={`vera-tools-action${selectedMode === "agent" ? " gold" : ""}`} type="button" key={tool.module} onClick={() => {
+                          if (tool.action === "attachment") { setShowTools(false); attachmentRef.current?.click(); return; }
+                          if (selectedMode === "agent" && tool.formId) { openAgentActionForm(tool.formId); return; }
                           setShowTools(false);
-                          if (tool.action === "attachment") { attachmentRef.current?.click(); return; }
                           if (tool.prompt) void sendMessage(tool.prompt);
                         }}>
                           <span className="vera-tool-icon" aria-hidden="true"><VeraModeIsotype mode={selectedMode} /></span>
