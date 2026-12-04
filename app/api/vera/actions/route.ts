@@ -17,7 +17,7 @@ type PlanListAdd = { action:"plan.list.add"; item:{id:number;name:string;quantit
 type PlanListRemove = { action:"plan.list.remove"; itemId:number; itemName:string };
 type PlanListUpdate = { action:"plan.list.update"; itemId:number; itemName:string; quantity?:number; referencePrice?:number };
 type PlanBasketCreate = { action:"plan.basket.create"; name:string; currency:string; items:Array<{id:number;name:string;quantity:number;unit:string;ean?:string;store:string;unitPrice:number;sourceUrl:string;lineTotal:number}>; total:number };
-type PlanBasketUpdate = { action:"plan.basket.update"; id:string; name:string; currency:string; items:Array<{id:number;name:string;quantity:number;unit:string;ean?:string;store:string;unitPrice:number;sourceUrl:string;lineTotal:number}>; total:number };
+type PlanBasketUpdate = { action:"plan.basket.update"; id:string; name:string; currency:string; changeSummary:string; items:Array<{id:number;name:string;quantity:number;unit:string;ean?:string;store:string;unitPrice:number;sourceUrl:string;lineTotal:number}>; total:number };
 type Proposal = MovementCreate | GoalCreate | GoalContribution | OrganizerEvent | DocumentBatch | PlanListAdd | PlanListRemove | PlanListUpdate | PlanBasketCreate | PlanBasketUpdate;
 
 function argentinaToday() {
@@ -103,7 +103,7 @@ function verifyToken(token: string, userId: string): Proposal | null {
     if(p.action==="plan.list.add") return Number.isSafeInteger(p.item.id) && p.item.id>0 && p.item.name.trim().length>0 && p.item.name.length<=100 && Number.isInteger(p.item.quantity) && p.item.quantity>0 && p.item.quantity<=999 ? p : null;
     if(p.action==="plan.list.remove") return Number.isSafeInteger(p.itemId) && p.itemId>0 && !!p.itemName ? p : null;
     if(p.action==="plan.list.update") return Number.isSafeInteger(p.itemId) && p.itemId>0 && !!p.itemName && (p.quantity===undefined || (Number.isInteger(p.quantity)&&p.quantity>0&&p.quantity<=999)) && (p.referencePrice===undefined || (Number.isFinite(p.referencePrice)&&p.referencePrice>=0)) ? p : null;
-    if(p.action==="plan.basket.create"||p.action==="plan.basket.update") return (p.action!=="plan.basket.update"||/^[0-9a-f-]{36}$/i.test(p.id)) && !!p.name && p.name.length<=80 && /^[A-Z]{3}$/.test(p.currency) && p.items.length>0 && p.items.length<=100 && p.items.every(i=>Number.isInteger(i.quantity)&&i.quantity>0&&Number.isFinite(i.unitPrice)&&i.unitPrice>=0&&!!i.name&&!!i.store) && Number.isFinite(p.total)&&p.total>=0 ? p : null;
+    if(p.action==="plan.basket.create"||p.action==="plan.basket.update") return (p.action!=="plan.basket.update"||(/^[0-9a-f-]{36}$/i.test(p.id)&&!!p.changeSummary&&p.changeSummary.length<=180)) && !!p.name && p.name.length<=80 && /^[A-Z]{3}$/.test(p.currency) && p.items.length>0 && p.items.length<=100 && p.items.every(i=>Number.isInteger(i.quantity)&&i.quantity>0&&Number.isFinite(i.unitPrice)&&i.unitPrice>=0&&!!i.name&&!!i.store) && Number.isFinite(p.total)&&p.total>=0 ? p : null;
     return null;
   } catch { return null; }
 }
@@ -188,7 +188,8 @@ export async function POST(request:Request) {
           const addingToBasket=/\b(agreg[aá]|sum[aá]|incorpor[aá])\b/i.test(lower);
           if(!item&&!addingToBasket) return NextResponse.json({handled:false,needsClarification:true,message:"No pude identificar el producto dentro de esa canasta. Indicame su nombre exacto."});
           let nextItems=[...basketItems];
-          if(/\b(quita|quit[aá]|saca|sac[aá]|elimina|borr[aá])\b/i.test(lower)) nextItems=nextItems.filter(row=>row!==item);
+          let changeSummary="";
+          if(/\b(quita|quit[aá]|saca|sac[aá]|elimina|borr[aá])\b/i.test(lower)) { nextItems=nextItems.filter(row=>row!==item); changeSummary="Quitar "+String(item?.name||"producto")+" de la canasta"; }
           else if(/\b(agreg[aá]|sum[aá]|incorpor[aá])\b/i.test(lower)) {
             const listItem=list.find(row=>typeof row.name==="string"&&lower.includes(String(row.name).toLocaleLowerCase("es")));
             if(!listItem) return NextResponse.json({handled:false,needsClarification:true,message:"Primero agregá ese producto a tu lista de Plan ahorro para incorporarlo a la canasta."});
@@ -196,18 +197,18 @@ export async function POST(request:Request) {
             if(!Number.isFinite(price)||price<=0) return NextResponse.json({handled:false,needsClarification:true,message:"Ese producto todavía no tiene precio de referencia. Cargá un precio antes de sumarlo a la canasta."});
             if(basketItems.some(row=>String(row.name).toLocaleLowerCase("es")===String(listItem.name).toLocaleLowerCase("es"))) return NextResponse.json({handled:false,needsClarification:true,message:"Ese producto ya está en la canasta. Podés cambiar su cantidad o precio."});
             const quantity=Number(listItem.quantity)||1;
-            nextItems.push({id:Number(listItem.id),name:String(listItem.name),quantity,unit:String(listItem.unit||"unidad"),ean:typeof listItem.ean==="string"?listItem.ean:undefined,store:String(listItem.estimateSource||"Precio de referencia"),unitPrice:price,sourceUrl:"",lineTotal:price*quantity});
+            nextItems.push({id:Number(listItem.id),name:String(listItem.name),quantity,unit:String(listItem.unit||"unidad"),ean:typeof listItem.ean==="string"?listItem.ean:undefined,store:String(listItem.estimateSource||"Precio de referencia"),unitPrice:price,sourceUrl:"",lineTotal:price*quantity}); changeSummary="Agregar "+String(listItem.name)+" a la canasta";
           } else {
             const quantity=text.match(/\b(?:a|por)\s+(\d{1,3})\b/i);
             const price=extractAmount(text);
             const index=nextItems.indexOf(item!);
-            if(/cantidad/i.test(lower)&&quantity) nextItems[index]={...item,quantity:Number(quantity[1]),lineTotal:Number(quantity[1])*Number(item.unitPrice)};
-            else if(/precio/i.test(lower)&&price!==null) nextItems[index]={...item,unitPrice:price,lineTotal:Number(item.quantity)*price};
+            if(/cantidad/i.test(lower)&&quantity) { nextItems[index]={...item,quantity:Number(quantity[1]),lineTotal:Number(quantity[1])*Number(item.unitPrice)}; changeSummary="Cambiar cantidad de "+String(item.name)+" a "+quantity[1]; }
+            else if(/precio/i.test(lower)&&price!==null) { nextItems[index]={...item,unitPrice:price,lineTotal:Number(item.quantity)*price}; changeSummary="Cambiar precio de "+String(item.name)+" a "+price; }
             else return NextResponse.json({handled:false,needsClarification:true,message:"Decime si querés agregar o quitar el producto, o cambiar su cantidad o precio."});
           }
           if(!nextItems.length) return NextResponse.json({handled:false,needsClarification:true,message:"La canasta quedaría vacía. Eliminá la canasta completa desde Plan ahorro si eso es lo que buscás."});
           const total=nextItems.reduce((sum,row)=>sum+Number(row.lineTotal||0),0);
-          proposal={action:"plan.basket.update",id:target.id,name:target.name,currency:target.currency,items:nextItems as PlanBasketUpdate["items"],total};
+          proposal={action:"plan.basket.update",id:target.id,name:target.name,currency:target.currency,changeSummary,items:nextItems as PlanBasketUpdate["items"],total};
         } else if(/\b(quita|quit[aá]|saca|sac[aá]|elimina|borr[aá])\b/i.test(lower)) {
           const itemText=text.replace(/.*?\b(?:quita|quit[aá]|saca|sac[aá]|elimina|borr[aá])\b/i,"").replace(/\b(?:de|del|de la)\s+(?:mi\s+)?(?:lista|plan ahorro|canasta).*$/i,"").trim().replace(/[.!?]+$/,"");
           const matches=list.filter(item=>typeof item.name==="string" && itemText.toLocaleLowerCase("es").includes(String(item.name).toLocaleLowerCase("es")));
@@ -229,7 +230,7 @@ export async function POST(request:Request) {
           const currency=typeof workspace.budget_currency==="string"?workspace.budget_currency:"ARS";
           if(target.currency!==currency) return NextResponse.json({handled:false,needsClarification:true,message:"La moneda de esa canasta no coincide con la moneda actual del plan. No voy a convertir importes automáticamente."});
           const items=priced.map((item,index)=>{const price=Number(item.referencePrice);const quantity=Number(item.quantity)||1;return {id:Number(item.id)||index+1,name:String(item.name),quantity,unit:String(item.unit||"unidad"),ean:typeof item.ean==="string"?item.ean:undefined,store:String(item.estimateSource||"Precio de referencia"),unitPrice:price,sourceUrl:"",lineTotal:price*quantity};});
-          proposal={action:"plan.basket.update",id:target.id,name:target.name,currency,items,total:items.reduce((sum,item)=>sum+item.lineTotal,0)};
+          proposal={action:"plan.basket.update",id:target.id,name:target.name,currency,changeSummary:"Actualizar la canasta con la lista y los precios de referencia actuales",items,total:items.reduce((sum,item)=>sum+item.lineTotal,0)};
         } else if(/\b(canasta|simulaci[oó]n)\b/i.test(lower) && /\b(cre[aá]|arm[aá]|prepar[aá]|guard[aá])\b/i.test(lower)) {
           const priced=list.filter(item=>(typeof item.referencePrice==="string"||typeof item.referencePrice==="number") && Number(item.referencePrice)>0);
           if(priced.length && priced.length===list.length) {
@@ -287,7 +288,7 @@ export async function POST(request:Request) {
         : proposal.action==="plan.list.add" ? [{label:"Producto",value:proposal.item.name},{label:"Cantidad",value:`${proposal.item.quantity} ${proposal.item.unit}`},{label:"Lista",value:"Plan ahorro"}]
         : proposal.action==="plan.list.remove" ? [{label:"Quitar producto",value:proposal.itemName},{label:"Lista",value:"Plan ahorro"}]
         : proposal.action==="plan.list.update" ? [{label:"Producto",value:proposal.itemName},{label:"Nueva cantidad",value:proposal.quantity===undefined?"Sin cambios":String(proposal.quantity)},{label:"Nuevo precio",value:proposal.referencePrice===undefined?"Sin cambios":`${proposal.referencePrice}`}]
-        : (proposal.action==="plan.basket.create"||proposal.action==="plan.basket.update") ? [{label:"Canasta",value:proposal.name},{label:"Productos",value:String(proposal.items.length)},{label:"Total estimado",value:`${proposal.total.toFixed(2)} ${proposal.currency}`}]
+        : (proposal.action==="plan.basket.create"||proposal.action==="plan.basket.update") ? [{label:"Canasta",value:proposal.name},{label:"Cambios",value:proposal.action==="plan.basket.update"?proposal.changeSummary:"Crear una nueva simulación"},{label:"Productos",value:String(proposal.items.length)},{label:"Total estimado",value:`${proposal.total.toFixed(2)} ${proposal.currency}`}]
         : [{label:"Evento",value:proposal.title},{label:"Tipo",value:proposal.eventType==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Fecha",value:proposal.date}];
       return NextResponse.json({handled:true,proposal:{action:proposal.action,label,fields},proposalToken:issueToken(proposal,userId)});
     }
