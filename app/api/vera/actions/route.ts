@@ -199,11 +199,14 @@ export async function POST(request:Request) {
             const quantity=Number(listItem.quantity)||1;
             nextItems.push({id:Number(listItem.id),name:String(listItem.name),quantity,unit:String(listItem.unit||"unidad"),ean:typeof listItem.ean==="string"?listItem.ean:undefined,store:String(listItem.estimateSource||"Precio de referencia"),unitPrice:price,sourceUrl:"",lineTotal:price*quantity}); changeSummary="Agregar "+String(listItem.name)+" a la canasta";
           } else {
+            const selectedItem=item;
+            if(!selectedItem) return NextResponse.json({handled:false,needsClarification:true,message:"No pude identificar el producto que querés modificar. Indicame su nombre exacto."});
             const quantity=text.match(/\b(?:a|por)\s+(\d{1,3})\b/i);
             const price=extractAmount(text);
-            const index=nextItems.indexOf(item!);
-            if(/cantidad/i.test(lower)&&quantity) { nextItems[index]={...item,quantity:Number(quantity[1]),lineTotal:Number(quantity[1])*Number(item.unitPrice)}; changeSummary="Cambiar cantidad de "+String(item.name)+" a "+quantity[1]; }
-            else if(/precio/i.test(lower)&&price!==null) { nextItems[index]={...item,unitPrice:price,lineTotal:Number(item.quantity)*price}; changeSummary="Cambiar precio de "+String(item.name)+" a "+price; }
+            const index=nextItems.indexOf(selectedItem);
+            if(index<0) return NextResponse.json({handled:false,needsClarification:true,message:"No pude localizar ese producto dentro de la canasta. No cambié nada."});
+            if(/cantidad/i.test(lower)&&quantity) { nextItems[index]={...selectedItem,quantity:Number(quantity[1]),lineTotal:Number(quantity[1])*Number(selectedItem.unitPrice)}; changeSummary="Cambiar cantidad de "+String(selectedItem.name)+" a "+quantity[1]; }
+            else if(/precio/i.test(lower)&&price!==null) { nextItems[index]={...selectedItem,unitPrice:price,lineTotal:Number(selectedItem.quantity)*price}; changeSummary="Cambiar precio de "+String(selectedItem.name)+" a "+price; }
             else return NextResponse.json({handled:false,needsClarification:true,message:"Decime si querés agregar o quitar el producto, o cambiar su cantidad o precio."});
           }
           if(!nextItems.length) return NextResponse.json({handled:false,needsClarification:true,message:"La canasta quedaría vacía. Eliminá la canasta completa desde Plan ahorro si eso es lo que buscás."});
