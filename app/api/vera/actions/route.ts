@@ -11,7 +11,9 @@ type MovementCreate = { action: "movement.create"; description: string; type: "i
 type GoalCreate = { action: "goal.create"; title: string; targetAmount: number; currency: string; targetDate: string | null };
 type GoalContribution = { action: "goal.contribution"; goalId: string; goalTitle: string; amount: number; currency: string; date: string; note: string };
 type OrganizerEvent = { action: "organizer.event.create"; title: string; eventType: "income" | "expense"; amount: number; currency: string; category: string; date: string; notes: string };
-type Proposal = MovementCreate | GoalCreate | GoalContribution | OrganizerEvent;
+type DocumentRow = { date: string; description: string; amount: number; currency: string; type: "income" | "expense"; category: string };
+type DocumentBatch = { action: "document.movements.import"; transactions: DocumentRow[] };
+type Proposal = MovementCreate | GoalCreate | GoalContribution | OrganizerEvent | DocumentBatch;
 
 function argentinaToday() {
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
@@ -92,6 +94,7 @@ function verifyToken(token: string, userId: string): Proposal | null {
     if(p.action==="goal.create") return p.targetAmount>0 && ["ARS","USD","EUR"].includes(p.currency) && p.title.trim().length>0 && (p.targetDate===null || validDate(p.targetDate)) ? p : null;
     if(p.action==="goal.contribution") return /^[0-9a-f-]{36}$/i.test(p.goalId) && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
     if(p.action==="organizer.event.create") return p.title.trim().length>0 && p.title.length<=120 && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
+    if(p.action==="document.movements.import") return Array.isArray(p.transactions) && p.transactions.length>0 && p.transactions.length<=20 && p.transactions.every(r=>validDate(r.date) && !!r.description && r.description.length<=180 && Number.isFinite(r.amount) && r.amount>0 && /^[A-Z]{3}$/.test(r.currency) && ["income","expense"].includes(r.type) && !!r.category) ? p : null;
     return null;
   } catch { return null; }
 }
@@ -123,11 +126,22 @@ export async function POST(request:Request) {
     const auth=await authenticate(request);
     if("response" in auth) return auth.response;
     const {supabase,userId}=auth;
-    const body=await request.json() as {intent?:unknown;text?:unknown;proposalToken?:unknown};
+    const body=await request.json() as {intent?:unknown;text?:unknown;proposalToken?:unknown;transactions?:unknown};
     if(body.intent==="propose") {
       if(typeof body.text!=="string" || body.text.trim().length<4 || body.text.length>2000) return NextResponse.json({error:"La instrucción no es válida."},{status:400});
       const text=body.text.trim();
       let proposal:Proposal|null=null;
+      if(body.transactions!==undefined) {
+        if(!Array.isArray(body.transactions) || body.transactions.length<1 || body.transactions.length>20) return NextResponse.json({error:"Seleccioná entre 1 y 20 movimientos del documento."},{status:400});
+        const transactions:DocumentRow[]=[];
+        for(const raw of body.transactions) {
+          if(!raw || typeof raw!=="object") return NextResponse.json({error:"El documento contiene datos inválidos."},{status:400});
+          const row=raw as Record<string,unknown>;
+          if(typeof row.date!=="string" || !validDate(row.date) || typeof row.description!=="string" || !row.description.trim() || row.description.length>180 || typeof row.amount!=="number" || !Number.isFinite(row.amount) || row.amount<=0 || typeof row.currency!=="string" || !/^[A-Z]{3}$/.test(row.currency) || (row.type!=="income" && row.type!=="expense") || typeof row.category!=="string" || !row.category.trim()) return NextResponse.json({error:"Revisá los datos extraídos del documento."},{status:400});
+          transactions.push({date:row.date,description:row.description.trim(),amount:Math.round(row.amount*100)/100,currency:row.currency,type:row.type,category:row.category.trim().slice(0,60)});
+        }
+        proposal={action:"document.movements.import",transactions};
+      }
       const lower=text.toLocaleLowerCase("es");
       if(/\b(objetivo|meta)\b/i.test(lower) && /\b(cre[aá]|abr[ií]|arm[aá]|nuevo|nueva)\b/i.test(lower)) {
         const amount=extractAmount(text);
@@ -160,6 +174,8 @@ export async function POST(request:Request) {
         ? [{label:"Objetivo",value:proposal.title},{label:"Meta",value:`${proposal.targetAmount} ${proposal.currency}`},{label:"Fecha objetivo",value:proposal.targetDate||"Sin fecha"}]
         : proposal.action==="goal.contribution"
         ? [{label:"Objetivo",value:proposal.goalTitle},{label:"Aporte",value:`${proposal.amount} ${proposal.currency}`},{label:"Fecha",value:proposal.date}]
+        : proposal.action==="document.movements.import"
+        ? [{label:"Documento",value:"Movimientos detectados"},{label:"Cantidad",value:String(proposal.transactions.length)},{label:"Detalle",value:proposal.transactions.slice(0,5).map(r=>`${r.description}: ${r.amount} ${r.currency}`).join(" · ")+(proposal.transactions.length>5?" · …":"")}]
         : [{label:"Evento",value:proposal.title},{label:"Tipo",value:proposal.eventType==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Fecha",value:proposal.date}];
       return NextResponse.json({handled:true,proposal:{action:proposal.action,label,fields},proposalToken:issueToken(proposal,userId)});
     }
@@ -190,6 +206,18 @@ export async function POST(request:Request) {
         const {data,error}=await supabase.from("financial_goal_movements").insert({goal_id:p.goalId,user_id:userId,type:"income",amount:p.amount,currency:p.currency,goal_amount:p.amount,exchange_rate:1,rate_source:"same_currency",rate_at:now,category:"Aporte",description:p.note,movement_date:p.date,status:"posted",source:"manual",verification_status:"not_required"}).select("id").single();
         if(error) throw error;
         return NextResponse.json({success:true,action:p.action,entityId:data.id},{status:201});
+      }
+      if(p.action==="document.movements.import") {
+        const workspaceId=await personalWorkspace(supabase,userId);
+        const dates=p.transactions.map(r=>r.date).sort();
+        const {data:existing,error:existingError}=await supabase.from("movements").select("movement_date,description,amount,currency,type").eq("user_id",userId).gte("movement_date",dates[0]).lte("movement_date",dates[dates.length-1]).limit(5000);
+        if(existingError) throw existingError;
+        const duplicates=p.transactions.filter(row=>(existing??[]).some(saved=>saved.movement_date===row.date && saved.description===row.description && saved.currency===row.currency && saved.type===row.type && Math.abs(Number(saved.amount)-row.amount)<0.01));
+        const fresh=p.transactions.filter(row=>!duplicates.includes(row));
+        if(!fresh.length) return NextResponse.json({error:"Todos los movimientos del documento parecen estar registrados. No se agregó ninguno."},{status:409});
+        const {data,error}=await supabase.from("movements").insert(fresh.map(row=>({user_id:userId,workspace_id:workspaceId,description:row.description,type:row.type,amount:row.amount,currency:row.currency,category:row.category,movement_date:row.date,account_id:null,is_automatic:false}))).select("id");
+        if(error) throw error;
+        return NextResponse.json({success:true,action:p.action,entityId:data?.[0]?.id,imported:data?.length??0,skippedDuplicates:duplicates.length},{status:201});
       }
       if(p.action==="organizer.event.create") {
         const workspaceId=await personalWorkspace(supabase,userId);
