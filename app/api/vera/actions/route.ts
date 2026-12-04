@@ -11,6 +11,8 @@ type MovementCreate = { action: "movement.create"; description: string; type: "i
 type GoalCreate = { action: "goal.create"; title: string; targetAmount: number; currency: string; targetDate: string | null };
 type GoalContribution = { action: "goal.contribution"; goalId: string; goalTitle: string; amount: number; currency: string; date: string; note: string };
 type OrganizerEvent = { action: "organizer.event.create"; title: string; eventType: "income" | "expense"; amount: number; currency: string; category: string; date: string; notes: string };
+type OrganizerTaskCreate = { action: "organizer.task.create"; workspaceId: string; title: string; description: string | null; dueDate: string | null; priority: "low" | "normal" | "high" };
+type OrganizerTaskUpdate = { action: "organizer.task.update"; workspaceId: string; taskId: string; taskTitle: string; status?: "pending" | "in_progress" | "completed" | "cancelled"; dueDate?: string | null; title?: string; description?: string | null; priority?: "low" | "normal" | "high" };
 type DocumentRow = { date: string; description: string; amount: number; currency: string; type: "income" | "expense"; category: string };
 type DocumentBatch = { action: "document.movements.import"; transactions: DocumentRow[] };
 type PlanListAdd = { action:"plan.list.add"; item:{id:number;name:string;quantity:number;unit:string;checked:boolean} };
@@ -18,7 +20,7 @@ type PlanListRemove = { action:"plan.list.remove"; itemId:number; itemName:strin
 type PlanListUpdate = { action:"plan.list.update"; itemId:number; itemName:string; quantity?:number; referencePrice?:number };
 type PlanBasketCreate = { action:"plan.basket.create"; name:string; currency:string; items:Array<{id:number;name:string;quantity:number;unit:string;ean?:string;store:string;unitPrice:number;sourceUrl:string;lineTotal:number}>; total:number };
 type PlanBasketUpdate = { action:"plan.basket.update"; id:string; name:string; currency:string; changeSummary:string; items:Array<{id:number;name:string;quantity:number;unit:string;ean?:string;store:string;unitPrice:number;sourceUrl:string;lineTotal:number}>; total:number };
-type Proposal = MovementCreate | GoalCreate | GoalContribution | OrganizerEvent | DocumentBatch | PlanListAdd | PlanListRemove | PlanListUpdate | PlanBasketCreate | PlanBasketUpdate;
+type Proposal = MovementCreate | GoalCreate | GoalContribution | OrganizerEvent | OrganizerTaskCreate | OrganizerTaskUpdate | DocumentBatch | PlanListAdd | PlanListRemove | PlanListUpdate | PlanBasketCreate | PlanBasketUpdate;
 
 function argentinaToday() {
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
@@ -112,6 +114,8 @@ function verifyToken(token: string, userId: string): Proposal | null {
     if(p.action==="goal.create") return p.targetAmount>0 && ["ARS","USD","EUR"].includes(p.currency) && p.title.trim().length>0 && (p.targetDate===null || validDate(p.targetDate)) ? p : null;
     if(p.action==="goal.contribution") return /^[0-9a-f-]{36}$/i.test(p.goalId) && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
     if(p.action==="organizer.event.create") return p.title.trim().length>0 && p.title.length<=120 && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
+    if(p.action==="organizer.task.create") return /^[0-9a-f-]{36}$/i.test(p.workspaceId) && p.title.trim().length>0 && p.title.length<=140 && (p.description===null || (typeof p.description==="string" && p.description.length<=1000)) && (p.dueDate===null || validDate(p.dueDate)) && ["low","normal","high"].includes(p.priority) ? p : null;
+    if(p.action==="organizer.task.update") return /^[0-9a-f-]{36}$/i.test(p.workspaceId) && /^[0-9a-f-]{36}$/i.test(p.taskId) && !!p.taskTitle && (p.status===undefined || ["pending","in_progress","completed","cancelled"].includes(p.status)) && (p.dueDate===undefined || p.dueDate===null || validDate(p.dueDate)) && (p.title===undefined || (p.title.trim().length>0 && p.title.length<=140)) && (p.description===undefined || p.description===null || p.description.length<=1000) && (p.priority===undefined || ["low","normal","high"].includes(p.priority)) && (p.status!==undefined || p.dueDate!==undefined || p.title!==undefined || p.description!==undefined || p.priority!==undefined) ? p : null;
     if(p.action==="document.movements.import") return Array.isArray(p.transactions) && p.transactions.length>0 && p.transactions.length<=20 && p.transactions.every(r=>validDate(r.date) && !!r.description && r.description.length<=180 && Number.isFinite(r.amount) && r.amount>0 && /^[A-Z]{3}$/.test(r.currency) && ["income","expense"].includes(r.type) && !!r.category) ? p : null;
     if(p.action==="plan.list.add") return Number.isSafeInteger(p.item.id) && p.item.id>0 && p.item.name.trim().length>0 && p.item.name.length<=100 && Number.isInteger(p.item.quantity) && p.item.quantity>0 && p.item.quantity<=999 ? p : null;
     if(p.action==="plan.list.remove") return Number.isSafeInteger(p.itemId) && p.itemId>0 && !!p.itemName ? p : null;
@@ -133,6 +137,16 @@ async function authenticate(request: Request) {
   const access=await getFinancePlanAccess(supabase,data.user.id);
   if(!access.isPlus) return {response:NextResponse.json({error:"Agent forma parte de FINANCE PLUS."},{status:403})};
   return {supabase,userId:data.user.id};
+}
+async function activeOrganizerWorkspace(supabase:any,userId:string) {
+  const {data:preferences,error:preferenceError}=await supabase.from("finance_organizer_preferences").select("active_workspace_id").eq("user_id",userId).maybeSingle();
+  if(preferenceError) throw preferenceError;
+  if(preferences?.active_workspace_id) {
+    const {data:workspace,error}=await supabase.from("finance_organizer_workspaces").select("id").eq("id",preferences.active_workspace_id).eq("user_id",userId).maybeSingle();
+    if(error) throw error;
+    if(workspace) return workspace.id as string;
+  }
+  return personalWorkspace(supabase,userId);
 }
 async function personalWorkspace(supabase:any,userId:string) {
   const {data,error}=await supabase.from("finance_organizer_workspaces").select("id").eq("user_id",userId).eq("workspace_type","personal").maybeSingle();
@@ -284,6 +298,40 @@ export async function POST(request:Request) {
           else if(goal?.length>1) return NextResponse.json({handled:false,needsClarification:true,message:"Encontré más de un objetivo con ese nombre. Indicá el nombre completo para elegir el correcto."});
         }
       }
+      if(!proposal && /\b(tarea|pendiente)\b/i.test(lower) && /\b(cre[aá]|creame|crearme|agreg[aá]|sum[aá]|anot[aá])\b/i.test(lower)) {
+        const workspaceId=await activeOrganizerWorkspace(supabase,userId);
+        const dueDate=parseDate(text) || (/\bpasado mañana\b/i.test(lower) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+2);return d.toISOString().slice(0,10);})() : /\bmañana\b/i.test(lower) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);})() : /\bhoy\b/i.test(lower) ? argentinaToday() : null);
+        const priority=/\b(urgente|prioridad alta|alta prioridad)\b/i.test(lower)?"high":/\b(prioridad baja|baja prioridad)\b/i.test(lower)?"low":"normal";
+        const title=text.replace(/^.*?\b(?:cre[aá]me|cre[aá]|crearme|agreg[aá]|sum[aá]|anot[aá])\b\s+(?:(?:una?|nueva)\s+)?tarea\b/i,"")
+          .replace(/^\s*(?:para|de)\s+/i,"")
+          .replace(/\b(?:pasado mañana|mañana|hoy|prioridad\s+(?:alta|media|normal|baja)|alta prioridad|baja prioridad)\b/gi," ")
+          .replace(/\b\d{4}-\d{2}-\d{2}\b/g," ")
+          .replace(/\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/g," ")
+          .replace(/\s+/g," ").replace(/[.,;!?]+$/,"").trim().slice(0,140);
+        if(title) proposal={action:"organizer.task.create",workspaceId,title,description:null,dueDate,priority};
+      }
+      if(!proposal && /\b(tarea|pendiente)\b/i.test(lower) && /\b(complet[aá]|termin[aá]|finaliz[aá]|reprogram[aá]|pospon[eé]|cambi[aá] la fecha|renombr[aá])\b/i.test(lower)) {
+        const workspaceId=await activeOrganizerWorkspace(supabase,userId);
+        const match=text.match(/\b(?:tarea|pendiente)\s+(?:de\s+)?(.+?)(?=\s+(?:para\s+el|para\s+mañana|mañana|pasado mañana|hoy|con prioridad|prioridad|a\s+la\s+fecha)|$)/i);
+        const taskTitle=(match?.[1]||"").replace(/[.,;!?]+$/,"").trim();
+        if(!taskTitle) return NextResponse.json({handled:false,needsClarification:true,message:"Decime el nombre de la tarea que querés actualizar. No cambié nada."});
+        const {data:matches,error:taskLookupError}=await supabase.from("finance_organizer_tasks").select("id,title").eq("workspace_id",workspaceId).eq("user_id",userId).ilike("title",taskTitle).limit(2);
+        if(taskLookupError) throw taskLookupError;
+        if(!matches?.length) return NextResponse.json({handled:false,needsClarification:true,message:"No encontré una tarea con ese nombre en el espacio activo del Organizador. No cambié nada."});
+        if(matches.length>1) return NextResponse.json({handled:false,needsClarification:true,message:"Encontré más de una tarea parecida. Indicame el título completo para elegir la correcta."});
+        const update:OrganizerTaskUpdate={action:"organizer.task.update",workspaceId,taskId:matches[0].id,taskTitle:matches[0].title};
+        if(/\b(complet[aá]|termin[aá]|finaliz[aá])\b/i.test(lower)) update.status="completed";
+        else if(/\b(reprogram[aá]|pospon[eé]|cambi[aá] la fecha)\b/i.test(lower)) {
+          const dueDate=parseDate(text) || (/\bpasado mañana\b/i.test(lower) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+2);return d.toISOString().slice(0,10);})() : /\bmañana\b/i.test(lower) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);})() : /\bhoy\b/i.test(lower) ? argentinaToday() : null);
+          if(!dueDate) return NextResponse.json({handled:false,needsClarification:true,message:"Indicame la nueva fecha de la tarea. No cambié nada."});
+          update.dueDate=dueDate;
+        } else if(/\brenombr[aá]\b/i.test(lower)) {
+          const newTitle=text.split(/\b(?:como|a)\b/i).pop()?.trim().slice(0,140);
+          if(!newTitle) return NextResponse.json({handled:false,needsClarification:true,message:"Indicame el nuevo título de la tarea. No cambié nada."});
+          update.title=newTitle;
+        }
+        proposal=update;
+      }
       if(!proposal && /\b(record[aá]me|agend[aá]|program[aá]|anot[aá]me|cre[aá] (?:un )?(?:evento|recordatorio))\b/i.test(lower)) {
         const amount=extractAmount(text), date=parseDate(text);
         const title=text.replace(/\b(record[aá]me|agend[aá]|program[aá]|anot[aá]me|cre[aá] (?:un )?(?:evento|recordatorio)|el|para|por|de)\b/gi," ").replace(/\b\d{4}-\d{2}-\d{2}\b/g," ").replace(/\$?\s*\d[\d.,]*/g," ").replace(/\b(ars|usd|eur|pesos?)\b/gi," ").replace(/\s+/g," ").trim().slice(0,120);
@@ -300,8 +348,12 @@ export async function POST(request:Request) {
       }
       if(!proposal) return NextResponse.json({handled:false});
       if(!signingSecret()) return NextResponse.json({error:"No está configurada la firma segura de acciones de Agent."},{status:503});
-      const label=proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":proposal.action==="plan.list.add"?"Agregar producto a Plan ahorro":proposal.action==="plan.list.remove"?"Quitar producto de Plan ahorro":proposal.action==="plan.list.update"?"Actualizar producto de Plan ahorro":proposal.action==="plan.basket.create"?"Guardar simulación de canasta":proposal.action==="plan.basket.update"?"Actualizar canasta guardada":"Crear evento en Organizador";
-      const fields=proposal.action==="movement.create"
+      const label=proposal.action==="organizer.task.create"?"Crear tarea en Organizador":proposal.action==="organizer.task.update"?"Actualizar tarea en Organizador":proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":proposal.action==="plan.list.add"?"Agregar producto a Plan ahorro":proposal.action==="plan.list.remove"?"Quitar producto de Plan ahorro":proposal.action==="plan.list.update"?"Actualizar producto de Plan ahorro":proposal.action==="plan.basket.create"?"Guardar simulación de canasta":proposal.action==="plan.basket.update"?"Actualizar canasta guardada":"Crear evento en Organizador";
+      const fields=proposal.action==="organizer.task.create"
+        ? [{label:"Tarea",value:proposal.title},{label:"Fecha límite",value:proposal.dueDate||"Sin fecha"},{label:"Prioridad",value:proposal.priority==="high"?"Alta":proposal.priority==="low"?"Baja":"Normal"},{label:"Espacio",value:"Organizador"}]
+        : proposal.action==="organizer.task.update"
+        ? [{label:"Tarea",value:proposal.taskTitle},{label:"Cambio",value:proposal.status==="completed"?"Marcar como completada":proposal.dueDate!==undefined?"Nueva fecha: "+(proposal.dueDate||"Sin fecha"):proposal.title?"Nuevo título: "+proposal.title:"Actualizar tarea"}]
+        : proposal.action==="movement.create"
         ? [{label:"Concepto",value:proposal.description},{label:"Tipo",value:proposal.type==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Categoría",value:proposal.category},{label:"Cuenta",value:proposal.accountId?"Efectivo":"Sin cuenta asignada"},{label:"Fecha",value:proposal.date}]
         : proposal.action==="goal.create"
         ? [{label:"Objetivo",value:proposal.title},{label:"Meta",value:`${proposal.targetAmount} ${proposal.currency}`},{label:"Fecha objetivo",value:proposal.targetDate||"Sin fecha"}]
@@ -387,6 +439,31 @@ export async function POST(request:Request) {
         const {data,error}=await supabase.from("plan_ahorro_baskets").update({name:p.name,currency:p.currency,items:p.items,total:Number(calculatedTotal.toFixed(2)),captured_at:new Date().toISOString()}).eq("id",p.id).eq("user_id",userId).select("id").maybeSingle();
         if(error) throw error;
         if(!data) return NextResponse.json({error:"La canasta ya no existe o no está disponible."},{status:404});
+        return NextResponse.json({success:true,action:p.action,entityId:data.id},{status:200});
+      }
+      if(p.action==="organizer.task.create") {
+        const {data:workspace,error:workspaceError}=await supabase.from("finance_organizer_workspaces").select("id").eq("id",p.workspaceId).eq("user_id",userId).maybeSingle();
+        if(workspaceError) throw workspaceError;
+        if(!workspace) return NextResponse.json({error:"El espacio del Organizador ya no está disponible."},{status:404});
+        const {data,error}=await supabase.from("finance_organizer_tasks").insert({
+          user_id:userId,workspace_id:p.workspaceId,title:p.title,description:p.description,status:"pending",priority:p.priority,due_date:p.dueDate
+        }).select("id").single();
+        if(error) throw error;
+        return NextResponse.json({success:true,action:p.action,entityId:data.id},{status:201});
+      }
+      if(p.action==="organizer.task.update") {
+        const {data:workspace,error:workspaceError}=await supabase.from("finance_organizer_workspaces").select("id").eq("id",p.workspaceId).eq("user_id",userId).maybeSingle();
+        if(workspaceError) throw workspaceError;
+        if(!workspace) return NextResponse.json({error:"El espacio del Organizador ya no está disponible."},{status:404});
+        const patch:Record<string,unknown>={updated_at:new Date().toISOString()};
+        if(p.status!==undefined){patch.status=p.status;patch.completed_at=p.status==="completed"?new Date().toISOString():null;}
+        if(p.dueDate!==undefined) patch.due_date=p.dueDate;
+        if(p.title!==undefined) patch.title=p.title;
+        if(p.description!==undefined) patch.description=p.description;
+        if(p.priority!==undefined) patch.priority=p.priority;
+        const {data,error}=await supabase.from("finance_organizer_tasks").update(patch).eq("id",p.taskId).eq("user_id",userId).eq("workspace_id",p.workspaceId).select("id").maybeSingle();
+        if(error) throw error;
+        if(!data) return NextResponse.json({error:"La tarea ya no existe en el espacio activo."},{status:404});
         return NextResponse.json({success:true,action:p.action,entityId:data.id},{status:200});
       }
       if(p.action==="organizer.event.create") {
