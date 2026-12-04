@@ -174,7 +174,7 @@ export async function POST(request: Request) {
         workspace = created.data;
       }
 
-      const duplicateWindow = new Date(Date.now() - 30_000).toISOString();
+      const duplicateWindow = new Date(Date.now() - 15 * 60_000).toISOString();
       const { data: duplicate, error: duplicateError } = await supabase.from("movements")
         .select("id").eq("user_id", userId).eq("workspace_id", workspace.id)
         .eq("description", proposal.description).eq("type", proposal.type)
