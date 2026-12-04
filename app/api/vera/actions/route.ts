@@ -9,6 +9,7 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type MovementCreate = { action: "movement.create"; description: string; type: "income" | "expense"; amount: number; currency: string; category: string; date: string; accountId: string | null };
+type MovementBatchCreate = { action: "movement.batch.create"; movements: MovementCreate[] };
 type GoalCreate = { action: "goal.create"; title: string; targetAmount: number; currency: string; targetDate: string | null };
 type GoalContribution = { action: "goal.contribution"; goalId: string; goalTitle: string; amount: number; currency: string; date: string; note: string };
 type OrganizerEvent = { action: "organizer.event.create"; title: string; eventType: "income" | "expense"; amount: number; currency: string; category: string; date: string; notes: string };
@@ -21,7 +22,7 @@ type PlanListRemove = { action:"plan.list.remove"; itemId:number; itemName:strin
 type PlanListUpdate = { action:"plan.list.update"; itemId:number; itemName:string; quantity?:number; referencePrice?:number };
 type PlanBasketCreate = { action:"plan.basket.create"; name:string; currency:string; items:Array<{id:number;name:string;quantity:number;unit:string;ean?:string;store:string;unitPrice:number;sourceUrl:string;lineTotal:number}>; total:number };
 type PlanBasketUpdate = { action:"plan.basket.update"; id:string; name:string; currency:string; changeSummary:string; items:Array<{id:number;name:string;quantity:number;unit:string;ean?:string;store:string;unitPrice:number;sourceUrl:string;lineTotal:number}>; total:number };
-type Proposal = MovementCreate | GoalCreate | GoalContribution | OrganizerEvent | OrganizerTaskCreate | OrganizerTaskUpdate | DocumentBatch | PlanListAdd | PlanListRemove | PlanListUpdate | PlanBasketCreate | PlanBasketUpdate;
+type Proposal = MovementCreate | MovementBatchCreate | GoalCreate | GoalContribution | OrganizerEvent | OrganizerTaskCreate | OrganizerTaskUpdate | DocumentBatch | PlanListAdd | PlanListRemove | PlanListUpdate | PlanBasketCreate | PlanBasketUpdate;
 
 function argentinaToday() {
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
@@ -46,8 +47,8 @@ function currencyOf(text: string) {
   return /usd|us\$|d[oó]lares?/i.test(m[1]) ? "USD" : /eur/i.test(m[1]) ? "EUR" : "ARS";
 }
 function categoryOf(text: string) {
-  const s = text.toLocaleLowerCase("es");
-  if (/comida|almuerzo|cena|super|kiosco|pan|cafe/.test(s)) return "Alimentación";
+  const s = text.toLocaleLowerCase("es").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+  if (/comida|almuerzo|cena|super|supermercado|kiosco|pan|cafe|almacen/.test(s)) return "Alimentación";
   if (/taxi|uber|colectivo|tren|subte|nafta|transporte/.test(s)) return "Transporte";
   if (/luz|gas|agua|internet|telefono/.test(s)) return "Servicios";
   if (/farmacia|medic|salud/.test(s)) return "Salud";
@@ -111,7 +112,7 @@ function verifyToken(token: string, userId: string): Proposal | null {
     const data=JSON.parse(Buffer.from(payload,"base64url").toString("utf8")) as {proposal:Proposal;userId:string;expiresAt:number};
     if(data.userId!==userId || data.expiresAt<Date.now() || !data.proposal || typeof data.proposal!=="object") return null;
     const p=data.proposal;
-     if(p.action==="movement.create") return p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) && !!p.description && (p.accountId===null || /^[0-9a-f-]{36}$/i.test(p.accountId)) ? p : null;
+     if(p.action==="movement.batch.create") return Array.isArray(p.movements) && p.movements.length>=2 && p.movements.length<=20 && p.movements.every(m=>m && m.action==="movement.create" && m.amount>0 && ["ARS","USD","EUR"].includes(m.currency) && validDate(m.date) && !!m.description && m.description.length<=120 && ["income","expense"].includes(m.type) && !!m.category && m.accountId===null) ? p : null;\n     if(p.action==="movement.create") return p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) && !!p.description && (p.accountId===null || /^[0-9a-f-]{36}$/i.test(p.accountId)) ? p : null;
     if(p.action==="goal.create") return p.targetAmount>0 && ["ARS","USD","EUR"].includes(p.currency) && p.title.trim().length>0 && (p.targetDate===null || validDate(p.targetDate)) ? p : null;
     if(p.action==="goal.contribution") return /^[0-9a-f-]{36}$/i.test(p.goalId) && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
     if(p.action==="organizer.event.create") return p.title.trim().length>0 && p.title.length<=120 && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
@@ -170,9 +171,32 @@ export async function POST(request:Request) {
       const interpretation=body.transactions===undefined ? await interpretVeraAgentIntent(text,argentinaToday()) : null;
       if(interpretation?.intent==="query") return NextResponse.json({handled:false,intent:"query"});
       if(interpretation?.intent==="unclear") return NextResponse.json({handled:false,needsClarification:true,message:interpretation.clarification||"Quiero asegurarme de entenderte. ¿Qué acción querés que prepare? No modifiqué ningún dato."});
-      if(interpretation?.intent==="action") text=interpretation.canonicalInstruction;
+      let interpretedMovementBatch: MovementCreate[] | null = null;
+      if(interpretation?.intent==="action") {
+        if(interpretation.actions.length>1) {
+          const parsedMovements: MovementCreate[]=[];
+          for(const action of interpretation.actions) {
+            const normalized=action.canonicalInstruction;
+            if(!/^registrar\\s+(?:un\\s+)?(?:gasto|ingreso)\\b/i.test(normalized)) {
+              return NextResponse.json({handled:false,needsClarification:true,message:"Entendí que pedís varias acciones, pero todavía no puedo prepararlas juntas con seguridad. Para no omitir ni modificar nada, separalas en mensajes distintos por ahora."});
+            }
+            const movement=parseMovement(normalized);
+            if(!movement) return NextResponse.json({handled:false,needsClarification:true,message:"Entendí una de las operaciones, pero no pude confirmar todos sus datos. Decime el importe y el concepto de cada movimiento. No preparé ni guardé nada."});
+            const source=action.sourceText.toLocaleLowerCase("es").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
+            const sourceIncome=/\\b(me entro|me entraron|me ingresaron|cobre|recibi|me pagaron|ingreso|ingresaron|cobr[eé])\\b/i.test(source);
+            const sourceExpense=/\\b(gaste|pague|compre|abone|consumi|pago|gasto)\\b/i.test(source);
+            if((sourceIncome && movement.type!=="income") || (sourceExpense && movement.type!=="expense") || (!sourceIncome && !sourceExpense)) {
+              return NextResponse.json({handled:false,needsClarification:true,message:"Quiero confirmar el tipo de una operación para no confundir un ingreso con un gasto. ¿Cuál de los movimientos es el ingreso y cuál es el gasto? No guardé nada."});
+            }
+            parsedMovements.push(movement);
+          }
+          interpretedMovementBatch=parsedMovements;
+        } else {
+          text=interpretation.actions[0]?.canonicalInstruction || text;
+        }
+      }
       let proposal:Proposal|null=null;
-      if(body.transactions!==undefined) {
+      if(interpretedMovementBatch) proposal={action:"movement.batch.create",movements:interpretedMovementBatch};\n      if(body.transactions!==undefined) {
         if(!Array.isArray(body.transactions) || body.transactions.length<1 || body.transactions.length>20) return NextResponse.json({error:"Seleccioná entre 1 y 20 movimientos del documento."},{status:400});
         const transactions:DocumentRow[]=[];
         for(const raw of body.transactions) {
@@ -356,8 +380,8 @@ export async function POST(request:Request) {
       }
       if(!proposal) return NextResponse.json({handled:false});
       if(!signingSecret()) return NextResponse.json({error:"No está configurada la firma segura de acciones de Agent."},{status:503});
-      const label=proposal.action==="organizer.task.create"?"Crear tarea en Organizador":proposal.action==="organizer.task.update"?"Actualizar tarea en Organizador":proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":proposal.action==="plan.list.add"?"Agregar producto a Plan ahorro":proposal.action==="plan.list.remove"?"Quitar producto de Plan ahorro":proposal.action==="plan.list.update"?"Actualizar producto de Plan ahorro":proposal.action==="plan.basket.create"?"Guardar simulación de canasta":proposal.action==="plan.basket.update"?"Actualizar canasta guardada":"Crear evento en Organizador";
-      const fields=proposal.action==="organizer.task.create"
+      const label=proposal.action==="movement.batch.create"?`Registrar ${proposal.movements.length} movimientos`:proposal.action==="organizer.task.create"?"Crear tarea en Organizador":proposal.action==="organizer.task.update"?"Actualizar tarea en Organizador":proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":proposal.action==="plan.list.add"?"Agregar producto a Plan ahorro":proposal.action==="plan.list.remove"?"Quitar producto de Plan ahorro":proposal.action==="plan.list.update"?"Actualizar producto de Plan ahorro":proposal.action==="plan.basket.create"?"Guardar simulación de canasta":proposal.action==="plan.basket.update"?"Actualizar canasta guardada":"Crear evento en Organizador";
+      const fields=proposal.action==="movement.batch.create" ? proposal.movements.flatMap((movement,index)=>[{label:`Movimiento ${index+1}`,value:movement.type==="income"?"Ingreso":"Gasto"},{label:"Concepto",value:movement.description},{label:"Importe",value:`${movement.amount} ${movement.currency}`},{label:"Categoría",value:movement.category},{label:"Fecha",value:movement.date}]) : proposal.action==="organizer.task.create"
         ? [{label:"Tarea",value:proposal.title},{label:"Fecha límite",value:proposal.dueDate||"Sin fecha"},{label:"Prioridad",value:proposal.priority==="high"?"Alta":proposal.priority==="low"?"Baja":"Normal"},{label:"Espacio",value:"Organizador"}]
         : proposal.action==="organizer.task.update"
         ? [{label:"Tarea",value:proposal.taskTitle},{label:"Cambio",value:proposal.status==="completed"?"Marcar como completada":proposal.dueDate!==undefined?"Nueva fecha: "+(proposal.dueDate||"Sin fecha"):proposal.title?"Nuevo título: "+proposal.title:"Actualizar tarea"}]
