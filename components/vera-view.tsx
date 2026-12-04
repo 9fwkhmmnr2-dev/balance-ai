@@ -63,70 +63,67 @@ function VeraModeIsotype({ mode, className = "" }: { mode: VeraMode; className?:
   );
 }
 
-type VeraActionField = { name: string; label: string; type: "text" | "number" | "date" | "time" | "select"; required?: boolean; placeholder?: string; options?: { value: string; label: string }[]; min?: string; step?: string; showWhen?: { field: string; value: string } };
-type VeraActionForm = { title: string; description: string; submitLabel: string; fields: VeraActionField[] };
-const agentActionForms: Record<string, VeraActionForm> = {
-  movement: { title: "Nuevo movimiento", description: "Completá los datos principales. VERA revisará la información y preparará el registro para que lo confirmes.", submitLabel: "Preparar movimiento", fields: [
-    { name: "type", label: "Tipo de movimiento", type: "select", required: true, options: [{ value: "expense", label: "Gasto" }, { value: "income", label: "Ingreso" }, { value: "transfer", label: "Transferencia" }] },
-    { name: "description", label: "Concepto o comercio", type: "text", required: true, placeholder: "Ej.: supermercado, sueldo, alquiler" },
-    { name: "amount", label: "Importe", type: "number", required: true, min: "0.01", step: "0.01", placeholder: "0,00" },
-    { name: "currency", label: "Moneda", type: "select", required: true, options: [{ value: "ARS", label: "ARS · Peso argentino" }, { value: "USD", label: "USD · Dólar" }, { value: "EUR", label: "EUR · Euro" }] },
-    { name: "date", label: "Fecha", type: "date", required: true },
-    { name: "account", label: "Cuenta", type: "text", placeholder: "Ej.: BBVA, Mercado Pago", showWhen: { field: "type", value: "expense" } },
-    { name: "accountIncome", label: "Cuenta de destino", type: "text", placeholder: "Cuenta donde ingresó el dinero", showWhen: { field: "type", value: "income" } },
-    { name: "fromAccount", label: "Cuenta de origen", type: "text", required: true, placeholder: "Cuenta desde la que sale", showWhen: { field: "type", value: "transfer" } },
-    { name: "toAccount", label: "Cuenta de destino", type: "text", required: true, placeholder: "Cuenta que recibe", showWhen: { field: "type", value: "transfer" } },
-    { name: "category", label: "Categoría", type: "text", placeholder: "Ej.: Alimentación, Servicios", showWhen: { field: "type", value: "expense" } }
-  ]},
-  organizer: { title: "Evento o recordatorio", description: "Definí cuándo querés que VERA lo organice. La repetición y la prioridad son opcionales.", submitLabel: "Preparar recordatorio", fields: [
-    { name: "title", label: "¿Qué necesitás recordar?", type: "text", required: true, placeholder: "Ej.: Pagar la factura de luz" },
-    { name: "date", label: "Fecha", type: "date", required: true },
-    { name: "time", label: "Hora", type: "time" },
-    { name: "repeat", label: "Repetición", type: "select", options: [{ value: "none", label: "No se repite" }, { value: "weekly", label: "Cada semana" }, { value: "monthly", label: "Cada mes" }, { value: "yearly", label: "Cada año" }] },
-    { name: "priority", label: "Prioridad", type: "select", options: [{ value: "normal", label: "Normal" }, { value: "high", label: "Alta" }, { value: "urgent", label: "Urgente" }] },
-    { name: "notes", label: "Notas", type: "text", placeholder: "Información adicional (opcional)" }
-  ]},
-  objective: { title: "Nuevo objetivo", description: "Cargá el objetivo y su fecha estimada. VERA puede ayudarte a estructurar el camino antes de guardarlo.", submitLabel: "Preparar objetivo", fields: [
-    { name: "name", label: "Nombre del objetivo", type: "text", required: true, placeholder: "Ej.: Comprar una computadora" },
-    { name: "amount", label: "Monto objetivo", type: "number", required: true, min: "0.01", step: "0.01", placeholder: "0,00" },
-    { name: "currency", label: "Moneda", type: "select", required: true, options: [{ value: "ARS", label: "ARS · Peso argentino" }, { value: "USD", label: "USD · Dólar" }, { value: "EUR", label: "EUR · Euro" }] },
-    { name: "targetDate", label: "Fecha objetivo", type: "date", required: true },
-    { name: "savedAmount", label: "¿Ya tenés una parte ahorrada?", type: "number", min: "0", step: "0.01", placeholder: "0,00 (opcional)" }
-  ]}
-};
-type VeraTool = { module: string; label: string; prompt?: string; action?: "attachment"; formId?: keyof typeof agentActionForms };
+type VeraTool = { module: string; label: string; prompt: string };
 const veraToolCatalog: Record<"copilot" | "planner" | "agent", VeraTool[]> = {
   copilot: [
-    { module: "Inicio", label: "Lectura financiera del día", prompt: "Prepará una lectura de mi situación financiera actual usando únicamente los datos registrados. Resumí lo importante y señalá qué información falta." },
-    { module: "Movimientos", label: "Detectar patrones de gasto", prompt: "Analizá mis movimientos y detectá patrones, recurrencias o registros que merezcan revisión. No modifiques nada." },
-    { module: "Mis cuentas", label: "Analizar distribución de saldos", prompt: "Analizá la distribución de mis saldos por cuenta y moneda. Explicá concentración y liquidez sin modificar datos." },
-    { module: "Transferencias", label: "Evaluar distribución entre cuentas", prompt: "Revisá mis cuentas y explicá si la distribución actual presenta desequilibrios. No inicies transferencias." },
-    { module: "Conversor", label: "Evaluar impacto cambiario", prompt: "Analizá el impacto de convertir entre las monedas que uso, aclarando cotización, fecha y supuestos." },
-    { module: "Seguimiento", label: "Revisar desvíos y límites", prompt: "Revisá mis seguimientos y detectá desvíos respecto de límites u objetivos registrados." },
-    { module: "Documentos", label: "Interpretar un documento", action: "attachment" },
-    { module: "Comparador", label: "Comparar mi canasta", prompt: "Ayudame a comparar los productos y precios de mi canasta. Indicá qué datos faltan y no inventes precios." },
-    { module: "Mercados", label: "Analizar contexto de mercado", prompt: "Prepará un análisis contextual de mercados usando datos disponibles y aclarando fecha y fuente. No recomiendes operaciones automáticas." },
-    { module: "Cotizaciones", label: "Interpretar variaciones", prompt: "Explicá las variaciones recientes de las cotizaciones disponibles, indicando período y fuente." },
-    { module: "Algoritmo", label: "Explicar patrones detectados", prompt: "Explicá los patrones detectados por FINANCE.TRACK, qué datos los respaldan y cuáles son sus límites." },
-    { module: "Notificaciones", label: "Priorizar alertas", prompt: "Revisá las alertas disponibles y ordenalas por relevancia, explicando por qué requieren atención." }
+    { module: "Inicio", label: "Lectura financiera integral", prompt: "Analizá mi situación financiera completa con los datos reales disponibles. Identificá fortalezas, alertas y oportunidades; distinguí hechos de estimaciones y no modifiques nada." },
+    { module: "Movimientos", label: "Detectar patrones de gasto", prompt: "Analizá mis movimientos registrados para detectar patrones, recurrencias, variaciones y posibles inconsistencias. Explicá qué datos respaldan cada hallazgo. No modifiques registros." },
+    { module: "Mis cuentas", label: "Diagnosticar mi liquidez", prompt: "Analizá saldos y distribución por cuenta y moneda. Explicá concentración, disponibilidad y posibles desequilibrios usando exclusivamente datos registrados." },
+    { module: "Transferencias", label: "Evaluar distribución entre cuentas", prompt: "Evaluá la distribución de fondos entre mis cuentas y detectá posibles desequilibrios. No prepares ni ejecutes transferencias." },
+    { module: "Conversor", label: "Analizar impacto cambiario", prompt: "Analizá el impacto de convertir entre las monedas disponibles. Indicá cotización, fecha, fuente y supuestos; no inventes valores." },
+    { module: "Seguimiento", label: "Detectar desvíos", prompt: "Revisá mis seguimientos y detectá desvíos frente a límites, compromisos y objetivos registrados. Priorizá los que requieren atención." },
+    { module: "Organizador", label: "Encontrar conflictos de agenda", prompt: "Revisá mis eventos y tareas para detectar superposiciones, vencimientos próximos y cargas poco realistas. No cambies mi agenda." },
+    { module: "Objetivos", label: "Evaluar viabilidad de objetivos", prompt: "Analizá mis objetivos, avances, montos y fechas. Evaluá su viabilidad con los datos disponibles y explicá qué supuestos faltan." },
+    { module: "Plan ahorro", label: "Encontrar oportunidades de ahorro", prompt: "Analizá mi Plan ahorro, presupuesto, productos y precios registrados. Identificá oportunidades verificables y separá ahorro potencial de ahorro confirmado." },
+    { module: "Operaciones", label: "Revisar una operación", prompt: "Analizá la operación que describa o tenga registrada. Identificá requisitos, costos, riesgos y datos faltantes sin ejecutarla." },
+    { module: "Planificación", label: "Evaluar un plan", prompt: "Evaluá mi plan actual, sus dependencias y plazos. Detectá riesgos, inconsistencias y oportunidades de mejora sin modificarlo." },
+    { module: "Documentos", label: "Interpretar información documental", prompt: "Ayudame a interpretar el documento adjunto o los documentos disponibles. Separá datos extraídos, posibles inconsistencias y puntos que requieren revisión." },
+    { module: "Comparador", label: "Comparar alternativas", prompt: "Compará los productos, precios y canastas disponibles. Explicá diferencias y criterios de conveniencia sin inventar precios ni disponibilidad." },
+    { module: "Mercados", label: "Analizar contexto de mercado", prompt: "Analizá el contexto de mercado con datos actuales disponibles, indicando fecha y fuente. Explicá tendencias y riesgos sin recomendar operaciones automáticas." },
+    { module: "Cotizaciones", label: "Interpretar variaciones", prompt: "Analizá la evolución de las cotizaciones disponibles y explicá sus variaciones por período, indicando fuente y fecha." },
+    { module: "Algoritmo", label: "Explicar patrones del sistema", prompt: "Explicá los patrones y señales que detecta FINANCE.TRACK, qué datos los respaldan y cuáles son sus límites." },
+    { module: "Notificaciones", label: "Priorizar alertas", prompt: "Revisá mis notificaciones y alertas disponibles. Ordenalas por relevancia y explicá qué evento originó cada una." },
+    { module: "Perfil", label: "Analizar preferencias", prompt: "Revisá las preferencias financieras que declaré y explicá cómo influyen en la experiencia y las recomendaciones. No cambies mi perfil." }
   ],
   planner: [
-    { module: "Organizador", label: "Diseñar mi agenda", prompt: "Convertí mis pendientes y fechas mencionadas en una hoja de ruta para el Organizador. Proponé eventos, plazos y recordatorios; no los guardes." },
-    { module: "Objetivos", label: "Crear una hoja de ruta", prompt: "Transformá mis objetivos registrados en etapas, aportes y fechas tentativas. Mostrá los supuestos y no cambies los objetivos." },
-    { module: "Plan ahorro", label: "Planificar mi ahorro", prompt: "Diseñá un plan de ahorro a partir de mis objetivos y datos registrados, con etapas y escenarios claros. No modifiques mi lista ni mis cuentas." },
-    { module: "Operaciones", label: "Preparar una operación", prompt: "Estructurá los pasos y requisitos de la operación que describa, evaluando riesgos y datos faltantes. No la ejecutes." },
-    { module: "Planificación", label: "Construir un plan por etapas", prompt: "Convertí mi pedido en un plan accionable con etapas, dependencias, fechas y prioridades. No crees registros." },
-    { module: "Seguimiento", label: "Programar revisiones", prompt: "Diseñá un cronograma de revisión de mis objetivos y compromisos, con hitos y fechas propuestas. No guardes cambios." }
+    { module: "Inicio", label: "Diseñar mi hoja de ruta financiera", prompt: "A partir de mi situación financiera registrada, diseñá una hoja de ruta por etapas con prioridades y supuestos. No crees ni modifiques registros." },
+    { module: "Movimientos", label: "Planificar ajustes de gastos", prompt: "Diseñá un plan realista para revisar y optimizar mis gastos a partir de movimientos reales. Proponé etapas y metas sin alterar movimientos." },
+    { module: "Mis cuentas", label: "Planificar distribución de liquidez", prompt: "Prepará un esquema de distribución de liquidez entre mis cuentas considerando saldos y monedas reales. Mostrá alternativas, sin mover dinero." },
+    { module: "Transferencias", label: "Diseñar una ruta de transferencias", prompt: "Diseñá una propuesta de transferencias entre mis cuentas según el objetivo que indique. Señalá montos, origen, destino y datos faltantes; no ejecutes nada." },
+    { module: "Conversor", label: "Planificar una conversión", prompt: "Armá escenarios para la conversión que necesito, comparando importes y cotizaciones disponibles. Aclarame supuestos y riesgos." },
+    { module: "Seguimiento", label: "Diseñar un calendario de control", prompt: "Diseñá un calendario de revisiones para mis seguimientos, límites y compromisos. Proponé hitos y frecuencia sin guardar cambios." },
+    { module: "Organizador", label: "Reorganizar mi agenda", prompt: "Organizá mis tareas y eventos en una hoja de ruta priorizada. Considerá fechas, duración y conflictos; proponé cambios sin guardarlos." },
+    { module: "Objetivos", label: "Construir un plan para mis objetivos", prompt: "Convertí mis objetivos registrados en etapas, aportes y fechas tentativas. Mostrá escenarios y dependencias sin modificar los objetivos." },
+    { module: "Plan ahorro", label: "Diseñar un plan de ahorro", prompt: "Diseñá un plan de ahorro a partir de mi presupuesto, canasta y objetivos registrados. Compará escenarios y aclarame qué datos son estimados." },
+    { module: "Operaciones", label: "Preparar una operación por etapas", prompt: "Convertí la operación que describa en un plan por etapas con requisitos, dependencias, fechas y controles. No la ejecutes." },
+    { module: "Planificación", label: "Construir un plan accionable", prompt: "Transformá mi pedido en un plan accionable con etapas, responsables si están definidos, dependencias, fechas y prioridades. No crees registros." },
+    { module: "Documentos", label: "Planificar revisión documental", prompt: "Organizá la revisión del documento adjunto o disponible: qué datos extraer, qué validar y qué pasos seguir. No importes ni guardes información." },
+    { module: "Comparador", label: "Planificar la mejor compra", prompt: "Diseñá una estrategia de compra a partir de los productos y precios disponibles, considerando presupuesto, cantidades y criterios de elección." },
+    { module: "Mercados", label: "Preparar escenarios de mercado", prompt: "Prepará escenarios de mercado a partir de información disponible, con variables, horizontes y riesgos. No indiques que son certezas." },
+    { module: "Cotizaciones", label: "Planificar seguimiento cambiario", prompt: "Diseñá un esquema para seguir las cotizaciones que me interesan, con umbrales y frecuencia sugeridos. No configures alertas sin autorización." },
+    { module: "Algoritmo", label: "Diseñar mejoras de hábitos", prompt: "Usá los patrones detectados para diseñar un plan de mejora gradual, con prioridades e indicadores para evaluar avances." },
+    { module: "Notificaciones", label: "Organizar un plan de alertas", prompt: "Diseñá qué alertas serían útiles, cuándo deberían activarse y cómo priorizarlas. No cambies la configuración." },
+    { module: "Perfil", label: "Planificar ajustes de preferencias", prompt: "Proponé ajustes de preferencias a partir de mis necesidades declaradas. Explicá el impacto de cada cambio sin modificar el perfil." }
   ],
   agent: [
-    { module: "Movimientos", label: "Preparar un nuevo movimiento", formId: "movement", prompt: "Ayudame a cargar el movimiento que describa. Identificá tipo, importe, moneda, fecha, cuenta y categoría; pedí los datos faltantes y mostrame una vista previa para confirmar. No afirmes que quedó guardado." },
-    { module: "Organizador", label: "Crear evento o recordatorio", formId: "organizer", prompt: "Prepará en el Organizador el evento o recordatorio que describa. Extraé título, fecha, hora y repetición si corresponde; preguntá lo que falte y pedí confirmación antes de guardar. No afirmes que quedó creado." },
-    { module: "Objetivos", label: "Preparar un objetivo", formId: "objective", prompt: "Prepará el alta o actualización del objetivo que describa. Identificá nombre, monto, moneda y fecha objetivo; pedí lo que falte y solicitá confirmación antes de guardar. No afirmes que quedó guardado." },
-    { module: "Seguimiento", label: "Crear un seguimiento", prompt: "Prepará un seguimiento para el compromiso o límite que describa. Identificá título, fecha y prioridad, preguntá lo que falte y pedí confirmación antes de guardar." },
-    { module: "Notificaciones", label: "Preparar una alerta", prompt: "Prepará una alerta relacionada con el evento o condición que describa. Definí motivo, fecha y prioridad; pedí confirmación antes de crearla." },
-    { module: "Perfil", label: "Preparar un cambio de preferencias", prompt: "Ayudame a preparar el cambio de preferencias de perfil que describa. Mostrá exactamente qué campos cambiarían y pedí confirmación antes de guardar." },
-    { module: "Documentos", label: "Preparar datos desde un archivo", action: "attachment" },
-    { module: "Plan ahorro", label: "Actualizar mi lista de ahorro", prompt: "Prepará los cambios solicitados para mi Plan ahorro. Mostrá productos, cantidades y precios identificados, señalá datos faltantes y pedí confirmación antes de guardar. No inventes precios." }
+    { module: "Inicio", label: "Preparar un resumen operativo", prompt: "Prepará un resumen operativo de mi situación con datos reales y proponé las acciones concretas que puedo autorizar. No afirmes haber ejecutado nada." },
+    { module: "Movimientos", label: "Organizar movimientos existentes", prompt: "Ayudame a organizar movimientos existentes: identificá registros que puedan clasificarse, agruparse o corregirse. Mostrame cada cambio propuesto y pedí mi confirmación explícita antes de modificar datos. No abras un formulario para crear un movimiento nuevo." },
+    { module: "Mis cuentas", label: "Actualizar datos de cuentas", prompt: "Ayudame a revisar y preparar actualizaciones de los datos de mis cuentas. Indicá exactamente qué campos cambiarían y pedí confirmación antes de guardar. No muevas dinero." },
+    { module: "Transferencias", label: "Preparar una transferencia", prompt: "Interpretá la transferencia que describa, verificá cuentas, moneda y datos faltantes, y presentá una vista previa. No ejecutes transferencias ni movimientos de dinero." },
+    { module: "Conversor", label: "Preparar una conversión", prompt: "Calculá la conversión solicitada con cotizaciones disponibles y presentá el resultado, fecha y fuente. No ejecutes operaciones cambiarias." },
+    { module: "Seguimiento", label: "Gestionar mis seguimientos", prompt: "Ayudame a crear, actualizar o cerrar el seguimiento que describa. Primero identificá el registro y los cambios exactos; pedí confirmación antes de guardar." },
+    { module: "Organizador", label: "Gestionar tareas y eventos", prompt: "Ayudame a organizar tareas o eventos a partir de una instrucción en lenguaje natural. Identificá qué crear, modificar o reprogramar; preguntá solo los datos indispensables y pedí confirmación antes de guardar." },
+    { module: "Objetivos", label: "Actualizar el progreso de objetivos", prompt: "Ayudame a actualizar el progreso de un objetivo existente o preparar uno nuevo a partir de lo que te indique. Revisá los datos actuales, mostrá los cambios y pedí confirmación antes de guardar." },
+    { module: "Plan ahorro", label: "Actualizar mi plan de ahorro", prompt: "Ayudame a actualizar mi Plan ahorro: lista, cantidades, presupuesto o preferencias. Usá los precios disponibles, señalá datos faltantes y mostrá una vista previa antes de guardar." },
+    { module: "Operaciones", label: "Gestionar una operación", prompt: "Ayudame a preparar o actualizar la operación que indique. Revisá sus datos, requisitos y estado; mostrá los cambios propuestos y pedí autorización antes de ejecutarlos." },
+    { module: "Planificación", label: "Convertir un plan en tareas", prompt: "Convertí el plan que elija en tareas concretas dentro de FINANCE.TRACK. Mostrá las tareas, fechas y prioridades propuestas y pedí confirmación antes de crearlas." },
+    { module: "Documentos", label: "Extraer y organizar datos", prompt: "Analizá el documento adjunto, extraé los datos relevantes y prepará su organización en el módulo correspondiente. Mostrá los datos para revisión y pedí confirmación antes de importarlos." },
+    { module: "Comparador", label: "Actualizar una comparación", prompt: "Ayudame a actualizar una comparación o canasta existente. Identificá productos y precios disponibles, detallá los cambios y pedí confirmación antes de guardarlos." },
+    { module: "Mercados", label: "Configurar mi panel de seguimiento", prompt: "Ayudame a configurar los indicadores y mercados que quiero seguir. Mostrá la selección y los criterios antes de aplicar cambios; no realices operaciones." },
+    { module: "Cotizaciones", label: "Configurar seguimiento de cotizaciones", prompt: "Ayudame a configurar las cotizaciones que quiero seguir y sus umbrales de aviso. Mostrá la configuración propuesta y pedí confirmación antes de guardarla." },
+    { module: "Algoritmo", label: "Aplicar recomendaciones aprobadas", prompt: "Revisá las recomendaciones del algoritmo y ayudame a aplicar las que seleccione. Explicá cada cambio y pedí confirmación antes de modificar preferencias o registros." },
+    { module: "Notificaciones", label: "Gestionar alertas", prompt: "Ayudame a crear, ajustar o resolver la alerta que indique. Identificá el evento y la configuración exacta, y pedí confirmación antes de guardar." },
+    { module: "Perfil", label: "Actualizar mis preferencias", prompt: "Ayudame a actualizar las preferencias de mi perfil según lo que indique. Mostrá los campos exactos que cambiarían y pedí confirmación antes de guardar." }
   ]
 };
 
@@ -245,8 +242,6 @@ export default function VeraView() {
   const [showGoldWelcome, setShowGoldWelcome] = useState(false);
   const [goldDemoPhase, setGoldDemoPhase] = useState<"idle" | "unstable" | "nucleus-gold" | "focus" | "transform" | "complete" | "dismissed">("idle");
   const [showTools, setShowTools] = useState(false);
-  const [activeActionForm, setActiveActionForm] = useState<keyof typeof agentActionForms | null>(null);
-  const [actionFormValues, setActionFormValues] = useState<Record<string, string>>({});
 
   const [selectedMode, setSelectedMode] = useState<"copilot" | "planner" | "agent">("copilot");
   const [showModeMenu, setShowModeMenu] = useState(false);
@@ -666,33 +661,7 @@ export default function VeraView() {
     event.preventDefault();
     void sendMessage(draft);
   }
-  function openAgentActionForm(formId: keyof typeof agentActionForms) {
-    const form = agentActionForms[formId];
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    const defaults: Record<string, string> = {};
-    form.fields.forEach((field) => {
-      defaults[field.name] = field.type === "date" ? today : field.type === "select" ? field.options?.[0]?.value ?? "" : "";
-    });
-    setActionFormValues(defaults);
-    setActiveActionForm(formId);
-    setShowTools(false);
-    setError("");
-  }
 
-  function submitAgentActionForm(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!activeActionForm || sending) return;
-    const form = agentActionForms[activeActionForm];
-    const details = form.fields.filter((field) => (!field.showWhen || actionFormValues[field.showWhen.field] === field.showWhen.value) && actionFormValues[field.name]?.trim()).map((field) => {
-      const option = field.options?.find((item) => item.value === actionFormValues[field.name]);
-      return `- ${field.label}: ${option?.label ?? actionFormValues[field.name].trim()}`;
-    }).join("\\n");
-    const moduleName = activeActionForm === "movement" ? "Movimientos" : activeActionForm === "organizer" ? "Organizador" : "Objetivos";
-    const instruction = `Quiero preparar una acción en el módulo ${moduleName}. Estos son los datos que completé en el formulario:\\n${details}\\n\\nRevisá si los datos son coherentes y señalá cualquier dato obligatorio que falte. Mostrame una vista previa clara de lo que se registraría y pedime confirmación explícita antes de guardar. No digas que fue creado o guardado, no modifiques la base de datos en esta etapa y no realices pagos, transferencias ni movimientos de dinero.`;
-    setActiveActionForm(null);
-    void sendMessage(instruction);
-  }
 
 
   const visibleConversations = showArchived ? archived : conversations;
@@ -944,30 +913,7 @@ export default function VeraView() {
         </div>
       </div>}
 
-      {activeActionForm && <div className="vera-action-backdrop" role="presentation" onClick={() => setActiveActionForm(null)}>
-        <section className={`vera-action-modal${selectedMode === "agent" ? " gold" : ""}`} role="dialog" aria-modal="true" aria-labelledby="vera-action-title" onClick={(event) => event.stopPropagation()}>
-          <header className="vera-action-head">
-            <div><span className="vera-action-kicker">AGENT · ACCIÓN ASISTIDA</span><h2 id="vera-action-title">{agentActionForms[activeActionForm].title}</h2></div>
-            <button type="button" className="vera-action-close" onClick={() => setActiveActionForm(null)} aria-label="Cerrar formulario">×</button>
-          </header>
-          <p className="vera-action-description">{agentActionForms[activeActionForm].description}</p>
-          <form className="vera-action-form" onSubmit={submitAgentActionForm}>
-            <div className="vera-action-fields">
-              {agentActionForms[activeActionForm].fields.filter((field) => !field.showWhen || actionFormValues[field.showWhen.field] === field.showWhen.value).map((field) => <label className="vera-action-field" key={field.name}>
-                <span>{field.label}{field.required ? <i> *</i> : null}</span>
-                {field.type === "select" ? <select required={field.required} value={actionFormValues[field.name] ?? ""} onChange={(event) => setActionFormValues((current) => ({ ...current, [field.name]: event.target.value }))}>
-                  {field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-                </select> : <input type={field.type} required={field.required} min={field.min} step={field.step} placeholder={field.placeholder} value={actionFormValues[field.name] ?? ""} onChange={(event) => setActionFormValues((current) => ({ ...current, [field.name]: event.target.value }))} />}
-              </label>)}
-            </div>
-            <p className="vera-action-notice">Los datos se envían a VERA para preparar una vista previa. Nada se guarda hasta que revises y confirmes la acción.</p>
-            <footer className="vera-action-footer">
-              <button type="button" className="vera-action-cancel" onClick={() => setActiveActionForm(null)}>Cancelar</button>
-              <button type="submit" className="vera-action-submit" disabled={sending}>{agentActionForms[activeActionForm].submitLabel}</button>
-            </footer>
-          </form>
-        </section>
-      </div>}
+
 
       {showHistory && <div className="vera-drawer-backdrop" onClick={() => setShowHistory(false)}>
         <aside className="vera-drawer" aria-label="Historial de conversaciones" onClick={(event) => event.stopPropagation()}>
@@ -1085,10 +1031,8 @@ export default function VeraView() {
                   </button>
                   {!isPlus && selectedMode !== "copilot" ? <div className="vera-tools-locked">Este catálogo pertenece a FINANCE PLUS. Las herramientas se habilitan al desbloquear este modo.</div> : (
                     <section className={`vera-tools-group${selectedMode === "agent" ? " gold" : ""}`}>
-                      {veraToolCatalog[selectedMode].filter((tool) => tool.action !== "attachment").map((tool) => (
+                      {veraToolCatalog[selectedMode].map((tool) => (
                         <button className={`vera-tools-action${selectedMode === "agent" ? " gold" : ""}`} type="button" key={tool.module} onClick={() => {
-                          if (tool.action === "attachment") { setShowTools(false); attachmentRef.current?.click(); return; }
-                          if (selectedMode === "agent" && tool.formId) { openAgentActionForm(tool.formId); return; }
                           setShowTools(false);
                           if (tool.prompt) void sendMessage(tool.prompt);
                         }}>
