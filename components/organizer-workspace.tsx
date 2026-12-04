@@ -3,6 +3,7 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import OrganizerCalendar from "@/components/organizer-calendar";
+import OrganizerTasks from "@/components/organizer-tasks";
 import OrganizerBudgets from "@/components/organizer-budgets";
 import OrganizerRecurrences from "@/components/organizer-recurrences";
 import OrganizerWork from "@/components/organizer-work";
@@ -10,7 +11,7 @@ import OrganizerOverview from "@/components/organizer-overview";
 import OrganizerBusinessOperations from "@/components/organizer-business-operations";
 import OrganizerBusinessAccounts from "@/components/organizer-business-accounts";
 
-type WidgetId = "calendar" | "budgets" | "work" | "operations" | "accounts" | "recurrences" | "overview";
+type WidgetId = "tasks" | "calendar" | "budgets" | "work" | "operations" | "accounts" | "recurrences" | "overview";
 type ProfileContext = {
   income_sources: string[] | null;
   pay_frequency: string | null;
@@ -21,6 +22,7 @@ type ProfileContext = {
 type OrganizerPreferences = { dashboard_widgets: string[]; hidden_widgets: string[]; is_customized: boolean; active_workspace_id?: string | null };
 type OrganizerWorkspaceRecord = { id: string; name: string; workspace_type: "personal" | "business"; business_profile: "freelancer" | "venture" | "company" | null; description: string | null; is_default: boolean };
 const widgetDefinitions: Array<{ id: WidgetId; title: string; description: string; detail: string }> = [
+  { id: "tasks", title: "Tareas", description: "Pendientes, prioridades y fechas límite.", detail: "Organizá tus tareas y hacé seguimiento de lo que tenés por resolver." },
   { id: "calendar", title: "Calendario financiero", description: "Vencimientos, pagos y cobros esperados.", detail: "Centralizá compromisos personales y laborales en una agenda." },
   { id: "budgets", title: "Presupuestos", description: "Límites y seguimiento por categoría.", detail: "Consultá cuánto llevás utilizado y cuánto presupuesto queda." },
   { id: "work", title: "Actividad laboral", description: "Clientes, trabajos, proyectos e ingresos.", detail: "Organizá tu actividad profesional sin importar tu tipo de perfil." },
@@ -29,8 +31,9 @@ const widgetDefinitions: Array<{ id: WidgetId; title: string; description: strin
   { id: "recurrences", title: "Reglas y recurrencias", description: "Ingresos y gastos que se repiten.", detail: "Prepará plantillas y reglas para evitar cargas repetidas." },
   { id: "overview", title: "Resumen y proyecciones", description: "Una visión consolidada de tu organización.", detail: "Reuní compromisos, presupuestos y actividad en un solo panorama." },
 ];
-const defaultOrder: WidgetId[] = ["calendar", "budgets", "work", "operations", "accounts", "recurrences", "overview"];
+const defaultOrder: WidgetId[] = ["tasks", "calendar", "budgets", "work", "operations", "accounts", "recurrences", "overview"];
 const widgetIconPaths: Record<WidgetId, string[]> = {
+ tasks:["M5 12l4 4L19 6","M4 4h16v16H4z"],
  calendar:["M8 2v4M16 2v4M3 10h18","M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"],
  budgets:["M4 19V5M4 19h17","M8 16v-5M13 16V7M18 16V3"],
  work:["M3 7h18v13H3z","M8 7V4h8v3","M3 12h18","M10 12v2h4v-2"],
@@ -47,8 +50,8 @@ function validWidgetIds(values: unknown): WidgetId[] {
 function inferOrder(profile: ProfileContext | null): WidgetId[] {
   const sources = (profile?.income_sources ?? []).map(value => value.toLowerCase());
   const variableIncome = ["freelance", "self_employed", "business", "business_income", "variable"];
-  if (sources.some(source => variableIncome.includes(source))) return ["work", "calendar", "budgets", "operations", "accounts", "recurrences", "overview"];
-  if (profile?.pay_frequency === "daily" || profile?.pay_frequency === "variable") return ["calendar", "work", "budgets", "operations", "accounts", "recurrences", "overview"];
+  if (sources.some(source => variableIncome.includes(source))) return ["tasks", "work", "calendar", "budgets", "operations", "accounts", "recurrences", "overview"];
+  if (profile?.pay_frequency === "daily" || profile?.pay_frequency === "variable") return ["tasks", "calendar", "work", "budgets", "operations", "accounts", "recurrences", "overview"];
   return defaultOrder;
 }
 
@@ -129,6 +132,7 @@ export default function OrganizerWorkspace() {
     const month = today.slice(0,7)+"-01";
     const count = async (query: PromiseLike<{count:number|null;error:unknown}>) => { const result=await query; return result.error ? null : (result.count ?? 0); };
     void Promise.all([
+      count(supabase.from("finance_organizer_tasks").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).in("status",["pending","in_progress"])),
       count(supabase.from("finance_organizer_calendar_events").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("status","pending").gte("due_date",today)),
       count(supabase.from("finance_organizer_budgets").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("month_start",month)),
       count(supabase.from("finance_organizer_clients").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("status","active")),
@@ -139,6 +143,7 @@ export default function OrganizerWorkspace() {
     ]).then(([calendar,budgets,clients,projects,recurrences,suppliers,accounts]) => {
       if(cancelled)return;
       setPreviews({
+        tasks:tasks===null?"Tareas disponibles":tasks+" pendientes",
         calendar:calendar===null?"Agenda disponible":calendar+" pendientes",
         budgets:budgets===null?"Presupuestos del mes":budgets+" activos este mes",
         work:[clients===null?null:clients+" clientes",projects===null?null:projects+" proyectos"].filter(Boolean).join(" · ")||"Actividad profesional",
@@ -265,7 +270,7 @@ export default function OrganizerWorkspace() {
             </button>
             {expanded && <section className="organizer-section-detail">
               <div className="organizer-section-detail-heading"><div><p>{item.detail}</p></div><button type="button" className="organizer-text-button" onClick={() => setActiveSection(null)}>Volver al panel</button></div>
-              {id === "calendar" ? <OrganizerCalendar workspaceId={activeWorkspaceId} /> : id === "budgets" ? <OrganizerBudgets workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "work" ? <OrganizerWork workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "operations" ? <OrganizerBusinessOperations workspaceId={activeWorkspaceId} businessProfile={activeWorkspace?.business_profile ?? null} /> : id === "accounts" ? <OrganizerBusinessAccounts workspaceId={activeWorkspaceId} /> : id === "recurrences" ? <OrganizerRecurrences workspaceId={activeWorkspaceId} /> : <OrganizerOverview workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} />}
+              {id === "tasks" ? <OrganizerTasks workspaceId={activeWorkspaceId} /> : id === "calendar" ? <OrganizerCalendar workspaceId={activeWorkspaceId} /> : id === "budgets" ? <OrganizerBudgets workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "work" ? <OrganizerWork workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "operations" ? <OrganizerBusinessOperations workspaceId={activeWorkspaceId} businessProfile={activeWorkspace?.business_profile ?? null} /> : id === "accounts" ? <OrganizerBusinessAccounts workspaceId={activeWorkspaceId} /> : id === "recurrences" ? <OrganizerRecurrences workspaceId={activeWorkspaceId} /> : <OrganizerOverview workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} />}
             </section>}
           </div>;
         })}
