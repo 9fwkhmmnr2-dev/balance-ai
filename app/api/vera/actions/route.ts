@@ -298,12 +298,12 @@ export async function POST(request:Request) {
           else if(goal?.length>1) return NextResponse.json({handled:false,needsClarification:true,message:"Encontré más de un objetivo con ese nombre. Indicá el nombre completo para elegir el correcto."});
         }
       }
-      if(!proposal && /\b(tarea|pendiente)\b/i.test(lower) && /\b(cre[aá]|cre[eé]|crear|creame|crearme|agreg[aá]|sum[aá]|anot[aá]|arm[aá]|agend[aá]|program[aá])\b/i.test(lower)) {
+      if(!proposal && /\b(tarea|pendiente)\b/i.test(lower) && /\b(cre[aá]|cre[eé]|crear|creame|crearme|agreg[aá]|sum[aá]|anot[aá]|arm[aá]|agend[aá]|program[aá]|asign[aá])\b/i.test(lower)) {
         const workspaceId=await activeOrganizerWorkspace(supabase,userId);
         const dueDate=parseDate(text) || (/\bpasado mañana\b/i.test(lower) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+2);return d.toISOString().slice(0,10);})() : /\bmañana\b/i.test(lower) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);})() : /\bhoy\b/i.test(lower) ? argentinaToday() : null);
         const priority=/\b(urgente|prioridad alta|alta prioridad)\b/i.test(lower)?"high":/\b(prioridad baja|baja prioridad)\b/i.test(lower)?"low":"normal";
-        const title=text.replace(/^.*?\b(?:cre[aá]me|cre[aá]|cre[eé]|crear|crearme|agreg[aá]|sum[aá]|anot[aá]|arm[aá]|agend[aá]|program[aá])\b\s+(?:(?:una?|nueva)\s+)?tarea\b/i,"")
-          .replace(/^\s*(?:para|de)\s+/i,"")
+        const title=text.replace(/^.*?\b(?:cre[aá]me|cre[aá]|cre[eé]|crear|crearme|agreg[aá]|sum[aá]|anot[aá]|arm[aá]|agend[aá]|program[aá]|asign[aá])\b\s+(?:(?:una?|nueva)\s+)?tarea\b/i,"")
+          .replace(/^\s*(?:para|de)\s+/i,"").replace(/^[:–-]\s*/,"")
           .replace(/\b(?:pasado mañana|mañana|hoy|prioridad\s+(?:alta|media|normal|baja)|alta prioridad|baja prioridad)\b/gi," ")
           .replace(/\b\d{4}-\d{2}-\d{2}\b/g," ")
           .replace(/\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/g," ")
