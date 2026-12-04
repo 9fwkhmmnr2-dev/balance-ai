@@ -124,7 +124,7 @@ export default function OrganizerNotes({ workspaceId }: { workspaceId: string })
       workspace_id: workspaceId,
       note_id: note.id,
       title: note.title,
-      description: note.content || null,
+      description: note.content.slice(0, 1000) || null,
       status: "pending",
       priority: "normal",
     });
