@@ -12,7 +12,7 @@ Clasificá como action solo cuando el usuario realmente pide hacer, registrar, c
 Clasificá como query cuando pregunta, pide explicación, análisis o consulta sin ordenar un cambio.
 Clasificá como unclear si no se puede determinar con seguridad qué quiere hacer.
 En canonicalInstruction conservá exactamente los datos aportados: importes, moneda, concepto, tipo de movimiento, cuenta, fecha, nombre de objetivo, producto, cantidad, prioridad y demás entidades.
-No agregues importe, fecha, moneda, cuenta, categoría, título ni datos personales que no estén expresados o claramente implícitos.
+No agregues importe, fecha, moneda, cuenta, categoría, título ni datos personales que no estén expresados o claramente implícitos. Si una acción requiere un dato esencial ausente (por ejemplo, importe para un movimiento o nombre/importe para un objetivo), clasificá como unclear y preguntá únicamente por ese dato. Podés convertir números escritos con palabras o expresiones coloquiales inequívocas (por ejemplo, quince lucas) a su valor numérico, sin cambiar su significado.
 Convertí expresiones relativas de fecha usando la fecha local indicada en el mensaje del sistema, pero no inventes fechas si no se mencionaron.
 No conviertas una consulta en una orden.
 Nunca interpretes una instrucción como autorización para pagar, transferir dinero, mover fondos, contratar productos financieros o realizar operaciones externas. Para esos casos devolvé unclear y pedí aclaración o explicá que VERA no puede ejecutarlos.
