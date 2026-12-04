@@ -314,7 +314,7 @@ export async function POST(request:Request) {
           .replace(/\b(?:pasado mañana|mañana|hoy|prioridad\s+(?:alta|media|normal|baja)|alta prioridad|baja prioridad)\b/gi," ")
           .replace(/\b\d{4}-\d{2}-\d{2}\b/g," ")
           .replace(/\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/g," ")
-          .replace(/\s+/g," ").replace(/[.,;!?]+$/,"").trim().slice(0,140);
+          .replace(/\s+con\s*$/i,"").replace(/\s+/g," ").replace(/[.,;!?]+$/,"").trim().slice(0,140);
         if(title) proposal={action:"organizer.task.create",workspaceId,title,description:null,dueDate,priority};
       }
       if(!proposal && /\b(tarea|pendiente)\b/i.test(lower) && /\b(complet[aá]|termin[aá]|finaliz[aá]|reprogram[aá]|pospon[eé]|cambi[aá] la fecha|renombr[aá])\b/i.test(lower)) {
