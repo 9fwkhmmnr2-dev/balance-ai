@@ -694,15 +694,15 @@ export default function VeraView() {
         .vera-tool-trigger,.vera-mic{display:grid;place-items:center;width:44px;height:46px;flex:0 0 44px;border:1px solid rgba(196,181,253,.19);border-radius:14px;background:linear-gradient(150deg,#211a2d,#15111d);color:#d9cafa;font-size:21px;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 5px 14px rgba(0,0,0,.16);transition:transform .18s ease,border-color .2s ease,background .2s ease,box-shadow .2s ease}
         .vera-tool-trigger:hover,.vera-mic:hover{transform:translateY(-2px);border-color:rgba(196,181,253,.52);box-shadow:0 7px 18px rgba(91,33,182,.2)}
         .vera-tool-trigger:active,.vera-mic:active{transform:scale(.95)}
-        .vera-tools-menu{position:absolute;left:0;bottom:56px;z-index:20;width:min(280px,78vw);padding:12px;border:1px solid rgba(196,181,253,.22);border-radius:16px;background:linear-gradient(155deg,rgba(35,27,49,.98),rgba(14,11,20,.98));box-shadow:0 18px 48px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(18px);animation:vera-tools-in .18s ease both}
-        .vera-tools-title{display:block;margin:1px 2px 9px;color:#bca8e8;font-size:10px;letter-spacing:1px;text-transform:uppercase}
-        .vera-tools-group{padding:0 0 8px;margin:0 0 8px;border-bottom:1px solid rgba(196,181,253,.12)}.vera-tools-group.gold{border-bottom:0;margin-bottom:2px}.vera-tools-group-title{display:block;padding:5px 8px;color:#bca8e8;font-size:9px;font-weight:750;letter-spacing:1.15px}.vera-tools-group.gold .vera-tools-group-title{color:#e3c98f}.vera-tools-locked{margin:5px 8px 8px;color:#b7aebf;font-size:11px;line-height:1.5}
+        .vera-tools-menu{position:absolute;left:0;bottom:56px;z-index:20;width:min(340px,calc(100vw - 30px));max-height:min(58vh,440px);overflow-y:auto;overscroll-behavior:contain;padding:10px;border:1px solid rgba(196,181,253,.22);border-radius:14px;background:linear-gradient(155deg,rgba(35,27,49,.98),rgba(14,11,20,.98));box-shadow:0 18px 48px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(18px);animation:vera-tools-in .18s ease both}
+        .vera-tools-title{display:block;margin:1px 2px 7px;color:#bca8e8;font-size:9px;letter-spacing:1px;text-transform:uppercase}
+        .vera-tools-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px;padding:0 0 6px;margin:0 0 6px;border-bottom:1px solid rgba(196,181,253,.12)}.vera-tools-group.gold{border-bottom:0;margin-bottom:2px}.vera-tools-group-title{display:block;padding:5px 8px;color:#bca8e8;font-size:9px;font-weight:750;letter-spacing:1.15px}.vera-tools-group.gold .vera-tools-group-title{color:#e3c98f}.vera-tools-locked{margin:5px 8px 8px;color:#b7aebf;font-size:11px;line-height:1.5}
         .vera-tools-label{display:block;margin:0 2px 6px;color:#a99dbb;font-size:10px}
         .vera-tools-period{width:100%;margin-bottom:9px;max-width:none;background:#171320;border:1px solid rgba(196,181,253,.2);border-radius:9px;padding:9px;color:#eee5ff;font-size:12px}
-        .vera-tools-action{display:flex;align-items:center;gap:9px;width:100%;padding:10px 9px;border:1px solid transparent;border-radius:10px;background:transparent;color:#e8defa;text-align:left;font-size:12px;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
+        .vera-tools-action{display:flex;align-items:center;gap:7px;width:100%;min-width:0;padding:7px 7px;border:1px solid transparent;border-radius:9px;background:transparent;color:#e8defa;text-align:left;font-size:10px;line-height:1.3;cursor:pointer;transition:background .18s,border-color .18s,transform .18s}
         .vera-tools-action:hover{background:rgba(124,58,237,.17);border-color:rgba(196,181,253,.16);transform:translateX(2px)}
         .vera-tools-action.gold{color:#e8d5a8}.vera-tools-action.gold span:first-child{background:rgba(200,169,107,.17);color:#e8d5a8}.vera-tools-action.gold:hover{background:rgba(200,169,107,.12);border-color:rgba(200,169,107,.25)}
-        .vera-tools-action span:first-child{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;background:rgba(167,139,250,.14);color:#d8c4ff;font-size:15px}.vera-tool-icon svg{display:block;width:16px;height:16px}
+        .vera-tools-action span:first-child{display:grid;place-items:center;width:23px;height:23px;flex:0 0 23px;border-radius:7px;background:rgba(167,139,250,.14);color:#d8c4ff;font-size:12px}.vera-tool-icon svg{display:block;width:16px;height:16px}
         .vera-mic.is-listening{color:#fff;background:linear-gradient(145deg,#8f54df,#5b2b9c);border-color:rgba(221,204,255,.62);box-shadow:0 0 0 4px rgba(139,92,246,.13),0 0 22px rgba(139,92,246,.3);animation:vera-mic-pulse 1.4s ease-in-out infinite}
         .vera-input{flex:1;min-width:0;resize:none;min-height:46px;max-height:132px;background:linear-gradient(155deg,#1b1625,#13101a);border:1px solid rgba(196,181,253,.2);border-radius:14px;padding:12px;color:#f5f3fa;font:inherit;font-size:13px;outline:none;box-shadow:inset 0 2px 7px rgba(0,0,0,.22),0 1px 0 rgba(255,255,255,.025);transition:border-color .22s ease,box-shadow .22s ease,background .22s ease}
         .vera-input:focus{border-color:rgba(196,181,253,.72);background:linear-gradient(155deg,#21192e,#17121f);box-shadow:0 0 0 3px rgba(167,139,250,.13),0 0 24px rgba(124,58,237,.12),inset 0 2px 7px rgba(0,0,0,.18)}
@@ -952,9 +952,16 @@ export default function VeraView() {
                 {showTools && <div className="vera-tools-menu" role="group" aria-label={`Herramientas de ${selectedMode}`}>
                   <button className="vera-tools-close" type="button" aria-label="Cerrar herramientas" onClick={() => setShowTools(false)}>×</button>
                   <strong className="vera-tools-title">{selectedMode === "copilot" ? "COPILOT · INSIGHTS" : selectedMode === "planner" ? "PLANNER · HOJA DE RUTA" : "AGENT · EJECUCIÓN"}</strong>
+                  <button className={`vera-tools-action${selectedMode === "agent" ? " gold" : ""}`} type="button" onClick={() => { setShowTools(false); attachmentRef.current?.click(); }}>
+                    <span className="vera-tool-icon" aria-hidden="true">▧</span>
+                    <span style={{display:"flex",flexDirection:"column",gap:2,minWidth:0}}>
+                      <small style={{fontSize:9,letterSpacing:".08em",opacity:.68,textTransform:"uppercase"}}>Multimodal</small>
+                      <span>Analizar imagen o documento</span>
+                    </span>
+                  </button>
                   {!isPlus && selectedMode !== "copilot" ? <div className="vera-tools-locked">Este catálogo pertenece a FINANCE PLUS. Las herramientas se habilitan al desbloquear este modo.</div> : (
                     <section className={`vera-tools-group${selectedMode === "agent" ? " gold" : ""}`}>
-                      {veraToolCatalog[selectedMode].map((tool) => (
+                      {veraToolCatalog[selectedMode].filter((tool) => tool.action !== "attachment").map((tool) => (
                         <button className={`vera-tools-action${selectedMode === "agent" ? " gold" : ""}`} type="button" key={tool.module} onClick={() => {
                           setShowTools(false);
                           if (tool.action === "attachment") { attachmentRef.current?.click(); return; }
@@ -969,10 +976,6 @@ export default function VeraView() {
                       ))}
                     </section>
                   )}
-                  <label className="vera-tools-label" htmlFor="vera-compose-period">Período para el análisis</label>
-                  <select id="vera-compose-period" className="vera-tools-period" value={period} onChange={(event) => setPeriod(event.target.value as Period)}>
-                    {Object.entries(periodLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-                  </select>
                 </div>}
               </div>
               <textarea ref={composeRef} className="vera-input" rows={1} value={draft} onChange={(event) => handleDraftChange(event.target.value)} placeholder="Escribile a VERA…" aria-label="Mensaje para VERA" maxLength={3000} disabled={sending} />
