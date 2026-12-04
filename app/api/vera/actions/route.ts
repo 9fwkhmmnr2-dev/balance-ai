@@ -47,7 +47,7 @@ function currencyOf(text: string) {
   return /usd|us\$|d[oó]lares?/i.test(m[1]) ? "USD" : /eur/i.test(m[1]) ? "EUR" : "ARS";
 }
 function categoryOf(text: string) {
-  const s = text.toLocaleLowerCase("es").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "");
+  const s = text.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   if (/comida|almuerzo|cena|super|supermercado|kiosco|pan|cafe|almacen/.test(s)) return "Alimentación";
   if (/taxi|uber|colectivo|tren|subte|nafta|transporte/.test(s)) return "Transporte";
   if (/luz|gas|agua|internet|telefono/.test(s)) return "Servicios";
@@ -177,14 +177,14 @@ export async function POST(request:Request) {
           const parsedMovements: MovementCreate[]=[];
           for(const action of interpretation.actions) {
             const normalized=action.canonicalInstruction;
-            if(!/^registrar\\s+(?:un\\s+)?(?:gasto|ingreso)\\b/i.test(normalized)) {
+            if(!/^registrar\s+(?:un\s+)?(?:gasto|ingreso)\b/i.test(normalized)) {
               return NextResponse.json({handled:false,needsClarification:true,message:"Entendí que pedís varias acciones, pero todavía no puedo prepararlas juntas con seguridad. Para no omitir ni modificar nada, separalas en mensajes distintos por ahora."});
             }
             const movement=parseMovement(normalized);
             if(!movement) return NextResponse.json({handled:false,needsClarification:true,message:"Entendí una de las operaciones, pero no pude confirmar todos sus datos. Decime el importe y el concepto de cada movimiento. No preparé ni guardé nada."});
-            const source=action.sourceText.toLocaleLowerCase("es").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
-            const sourceIncome=/\\b(me entro|me entraron|me ingresaron|cobre|recibi|me pagaron|ingreso|ingresaron|cobr[eé])\\b/i.test(source);
-            const sourceExpense=/\\b(gaste|pague|compre|abone|consumi|pago|gasto)\\b/i.test(source);
+            const source=action.sourceText.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+            const sourceIncome=/\b(me entro|me entraron|me ingresaron|cobre|recibi|me pagaron|ingreso|ingresaron|cobr[eé])\b/i.test(source);
+            const sourceExpense=/\b(gaste|pague|compre|abone|consumi|pago|gasto)\b/i.test(source);
             if((sourceIncome && movement.type!=="income") || (sourceExpense && movement.type!=="expense") || (!sourceIncome && !sourceExpense)) {
               return NextResponse.json({handled:false,needsClarification:true,message:"Quiero confirmar el tipo de una operación para no confundir un ingreso con un gasto. ¿Cuál de los movimientos es el ingreso y cuál es el gasto? No guardé nada."});
             }
