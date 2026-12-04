@@ -2679,3 +2679,31 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
 .currency-tool-tabs button{border:1px solid transparent;border-radius:9px;padding:11px 18px;background:transparent;color:#a9a6b0;font-size:13px;font-weight:700;white-space:nowrap;transition:background .18s ease,color .18s ease,border-color .18s ease}
 .currency-tool-tabs button.active{background:linear-gradient(135deg,rgba(197,173,120,.17),rgba(197,173,120,.07));border-color:rgba(197,173,120,.42);color:#e4d2a6}
 @media(max-width:520px){.currency-tool-tabs{width:100%}.currency-tool-tabs button{flex:1;padding:11px 10px}}
+
+
+/* VERA PLUS · identidad dorada compartida por Copilot, Planner y Agent */
+.vera-page.is-gold-active .vera-mode-option.gold .mode-symbol,
+.vera-page.is-gold-active .vera-mode-option.gold .mode-copy strong,
+.vera-page.is-gold-active .vera-mode-option.gold .mode-state{
+  color:#D9BD83;
+}
+.vera-page.is-gold-active .vera-mode-option.gold.active{
+  border-color:rgba(200,169,107,.48);
+  background:linear-gradient(135deg,rgba(200,169,107,.16),rgba(200,169,107,.055));
+}
+.vera-page.is-gold-active .vera-mode-option.gold:focus-visible{
+  outline:2px solid rgba(217,189,131,.75);
+  outline-offset:2px;
+}
+.vera-page.is-gold-active .vera-tools-group.gold .vera-tools-action.gold{
+  color:#F0D9A6;
+  border-color:rgba(200,169,107,.2);
+}
+.vera-page.is-gold-active .vera-tools-group.gold .vera-tool-icon{
+  color:#D9BD83;
+}
+.vera-page.is-gold-active .vera-tools-locked{
+  border-color:rgba(200,169,107,.24);
+  color:#D9BD83;
+  background:rgba(200,169,107,.07);
+}
