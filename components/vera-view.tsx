@@ -11,7 +11,8 @@ const VeraCore3D = dynamic(() => import("./vera-core-3d"), {
 });
 
 type FinancialSummary = { currency: string; period: Period; income: number; expenses: number; netBalance: number; movementsCount: number };
-type ChatMessage = { role: "user" | "model"; content: string; financialSummary?: FinancialSummary };
+type AgentProposal = { action: "movement.create"; description: string; type: "income" | "expense"; amount: number; currency: string; category: string; movementDate: string; currencyWasInferred?: boolean; proposalToken: string };
+type ChatMessage = { role: "user" | "model"; content: string; financialSummary?: FinancialSummary; agentProposal?: AgentProposal; agentProposalState?: "pending" | "done" | "cancelled" };
 type Period = "daily" | "weekly" | "monthly" | "yearly";
 type Conversation = { id: string; title: string; last_message_at: string; archived_at: string | null; created_at?: string };
 type SpeechRecognitionLike = {
@@ -169,6 +170,7 @@ export default function VeraView() {
   const [welcomePhrase, setWelcomePhrase] = useState(() => pickWelcomePhrase());
   const [period, setPeriod] = useState<Period>("monthly");
   const [sending, setSending] = useState(false);
+  const [agentActionBusyIndex, setAgentActionBusyIndex] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -542,6 +544,26 @@ export default function VeraView() {
     setSending(true);
     try {
       const accessToken = await getToken();
+      if (selectedMode === "agent") {
+        const actionResponse = await fetch("/api/vera/actions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+          body: JSON.stringify({ intent: "propose", text }),
+        });
+        const actionPayload = await actionResponse.json() as { handled?: boolean; error?: string; proposal?: Omit<AgentProposal, "proposalToken">; proposalToken?: string };
+        if (!actionResponse.ok) throw new Error(actionPayload.error || "No pude preparar la acción de Agent.");
+        if (actionPayload.handled && actionPayload.proposal && actionPayload.proposalToken) {
+          const completedMessages = [...nextMessages, {
+            role: "model" as const,
+            content: "Preparé esta operación para que la revises. No se guardó nada todavía.",
+            agentProposal: { ...actionPayload.proposal, proposalToken: actionPayload.proposalToken },
+            agentProposalState: "pending" as const,
+          }];
+          setMessages(completedMessages);
+          await saveConversation(completedMessages, conversationId);
+          return;
+        }
+      }
       const response = await fetch("/api/vera/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
@@ -562,6 +584,32 @@ export default function VeraView() {
       setError(cause instanceof Error ? cause.message : "No pude conectar con VERA.");
     } finally {
       setSending(false);
+    }
+  }
+
+  async function approveAgentProposal(index: number) {
+    const proposal = messages[index]?.agentProposal;
+    if (!proposal || messages[index]?.agentProposalState !== "pending" || agentActionBusyIndex !== null) return;
+    setAgentActionBusyIndex(index);
+    setError("");
+    try {
+      const accessToken = await getToken();
+      const response = await fetch("/api/vera/actions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
+        body: JSON.stringify({ intent: "execute", proposalToken: proposal.proposalToken }),
+      });
+      const payload = await response.json() as { success?: boolean; error?: string; movement?: { id: string } };
+      if (!response.ok || !payload.success || !payload.movement?.id) throw new Error(payload.error || "No se pudo verificar el movimiento guardado.");
+      const completedMessages = messages.map((item, itemIndex) => itemIndex === index
+        ? { ...item, agentProposalState: "done" as const, content: "Movimiento guardado y verificado en Movimientos." }
+        : item);
+      setMessages(completedMessages);
+      await saveConversation(completedMessages, conversationId);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No pude guardar la operación.");
+    } finally {
+      setAgentActionBusyIndex(null);
     }
   }
 
@@ -620,6 +668,20 @@ export default function VeraView() {
         .vera-hero h1 span{color:#c4b5fd}
         .vera-sub{max-width:520px;margin:0 auto;color:#b8b2c5;font-size:13px;line-height:1.65}\n        .vera-welcome-phrase{margin:15px auto 0;color:#c4b5fd;font-size:13px;font-style:italic;letter-spacing:.1px;line-height:1.6;animation:vera-phrase-in .9s ease both;text-shadow:0 0 18px rgba(167,139,250,.18)}
                 .vera-chat{margin-top:0;border:0;border-top:1px solid var(--line);border-radius:0;overflow:hidden;background:rgba(10,8,15,.22)}
+        .vera-agent-proposal{margin-top:13px;padding:15px;border:1px solid rgba(218,190,126,.42);border-radius:15px;background:linear-gradient(145deg,rgba(54,42,24,.58),rgba(19,16,13,.82));color:#f4ead4}
+        .vera-agent-proposal-kicker{font-size:9px;letter-spacing:1.5px;font-weight:800;color:#d9bd7d;margin-bottom:8px}
+        .vera-agent-proposal>strong{font-size:13px}
+        .vera-agent-proposal-amount{font-size:25px;font-weight:800;letter-spacing:-.6px;margin:6px 0 12px;color:#f3d99a}
+        .vera-agent-proposal dl{display:grid;gap:8px;margin:0}
+        .vera-agent-proposal dl div{display:flex;justify-content:space-between;gap:12px;font-size:12px}
+        .vera-agent-proposal dt{color:#b9ad96}.vera-agent-proposal dd{margin:0;text-align:right;font-weight:650}
+        .vera-agent-proposal-note{font-size:11px;color:#e7c98b;line-height:1.5;margin:12px 0 0}
+        .vera-agent-proposal-success{font-size:12px;color:#b6d9bb;margin:12px 0 0}
+        .vera-agent-proposal-actions{display:flex;gap:9px;margin-top:14px}
+        .vera-agent-proposal-actions button{border-radius:10px;padding:9px 13px;font-size:11px;font-weight:750;cursor:pointer}
+        .vera-agent-proposal-actions button:first-child{border:1px solid #d7b96e;background:linear-gradient(135deg,#e6cf94,#b28b45);color:#17120a}
+        .vera-agent-proposal-actions button:last-child{border:1px solid rgba(225,211,185,.25);background:rgba(255,255,255,.04);color:#e9dfcc}
+        .vera-agent-proposal-actions button:disabled{opacity:.55;cursor:wait}
         .vera-chat-head{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;border-bottom:1px solid var(--line);min-height:70px}
         .vera-chat-head.is-welcome{align-items:center;justify-content:center;min-height:126px;padding:18px}
         .vera-brand{display:flex;align-items:center;gap:11px;min-width:0}
@@ -932,7 +994,24 @@ export default function VeraView() {
             <p className="vera-welcome-phrase" key={welcomePhrase}>{welcomePhrase}</p>
           </header>}
           <div className="vera-messages" aria-live="polite">
-            {messages.length > 0 && messages.map((message, index) => <div className={`vera-bubble ${message.role === "user" ? "user" : "model"}`} key={index}>{message.role === "model" ? <>{renderModelContent(message.content)}{message.financialSummary && (() => { const summary = message.financialSummary; const comparison = getFinancialComparison(summary); return <div className="vera-financial-card" aria-label="Comparación de ingresos y gastos del período"><div className="vera-financial-card-head"><span className="vera-financial-card-title">Tu período en cifras</span><span className="vera-financial-card-period">{periodLabels[summary.period]}</span></div><div className="vera-financial-grid"><div className="vera-financial-metric"><span>Ingresos</span><strong>{formatFinancialAmount(summary.income, summary.currency)}</strong></div><div className="vera-financial-metric"><span>Gastos</span><strong>{formatFinancialAmount(summary.expenses, summary.currency)}</strong></div><div className="vera-financial-metric net"><span>Balance neto</span><strong>{formatFinancialAmount(summary.netBalance, summary.currency)}</strong></div></div><div className="vera-financial-comparison"><div className="vera-financial-comparison-head"><strong>Ingresos vs. gastos</strong><span>{comparison.expenseRatio === null ? "Sin ingresos para comparar" : `${comparison.expenseRatio.toLocaleString("es-AR",{maximumFractionDigits:1})}% de los ingresos`}</span></div><div className="vera-financial-bar-row"><span className="vera-financial-bar-label">Ingresos</span><div className="vera-financial-track"><div className="vera-financial-fill income" style={{width:`${comparison.incomeWidth}%`}} /></div></div><div className="vera-financial-bar-row"><span className="vera-financial-bar-label">Gastos</span><div className="vera-financial-track"><div className="vera-financial-fill expenses" style={{width:`${comparison.expensesWidth}%`}} /></div></div><div className="vera-financial-insight"><strong>{comparison.outcome}.</strong> {comparison.difference > 0 ? `${summary.netBalance > 0 ? "Quedaron" : "Faltaron"} ${formatFinancialAmount(comparison.difference,summary.currency)} en el período.` : "El total de ingresos y gastos fue el mismo."}</div></div><div className="vera-financial-foot">{summary.movementsCount} movimientos registrados · {summary.currency}</div></div>; })()}</> : message.content}</div>)}
+            {messages.length > 0 && messages.map((message, index) => <div className={`vera-bubble ${message.role === "user" ? "user" : "model"}`} key={index}>{message.role === "model" ? <>{renderModelContent(message.content)}
+                {message.agentProposal && <section className="vera-agent-proposal" aria-label="Revisión de operación">
+                  <div className="vera-agent-proposal-kicker">AGENT · REVISIÓN ANTES DE GUARDAR</div>
+                  <strong>{message.agentProposal.type === "income" ? "Registrar ingreso" : "Registrar gasto"}</strong>
+                  <div className="vera-agent-proposal-amount">{formatFinancialAmount(message.agentProposal.amount, message.agentProposal.currency)}</div>
+                  <dl>
+                    <div><dt>Concepto</dt><dd>{message.agentProposal.description}</dd></div>
+                    <div><dt>Categoría</dt><dd>{message.agentProposal.category}</dd></div>
+                    <div><dt>Fecha</dt><dd>{message.agentProposal.movementDate}</dd></div>
+                  </dl>
+                  {message.agentProposal.currencyWasInferred && <p className="vera-agent-proposal-note">Interpreté la moneda como ARS. Revisá este dato antes de aprobar.</p>}
+                  {message.agentProposalState === "done" ? <p className="vera-agent-proposal-success">Movimiento guardado y verificado en Movimientos.</p>
+                    : message.agentProposalState === "cancelled" ? <p className="vera-agent-proposal-note">Operación cancelada. No se guardó.</p>
+                    : <div className="vera-agent-proposal-actions">
+                      <button type="button" disabled={agentActionBusyIndex === index} onClick={() => void approveAgentProposal(index)}>{agentActionBusyIndex === index ? "Guardando…" : "Aprobar y guardar"}</button>
+                      <button type="button" disabled={agentActionBusyIndex === index} onClick={() => setMessages((current) => current.map((item, itemIndex) => itemIndex === index ? { ...item, agentProposalState: "cancelled" } : item))}>Cancelar</button>
+                    </div>}
+                </section>}{message.financialSummary && (() => { const summary = message.financialSummary; const comparison = getFinancialComparison(summary); return <div className="vera-financial-card" aria-label="Comparación de ingresos y gastos del período"><div className="vera-financial-card-head"><span className="vera-financial-card-title">Tu período en cifras</span><span className="vera-financial-card-period">{periodLabels[summary.period]}</span></div><div className="vera-financial-grid"><div className="vera-financial-metric"><span>Ingresos</span><strong>{formatFinancialAmount(summary.income, summary.currency)}</strong></div><div className="vera-financial-metric"><span>Gastos</span><strong>{formatFinancialAmount(summary.expenses, summary.currency)}</strong></div><div className="vera-financial-metric net"><span>Balance neto</span><strong>{formatFinancialAmount(summary.netBalance, summary.currency)}</strong></div></div><div className="vera-financial-comparison"><div className="vera-financial-comparison-head"><strong>Ingresos vs. gastos</strong><span>{comparison.expenseRatio === null ? "Sin ingresos para comparar" : `${comparison.expenseRatio.toLocaleString("es-AR",{maximumFractionDigits:1})}% de los ingresos`}</span></div><div className="vera-financial-bar-row"><span className="vera-financial-bar-label">Ingresos</span><div className="vera-financial-track"><div className="vera-financial-fill income" style={{width:`${comparison.incomeWidth}%`}} /></div></div><div className="vera-financial-bar-row"><span className="vera-financial-bar-label">Gastos</span><div className="vera-financial-track"><div className="vera-financial-fill expenses" style={{width:`${comparison.expensesWidth}%`}} /></div></div><div className="vera-financial-insight"><strong>{comparison.outcome}.</strong> {comparison.difference > 0 ? `${summary.netBalance > 0 ? "Quedaron" : "Faltaron"} ${formatFinancialAmount(comparison.difference,summary.currency)} en el período.` : "El total de ingresos y gastos fue el mismo."}</div></div><div className="vera-financial-foot">{summary.movementsCount} movimientos registrados · {summary.currency}</div></div>; })()}</> : message.content}</div>)}
             {sending && <div className="vera-thinking" role="status"><span className="vera-mini-coin" aria-hidden="true" /><span>VERA está pensando</span><span className="vera-dots" aria-hidden="true"><i /><i /><i /></span></div>}
           </div>
           {messages.length === 0 && <div className="vera-starters"><div className="vera-starters-label">Algunas ideas para empezar</div>{starters.map((starter) => <button className="vera-starter" key={starter} type="button" disabled={sending} onClick={() => void sendMessage(starter)}>{starter}</button>)}</div>}
