@@ -317,7 +317,7 @@ export async function POST(request:Request) {
           .replace(/\s+con\s*$/i,"").replace(/\s+/g," ").replace(/[.,;!?]+$/,"").trim().slice(0,140);
         if(title) proposal={action:"organizer.task.create",workspaceId,title,description:null,dueDate,priority};
       }
-      if(!proposal && /\b(tarea|pendiente)\b/i.test(lower) && /\b(complet[aá]|termin[aá]|finaliz[aá]|reprogram[aá]|pospon[eé]|cambi[aá] la fecha|renombr[aá])\b/i.test(lower)) {
+      if(!proposal && /\b(tarea|pendiente)\b/i.test(lower) && /\b(complet[aá]|termin[aá]|finaliz[aá]|cancel[aá]|reprogram[aá]|pospon[eé]|cambi[aá] la fecha|renombr[aá])\b/i.test(lower)) {
         const workspaceId=await activeOrganizerWorkspace(supabase,userId);
         const match=text.match(/\b(?:tarea|pendiente)\s+(?:de\s+)?(.+?)(?=\s+(?:para(?:\s+el)?|mañana|pasado mañana|hoy|con prioridad|prioridad|como|a\s+la\s+fecha)|$)/i);
         const taskTitle=(match?.[1]||"").replace(/[.,;!?]+$/,"").trim();
