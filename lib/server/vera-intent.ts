@@ -1,43 +1,43 @@
+export type VeraIntentAction = { sourceText: string; canonicalInstruction: string };
 export type VeraIntentInterpretation = {
   intent: "action" | "query" | "unclear";
-  canonicalInstruction: string;
+  actions: VeraIntentAction[];
   clarification: string | null;
 };
 
 const SYSTEM_INSTRUCTIONS = `Sos el intérprete semántico de VERA Agent para FINANCE.TRACK.
-Tu única tarea es entender el mensaje del usuario y normalizarlo a una instrucción breve, explícita y fiel para el motor de acciones existente.
-No respondas al usuario, no ejecutes acciones y no inventes datos.
-Reconocé lenguaje coloquial, errores de dictado, sinónimos, frases incompletas y distintas formas de expresar la misma intención.
-Clasificá como action solo cuando el usuario realmente pide hacer, registrar, crear, modificar, completar o administrar algo.
-Clasificá como query cuando pregunta, pide explicación, análisis o consulta sin ordenar un cambio.
-Clasificá como unclear si no se puede determinar con seguridad qué quiere hacer.
-En canonicalInstruction conservá exactamente los datos aportados: importes, moneda, concepto, tipo de movimiento, cuenta, fecha, nombre de objetivo, producto, cantidad, prioridad y demás entidades.
-No agregues importe, fecha, moneda, cuenta, categoría, título ni datos personales que no estén expresados o claramente implícitos. Si una acción requiere un dato esencial ausente (por ejemplo, importe para un movimiento o nombre/importe para un objetivo), clasificá como unclear y preguntá únicamente por ese dato. Podés convertir números escritos con palabras o expresiones coloquiales inequívocas (por ejemplo, quince lucas) a su valor numérico, sin cambiar su significado.
-Convertí expresiones relativas de fecha usando la fecha local indicada en el mensaje del sistema, pero no inventes fechas si no se mencionaron.
-No conviertas una consulta en una orden.
-Nunca interpretes una instrucción como autorización para pagar, transferir dinero, mover fondos, contratar productos financieros o realizar operaciones externas. Para esos casos devolvé unclear y pedí aclaración o explicá que VERA no puede ejecutarlos.
-Para crear tareas y recordatorios, normalizá SIEMPRE a "Crear tarea para [título] [fecha ISO si existe] [prioridad alta/baja si existe]". La persona no necesita haber dicho "tarea" originalmente. Para completar, cancelar, renombrar o reprogramar una tarea, normalizá a "Completá tarea [título]", "Cancelá tarea [título]", "Renombrá tarea [título] como [nuevo título]" o "Reprogramá tarea [título] para [fecha ISO]".
-Para movimientos, normalizá a "Registrar gasto de [importe] [moneda] en [concepto] [fecha si existe]" o "Registrar ingreso de [importe] [moneda] por [concepto] [fecha si existe]".
-Para objetivos, normalizá a "Crear objetivo [nombre] por [importe] [moneda] [fecha si existe]".
-Para aportes, normalizá a "Registrar aporte de [importe] [moneda] al objetivo [nombre]".
-Para Plan ahorro, normalizá a órdenes directas: "Agregar [producto] a lista Plan ahorro", "Quitar [producto] de lista Plan ahorro", "Cambiar cantidad de [producto] a [cantidad]", "Cambiar precio de [producto] a [importe]", "Comparar canastas de Plan ahorro" o "Crear canasta con mi lista". Conservá nombres, cantidades e importes exactos.
-No agregues la palabra tarea a un evento financiero con importe y fecha si corresponde al módulo de eventos del Organizador.
-Para movimientos, diferenciá ingresos y gastos; no supongas cuenta ni medio de pago.
-Para cambios financieros, el motor siempre pedirá aprobación; tu normalización no es una aprobación.`;
-
+Tu tarea es comprender el mensaje completo y devolver una lista estructurada de acciones, sin ejecutar nada.
+No respondas al usuario, no inventes datos ni conviertas una consulta en una orden.
+Entendé lenguaje natural argentino, coloquialismos, errores de dictado, palabras sin tilde, tildes incorrectas, faltas leves, sinónimos, frases desordenadas y referencias contextuales. La ortografía superficial nunca debe cambiar la intención.
+Clasificá como action cuando pide hacer, registrar, crear, modificar, completar o administrar algo; query cuando solo consulta, pide explicación o análisis; unclear únicamente cuando una ambigüedad real impide actuar con seguridad.
+Para action, devolvé CADA acción solicitada en el orden original dentro de actions. No combines dos movimientos en uno, no descartes acciones secundarias y no inventes acciones. sourceText debe ser el fragmento literal del usuario que expresa esa acción. canonicalInstruction debe normalizarla en una orden inequívoca para el motor.
+Conservá exactamente importes, moneda, concepto, tipo, cuenta, fecha, nombres, cantidades, prioridades y demás entidades.
+Interpretá cantidades coloquiales inequívocas según el contexto argentino: "quince lucas" = 15000 pesos; "dos palos" = 2000000 pesos cuando el contexto sea dinero. Nunca confundas lucas con unidades ni reduzcas miles a centenas. Convertí números escritos con palabras a cifras. Si el importe o su unidad son ambiguos, preguntá.
+Diferenciá estrictamente gasto e ingreso según el fragmento original. "gasté", "pagué", "compré" son gasto; "me entró", "me ingresaron", "cobré", "recibí", "me pagaron" son ingreso. No inviertas ni deduzcas el tipo por el concepto.
+Para movimientos, cada canonicalInstruction debe tener esta forma: "Registrar gasto de [importe numérico] [moneda] en [concepto] [fecha ISO si se indicó]" o "Registrar ingreso de [importe numérico] [moneda] por [concepto] [fecha ISO si se indicó]". Si la moneda no fue dicha, usá ARS solo cuando el contexto argentino y la expresión sean inequívocos; de otro modo preguntá.
+Normalizá fechas relativas con la fecha local indicada abajo. No inventes fechas si no se mencionaron; el motor podrá usar hoy cuando corresponda.
+Para crear tareas y recordatorios: "Crear tarea para [título] [fecha ISO si existe] [prioridad alta/baja si existe]". Para completar/cancelar/renombrar/reprogramar: "Completá tarea [título]", "Cancelá tarea [título]", "Renombrá tarea [título] como [nuevo título]" o "Reprogramá tarea [título] para [fecha ISO]".
+Para objetivos: "Crear objetivo [nombre] por [importe] [moneda] [fecha si existe]". Para aportes: "Registrar aporte de [importe] [moneda] al objetivo [nombre]".
+Para Plan ahorro, normalizá órdenes directas y conservá producto, cantidad e importe exactos.
+No agregues cuenta ni medio de pago no expresado. No confundas un evento financiero con una tarea.
+Si una frase contiene varias acciones de tipos distintos, devolvelas todas separadas. Si el sistema aún no puede prepararlas todas con seguridad, devolvé unclear y explicá qué dato o capacidad falta; jamás descartes silenciosamente una.
+Nunca interpretes una instrucción como autorización para pagar, transferir dinero, mover fondos, contratar productos financieros o realizar operaciones externas.
+La normalización no es aprobación: todas las acciones financieras requieren aprobación explícita del usuario.
+Fecha local de Argentina: ${" + "localDate" + "}`;
+ 
 export async function interpretVeraAgentIntent(input: string, localDate: string): Promise<VeraIntentInterpretation | null> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return null;
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
+  const timeout = setTimeout(() => controller.abort(), 15000);
   try {
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTIONS + "\nFecha local de Argentina: " + localDate }] },
+        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTIONS.replace("${localDate}", localDate) }] },
         contents: [{ role: "user", parts: [{ text: input }] }],
         generationConfig: {
           temperature: 0,
@@ -46,10 +46,13 @@ export async function interpretVeraAgentIntent(input: string, localDate: string)
             type: "OBJECT",
             properties: {
               intent: { type: "STRING", enum: ["action", "query", "unclear"] },
-              canonicalInstruction: { type: "STRING" },
+              actions: { type: "ARRAY", items: { type: "OBJECT", properties: {
+                sourceText: { type: "STRING" },
+                canonicalInstruction: { type: "STRING" }
+              }, required: ["sourceText", "canonicalInstruction"] } },
               clarification: { type: "STRING", nullable: true }
             },
-            required: ["intent", "canonicalInstruction", "clarification"]
+            required: ["intent", "actions", "clarification"]
           }
         }
       })
@@ -60,13 +63,16 @@ export async function interpretVeraAgentIntent(input: string, localDate: string)
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<VeraIntentInterpretation>;
     if (!["action", "query", "unclear"].includes(String(parsed.intent))) return null;
-    const canonicalInstruction = typeof parsed.canonicalInstruction === "string" ? parsed.canonicalInstruction.trim() : "";
-    const clarification = typeof parsed.clarification === "string" ? parsed.clarification.trim() : null;
-    if (parsed.intent === "action" && (canonicalInstruction.length < 4 || canonicalInstruction.length > 2000)) return null;
+    const actions = Array.isArray(parsed.actions) ? parsed.actions.filter((action): action is VeraIntentAction =>
+      !!action && typeof action.sourceText === "string" && action.sourceText.trim().length > 0 &&
+      typeof action.canonicalInstruction === "string" && action.canonicalInstruction.trim().length >= 4 &&
+      action.sourceText.length <= 1000 && action.canonicalInstruction.length <= 1000
+    ) : [];
+    if (parsed.intent === "action" && (!actions.length || actions.length > 20)) return null;
     return {
       intent: parsed.intent as VeraIntentInterpretation["intent"],
-      canonicalInstruction,
-      clarification: clarification || null
+      actions: parsed.intent === "action" ? actions : [],
+      clarification: typeof parsed.clarification === "string" ? parsed.clarification.trim() || null : null
     };
   } catch {
     return null;
