@@ -184,7 +184,7 @@ export async function POST(request:Request) {
           if(!target) return NextResponse.json({handled:false,needsClarification:true,message:"Indicame el nombre exacto de la canasta que querés modificar. No cambié nada."});
           const basketItems=Array.isArray(target.items)?target.items as Array<Record<string,unknown>>:[];
           const item=basketItems.find(row=>typeof row.name==="string"&&lower.includes(String(row.name).toLocaleLowerCase("es")));
-          const addingToBasket=/\\b(agreg[aá]|sum[aá]|incorpor[aá])\\b/i.test(lower);
+          const addingToBasket=/\b(agreg[aá]|sum[aá]|incorpor[aá])\b/i.test(lower);
           if(!item&&!addingToBasket) return NextResponse.json({handled:false,needsClarification:true,message:"No pude identificar el producto dentro de esa canasta. Indicame su nombre exacto."});
           let nextItems=[...basketItems];
           if(/\b(quita|quit[aá]|saca|sac[aá]|elimina|borr[aá])\b/i.test(lower)) nextItems=nextItems.filter(row=>row!==item);
