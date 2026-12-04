@@ -184,7 +184,8 @@ export async function POST(request:Request) {
           if(!target) return NextResponse.json({handled:false,needsClarification:true,message:"Indicame el nombre exacto de la canasta que querés modificar. No cambié nada."});
           const basketItems=Array.isArray(target.items)?target.items as Array<Record<string,unknown>>:[];
           const item=basketItems.find(row=>typeof row.name==="string"&&lower.includes(String(row.name).toLocaleLowerCase("es")));
-          if(!item) return NextResponse.json({handled:false,needsClarification:true,message:"No pude identificar el producto dentro de esa canasta. Indicame su nombre exacto."});
+          const addingToBasket=/\\b(agreg[aá]|sum[aá]|incorpor[aá])\\b/i.test(lower);
+          if(!item&&!addingToBasket) return NextResponse.json({handled:false,needsClarification:true,message:"No pude identificar el producto dentro de esa canasta. Indicame su nombre exacto."});
           let nextItems=[...basketItems];
           if(/\b(quita|quit[aá]|saca|sac[aá]|elimina|borr[aá])\b/i.test(lower)) nextItems=nextItems.filter(row=>row!==item);
           else if(/\b(agreg[aá]|sum[aá]|incorpor[aá])\b/i.test(lower)) {
@@ -198,7 +199,7 @@ export async function POST(request:Request) {
           } else {
             const quantity=text.match(/\b(?:a|por)\s+(\d{1,3})\b/i);
             const price=extractAmount(text);
-            const index=nextItems.indexOf(item);
+            const index=nextItems.indexOf(item!);
             if(/cantidad/i.test(lower)&&quantity) nextItems[index]={...item,quantity:Number(quantity[1]),lineTotal:Number(quantity[1])*Number(item.unitPrice)};
             else if(/precio/i.test(lower)&&price!==null) nextItems[index]={...item,unitPrice:price,lineTotal:Number(item.quantity)*price};
             else return NextResponse.json({handled:false,needsClarification:true,message:"Decime si querés agregar o quitar el producto, o cambiar su cantidad o precio."});
