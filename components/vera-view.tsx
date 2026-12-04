@@ -63,7 +63,7 @@ function VeraModeIsotype({ mode, className = "" }: { mode: VeraMode; className?:
   );
 }
 
-type VeraActionField = { name: string; label: string; type: "text" | "number" | "date" | "time" | "select"; required?: boolean; placeholder?: string; options?: { value: string; label: string }[]; min?: string; step?: string };
+type VeraActionField = { name: string; label: string; type: "text" | "number" | "date" | "time" | "select"; required?: boolean; placeholder?: string; options?: { value: string; label: string }[]; min?: string; step?: string; showWhen?: { field: string; value: string } };
 type VeraActionForm = { title: string; description: string; submitLabel: string; fields: VeraActionField[] };
 const agentActionForms: Record<string, VeraActionForm> = {
   movement: { title: "Nuevo movimiento", description: "Completá los datos principales. VERA revisará la información y preparará el registro para que lo confirmes.", submitLabel: "Preparar movimiento", fields: [
@@ -72,8 +72,11 @@ const agentActionForms: Record<string, VeraActionForm> = {
     { name: "amount", label: "Importe", type: "number", required: true, min: "0.01", step: "0.01", placeholder: "0,00" },
     { name: "currency", label: "Moneda", type: "select", required: true, options: [{ value: "ARS", label: "ARS · Peso argentino" }, { value: "USD", label: "USD · Dólar" }, { value: "EUR", label: "EUR · Euro" }] },
     { name: "date", label: "Fecha", type: "date", required: true },
-    { name: "account", label: "Cuenta", type: "text", placeholder: "Ej.: BBVA, Mercado Pago" },
-    { name: "category", label: "Categoría", type: "text", placeholder: "Ej.: Alimentación, Servicios" }
+    { name: "account", label: "Cuenta", type: "text", placeholder: "Ej.: BBVA, Mercado Pago", showWhen: { field: "type", value: "expense" } },
+    { name: "accountIncome", label: "Cuenta de destino", type: "text", placeholder: "Cuenta donde ingresó el dinero", showWhen: { field: "type", value: "income" } },
+    { name: "fromAccount", label: "Cuenta de origen", type: "text", required: true, placeholder: "Cuenta desde la que sale", showWhen: { field: "type", value: "transfer" } },
+    { name: "toAccount", label: "Cuenta de destino", type: "text", required: true, placeholder: "Cuenta que recibe", showWhen: { field: "type", value: "transfer" } },
+    { name: "category", label: "Categoría", type: "text", placeholder: "Ej.: Alimentación, Servicios", showWhen: { field: "type", value: "expense" } }
   ]},
   organizer: { title: "Evento o recordatorio", description: "Definí cuándo querés que VERA lo organice. La repetición y la prioridad son opcionales.", submitLabel: "Preparar recordatorio", fields: [
     { name: "title", label: "¿Qué necesitás recordar?", type: "text", required: true, placeholder: "Ej.: Pagar la factura de luz" },
@@ -665,7 +668,8 @@ export default function VeraView() {
   }
   function openAgentActionForm(formId: keyof typeof agentActionForms) {
     const form = agentActionForms[formId];
-    const today = new Date().toLocaleDateString("en-CA");
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     const defaults: Record<string, string> = {};
     form.fields.forEach((field) => {
       defaults[field.name] = field.type === "date" ? today : field.type === "select" ? field.options?.[0]?.value ?? "" : "";
@@ -680,7 +684,7 @@ export default function VeraView() {
     event.preventDefault();
     if (!activeActionForm || sending) return;
     const form = agentActionForms[activeActionForm];
-    const details = form.fields.filter((field) => actionFormValues[field.name]?.trim()).map((field) => {
+    const details = form.fields.filter((field) => (!field.showWhen || actionFormValues[field.showWhen.field] === field.showWhen.value) && actionFormValues[field.name]?.trim()).map((field) => {
       const option = field.options?.find((item) => item.value === actionFormValues[field.name]);
       return `- ${field.label}: ${option?.label ?? actionFormValues[field.name].trim()}`;
     }).join("\\n");
@@ -949,7 +953,7 @@ export default function VeraView() {
           <p className="vera-action-description">{agentActionForms[activeActionForm].description}</p>
           <form className="vera-action-form" onSubmit={submitAgentActionForm}>
             <div className="vera-action-fields">
-              {agentActionForms[activeActionForm].fields.map((field) => <label className="vera-action-field" key={field.name}>
+              {agentActionForms[activeActionForm].fields.filter((field) => !field.showWhen || actionFormValues[field.showWhen.field] === field.showWhen.value).map((field) => <label className="vera-action-field" key={field.name}>
                 <span>{field.label}{field.required ? <i> *</i> : null}</span>
                 {field.type === "select" ? <select required={field.required} value={actionFormValues[field.name] ?? ""} onChange={(event) => setActionFormValues((current) => ({ ...current, [field.name]: event.target.value }))}>
                   {field.options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
