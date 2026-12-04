@@ -125,7 +125,7 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
       const {data}=await supabase.auth.getSession(); const token=data.session?.access_token;
       if(!token||!active) return;
       await fetch("/api/plan-ahorro",{method:"PUT",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({
-        household:{...householdContext},preferences:{categories},shopping_list:items,
+        household:{...householdContext},preferences:{categories,brands:householdContext.brands,stores:householdContext.stores,priorities:householdContext.priorities,substitutes:householdContext.substitutes,replenishment:householdContext.replenishment},shopping_list:items,
         budget_amount:budget,budget_currency:currency,purchase_frequency:frequency,
         country_code:country,region,postal_code:postalCode
       })});
