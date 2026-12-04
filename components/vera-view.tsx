@@ -972,10 +972,10 @@ export default function VeraView() {
               <span><strong>{selectedMode === "copilot" ? "Copilot" : selectedMode === "planner" ? "Planner" : "Agent"}</strong><small>{selectedMode === "copilot" ? "INSIGHTS · SOLO LECTURA" : selectedMode === "planner" ? "HOJA DE RUTA" : "EJECUCIÓN · ACCIÓN"}</small></span><span className="chevron" aria-hidden="true">⌄</span>
             </button>
             {showModeMenu && <div className="vera-mode-menu" role="menu" aria-label="Modo de inteligencia de VERA">
-              <button className={`vera-mode-option${selectedMode === "copilot" ? " active" : ""}`} type="button" role="menuitem" onClick={() => { setSelectedMode("copilot"); setShowModeMenu(false); setShowTools(false); }}><VeraModeIsotype mode="copilot" className="mode-symbol" /><span className="mode-copy"><strong>Copilot</strong><small>Piensa contigo. Analiza, interpreta y recomienda sin modificar datos.</small></span><span className="mode-state">{selectedMode === "copilot" ? "✓" : " "}</span></button>
-              <button className={`vera-mode-option${selectedMode === "planner" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("planner"); setShowModeMenu(false); setShowTools(false); }}><VeraModeIsotype mode="planner" className="mode-symbol" /><span className="mode-copy"><strong>Planner</strong><small>Diseña etapas, fechas, prioridades y hojas de ruta.</small></span><span className="mode-state">{isPlus ? (selectedMode === "planner" ? "✓" : "") : "▣"}</span></button>
-              <button className={`vera-mode-option agent${selectedMode === "agent" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("agent"); setShowModeMenu(false); setShowTools(false); }}><VeraModeIsotype mode="agent" className="mode-symbol" /><span className="mode-copy"><strong>Agent</strong><small>Prepara y ejecuta acciones autorizadas sobre tus módulos.</small></span><span className="mode-state">{isPlus ? (selectedMode === "agent" ? "✓" : "") : "▣"}</span></button>
-              {!isPlus && <p style={{ margin: "5px 10px 8px", color: "#a99dbb", fontSize: "10px", lineHeight: 1.5 }}>Planner y Agent se pueden explorar acá, pero se desbloquean con FINANCE PLUS.</p>}
+              <button className={`vera-mode-option gold${selectedMode === "copilot" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("copilot"); setShowModeMenu(false); setShowTools(false); }}><VeraModeIsotype mode="copilot" className="mode-symbol" /><span className="mode-copy"><strong>Copilot</strong><small>Piensa contigo. Analiza, interpreta y recomienda sin modificar datos.</small></span><span className="mode-state">{selectedMode === "copilot" ? "✓" : " "}</span></button>
+              <button className={`vera-mode-option gold${selectedMode === "planner" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("planner"); setShowModeMenu(false); setShowTools(false); }}><VeraModeIsotype mode="planner" className="mode-symbol" /><span className="mode-copy"><strong>Planner</strong><small>Diseña etapas, fechas, prioridades y hojas de ruta.</small></span><span className="mode-state">{isPlus ? (selectedMode === "planner" ? "✓" : "") : "▣"}</span></button>
+              <button className={`vera-mode-option gold${selectedMode === "agent" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("agent"); setShowModeMenu(false); setShowTools(false); }}><VeraModeIsotype mode="agent" className="mode-symbol" /><span className="mode-copy"><strong>Agent</strong><small>Prepara y ejecuta acciones autorizadas sobre tus módulos.</small></span><span className="mode-state">{isPlus ? (selectedMode === "agent" ? "✓" : "") : "▣"}</span></button>
+              {!isPlus && <p style={{ margin: "5px 10px 8px", color: "#D9BD83", fontSize: "10px", lineHeight: 1.5 }}>Copilot, Planner y Agent forman parte de VERA PLUS.</p>}
             </div>}
           </div>
           {usage && <div aria-live="polite" style={{ padding: "0 18px 8px", textAlign: "right", fontSize: "11px", color: "#b9a8d7" }}>{usage.remaining} de {usage.maxCredits} mensajes disponibles · {usage.plan === "plus" ? "FINANCE PLUS" : "FREE"}</div>}
@@ -1022,17 +1022,17 @@ export default function VeraView() {
                 {showTools && <div className="vera-tools-menu" role="group" aria-label={`Herramientas de ${selectedMode}`}>
                   <button className="vera-tools-close" type="button" aria-label="Cerrar herramientas" onClick={() => setShowTools(false)}>×</button>
                   <strong className="vera-tools-title">{selectedMode === "copilot" ? "COPILOT · INSIGHTS" : selectedMode === "planner" ? "PLANNER · HOJA DE RUTA" : "AGENT · EJECUCIÓN"}</strong>
-                  <button className={`vera-tools-action${selectedMode === "agent" ? " gold" : ""}`} type="button" onClick={() => { setShowTools(false); attachmentRef.current?.click(); }}>
+                  <button className="vera-tools-action gold" type="button" onClick={() => { setShowTools(false); attachmentRef.current?.click(); }}>
                     <span className="vera-tool-icon" aria-hidden="true">▧</span>
                     <span style={{display:"flex",flexDirection:"column",gap:2,minWidth:0}}>
                       <small style={{fontSize:9,letterSpacing:".08em",opacity:.68,textTransform:"uppercase"}}>Multimodal</small>
                       <span>Analizar imagen o documento</span>
                     </span>
                   </button>
-                  {!isPlus && selectedMode !== "copilot" ? <div className="vera-tools-locked">Este catálogo pertenece a FINANCE PLUS. Las herramientas se habilitan al desbloquear este modo.</div> : (
-                    <section className={`vera-tools-group${selectedMode === "agent" ? " gold" : ""}`}>
+                  {!isPlus ? <div className="vera-tools-locked">Las herramientas de Copilot, Planner y Agent pertenecen a VERA PLUS.</div> : (
+                    <section className="vera-tools-group gold">
                       {veraToolCatalog[selectedMode].map((tool) => (
-                        <button className={`vera-tools-action${selectedMode === "agent" ? " gold" : ""}`} type="button" key={tool.module} onClick={() => {
+                        <button className="vera-tools-action gold" type="button" key={tool.module} onClick={() => {
                           setShowTools(false);
                           if (tool.prompt) void sendMessage(tool.prompt);
                         }}>
