@@ -84,7 +84,7 @@ function validDate(s: string | null): s is string {
   return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10) === s;
 }
 function parseMovement(text: string): MovementCreate | null {
-  const canonical=text.match(/^registrar\\s+(gasto|ingreso)\\s+de\\s+([0-9.,]+)\\s+(ARS|USD|EUR)\\s+(?:en|por)\\s+(.+?)(?:\\s+(20\\d{2}-\\d{2}-\\d{2}))?$/i);
+  const canonical=text.match(/^registrar\s+(gasto|ingreso)\s+de\s+([0-9.,]+)\s+(ARS|USD|EUR)\s+(?:en|por)\s+(.+?)(?:\s+(20\d{2}-\d{2}-\d{2}))?$/i);
   if(canonical) {
     const description=canonical[4].trim().replace(/[.,;!?]+$/,"").slice(0,120);
     const amount=parseAmount(canonical[2]);
