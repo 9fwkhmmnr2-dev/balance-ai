@@ -67,7 +67,7 @@ function VeraModeIsotype({ mode, className = "" }: { mode: VeraMode; className?:
 const veraCapabilities: Record<VeraMode, { title: string; description: string; examples: string[] }> = {
   copilot: { title: "Entender y analizar", description: "Consulta tus datos reales, encuentra patrones y explica qué está pasando. No modifica registros.", examples: ["¿En qué categorías gasté más este mes?", "Compará mis ingresos y gastos de los últimos tres meses.", "¿Cómo viene avanzando mi objetivo de ahorro?"] },
   planner: { title: "Organizar y planificar", description: "Convierte tus ideas en etapas, fechas y prioridades. Te presenta un plan para revisar; no guarda cambios por su cuenta.", examples: ["Organizá mis tareas de esta semana por prioridad.", "Armá un plan para llegar a mi objetivo antes de la fecha límite.", "Prepará una agenda de vencimientos y recordatorios."] },
-  agent: { title: "Resolver tareas por vos", description: "Prepara operaciones reales y te muestra exactamente qué va a cambiar. Cada guardado requiere tu aprobación. Estamos habilitando sus capacidades por etapas.", examples: ["Acabo de gastar $300 en un chupetín. Agregalo a Movimientos.", "Registrá un ingreso de $25.000 por un trabajo.", "Cargá un gasto de $8.500 en transporte."] }
+  agent: { title: "Resolver tareas por vos", description: "Prepara operaciones reales y te muestra exactamente qué va a cambiar. Cada guardado requiere tu aprobación. Sus capacidades se están integrando por etapas.", examples: [] }
 };
 
 function formatFinancialAmount(amount: number, currency: string) {
@@ -756,7 +756,7 @@ export default function VeraView() {
         .vera-compose{padding:13px 15px 15px;border-top:1px solid var(--line);background:rgba(8,7,12,.45);transition:background .25s ease,box-shadow .25s ease}.vera-compose:focus-within{background:linear-gradient(110deg,rgba(36,23,56,.72),rgba(10,8,15,.72));box-shadow:inset 0 1px 0 rgba(196,181,253,.12),0 -8px 28px rgba(91,33,182,.08)}
         .vera-compose form{display:flex;align-items:flex-end;gap:8px;position:relative}
         .vera-compose-tools{position:relative;flex:0 0 auto}
-        .vera-tool-trigger,.vera-mic{display:grid;place-items:center;width:44px;height:46px;flex:0 0 44px;border:1px solid rgba(196,181,253,.19);border-radius:14px;background:linear-gradient(150deg,#211a2d,#15111d);color:#d9cafa;font-size:21px;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 5px 14px rgba(0,0,0,.16);transition:transform .18s ease,border-color .2s ease,background .2s ease,box-shadow .2s ease}
+        .vera-tool-trigger,.vera-mic{display:grid;place-items:center;width:auto;min-width:44px;padding:0 12px;height:46px;flex:0 0 auto;border:1px solid rgba(196,181,253,.19);border-radius:14px;background:linear-gradient(150deg,#211a2d,#15111d);color:#d9cafa;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 5px 14px rgba(0,0,0,.16);transition:transform .18s ease,border-color .2s ease,background .2s ease,box-shadow .2s ease}
         .vera-tool-trigger:hover,.vera-mic:hover{transform:translateY(-2px);border-color:rgba(196,181,253,.52);box-shadow:0 7px 18px rgba(91,33,182,.2)}
         .vera-tool-trigger:active,.vera-mic:active{transform:scale(.95)}
         .vera-action-backdrop{position:fixed;inset:0;z-index:1100;display:grid;place-items:center;padding:16px;background:rgba(3,3,6,.76);backdrop-filter:blur(9px);animation:vera-message-in .18s ease both}
@@ -1046,14 +1046,13 @@ export default function VeraView() {
             }} />
             <form onSubmit={handleSubmit}>
               <div className="vera-compose-tools">
-                <button className="vera-tool-trigger" type="button" aria-label="Abrir herramientas" aria-expanded={showTools} onClick={() => setShowTools((current) => !current)} disabled={sending}>＋</button>
+                <button className="vera-tool-trigger" type="button" aria-label="Abrir capacidades" aria-expanded={showTools} onClick={() => setShowTools((current) => !current)} disabled={sending}>Capacidades</button>
                 {showTools && <div className="vera-tools-menu" role="group" aria-label={`Capacidades de ${selectedMode}`}>
                   <button className="vera-tools-close" type="button" aria-label="Cerrar capacidades" onClick={() => setShowTools(false)}>×</button>
                   <strong className="vera-tools-title">{selectedMode === "copilot" ? "COPILOT · ANÁLISIS" : selectedMode === "planner" ? "PLANNER · PLANIFICACIÓN" : "AGENT · ACCIÓN"}</strong>
                   {!isPlus ? <div className="vera-tools-locked">Copilot, Planner y Agent forman parte de VERA PLUS.</div> : <>
                     <section className="vera-capability-intro"><strong>{veraCapabilities[selectedMode].title}</strong><p>{veraCapabilities[selectedMode].description}</p></section>
-                    <span className="vera-tools-title">EJEMPLOS DE LO QUE PODÉS PEDIR</span>
-                    <div className="vera-capability-examples">{veraCapabilities[selectedMode].examples.map((example) => <button className="vera-capability-example" type="button" key={example} onClick={() => { setShowTools(false); void sendMessage(example); }}>{example}</button>)}</div>
+                    {selectedMode === "agent" ? <section className="vera-capability-intro vera-agent-coming-soon"><strong>Próximamente</strong><p>Estamos preparando cursos y tutoriales de inteligencia artificial aplicada a las finanzas, junto con una conferencia especial de los creadores y administradores de FINANCE.TRACK.</p></section> : <><span className="vera-tools-title">EJEMPLOS DE LO QUE PODÉS PEDIR</span><div className="vera-capability-examples">{veraCapabilities[selectedMode].examples.map((example) => <button className="vera-capability-example" type="button" key={example} onClick={() => { setShowTools(false); void sendMessage(example); }}>{example}</button>)}</div></>}
                     <button className="vera-tools-action gold" type="button" onClick={() => { setShowTools(false); attachmentRef.current?.click(); }}><span className="vera-tool-icon" aria-hidden="true">▧</span><span>Analizar imagen o documento</span></button>
                   </>}
                 </div>}
