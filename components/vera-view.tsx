@@ -67,7 +67,7 @@ function VeraModeIsotype({ mode, className = "" }: { mode: VeraMode; className?:
 const veraCapabilities: Record<VeraMode, { title: string; description: string; examples: string[] }> = {
   copilot: { title: "Entender y analizar", description: "Consulta tus datos reales, encuentra patrones y explica qué está pasando. No modifica registros.", examples: ["¿En qué categorías gasté más este mes?", "Compará mis ingresos y gastos de los últimos tres meses.", "¿Cómo viene avanzando mi objetivo de ahorro?"] },
   planner: { title: "Organizar y planificar", description: "Convierte tus ideas en etapas, fechas y prioridades. Te presenta un plan para revisar; no guarda cambios por su cuenta.", examples: ["Organizá mis tareas de esta semana por prioridad.", "Armá un plan para llegar a mi objetivo antes de la fecha límite.", "Prepará una agenda de vencimientos y recordatorios."] },
-  agent: { title: "Resolver tareas por vos", description: "Prepara operaciones reales y te muestra exactamente qué va a cambiar. Cada guardado requiere tu aprobación. Sus capacidades se están integrando por etapas.", examples: [] }
+  agent: { title: "Resolver tareas por vos", description: "Puede registrar movimientos, crear objetivos y aportes, agendar eventos financieros y preparar importaciones desde documentos. Cada cambio requiere tu aprobación.", examples: [] }
 };
 
 function formatFinancialAmount(amount: number, currency: string) {
