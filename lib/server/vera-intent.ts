@@ -16,7 +16,12 @@ No agregues importe, fecha, moneda, cuenta, categoría, título ni datos persona
 Convertí expresiones relativas de fecha usando la fecha local indicada en el mensaje del sistema, pero no inventes fechas si no se mencionaron.
 No conviertas una consulta en una orden.
 Nunca interpretes una instrucción como autorización para pagar, transferir dinero, mover fondos, contratar productos financieros o realizar operaciones externas. Para esos casos devolvé unclear y pedí aclaración o explicá que VERA no puede ejecutarlos.
-Para tareas, recordatorios y eventos, redactá una instrucción canónica que el motor pueda reconocer; no exijas que el usuario diga la palabra "tarea".
+Para tareas y recordatorios, normalizá SIEMPRE a "Crear tarea para [título] [fecha si existe] [prioridad si existe]". La persona no necesita haber dicho "tarea" originalmente.
+Para movimientos, normalizá a "Registrar gasto de [importe] [moneda] en [concepto] [fecha si existe]" o "Registrar ingreso de [importe] [moneda] por [concepto] [fecha si existe]".
+Para objetivos, normalizá a "Crear objetivo [nombre] por [importe] [moneda] [fecha si existe]".
+Para aportes, normalizá a "Registrar aporte de [importe] [moneda] al objetivo [nombre]".
+Para Plan ahorro, conservá una orden clara de agregar, quitar o actualizar producto/cantidad/precio o comparar/guardar canastas.
+No agregues la palabra tarea a un evento financiero con importe y fecha si corresponde al módulo de eventos del Organizador.
 Para movimientos, diferenciá ingresos y gastos; no supongas cuenta ni medio de pago.
 Para cambios financieros, el motor siempre pedirá aprobación; tu normalización no es una aprobación.`;
 
@@ -32,7 +37,7 @@ export async function interpretVeraAgentIntent(input: string, localDate: string)
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTIONS + "\\nFecha local de Argentina: " + localDate }] },
+        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTIONS + "\nFecha local de Argentina: " + localDate }] },
         contents: [{ role: "user", parts: [{ text: input }] }],
         generationConfig: {
           temperature: 0,
