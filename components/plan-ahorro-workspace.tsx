@@ -65,6 +65,7 @@ type Props = {
   postalCode: string;
   country: string;
   region: string;
+  city: string;
 };
 
 const suggestions: Record<string, string[]> = {
@@ -106,7 +107,7 @@ function sameBasketContents(a: BasketSnapshot, b: BasketSnapshot) {
   return a.currency === b.currency && key(a.items) === key(b.items);
 }
 
-export default function PlanAhorroWorkspace({ initialItems, initialBaskets, householdContext, categories, budget, currency, frequency, isPlus, postalCode, country, region }: Props) {
+export default function PlanAhorroWorkspace({ initialItems, initialBaskets, householdContext, categories, budget, currency, frequency, isPlus, postalCode, country, region, city }: Props) {
   const [items, setItems] = useState<ShoppingItem[]>(initialItems);
   const [query, setQuery] = useState("");
   const [newItem, setNewItem] = useState("");
@@ -127,12 +128,12 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
       await fetch("/api/plan-ahorro",{method:"PUT",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({
         household:{...householdContext},preferences:{categories,brands:householdContext.brands,stores:householdContext.stores,priorities:householdContext.priorities,substitutes:householdContext.substitutes,replenishment:householdContext.replenishment},shopping_list:items,
         budget_amount:budget,budget_currency:currency,purchase_frequency:frequency,
-        country_code:country,region,postal_code:postalCode
+        country_code:country,region,city,postal_code:postalCode
       })});
     };
     const timer=window.setTimeout(()=>{void save();},650);
     return ()=>{active=false;window.clearTimeout(timer);};
-  }, [items, householdContext, categories, budget, currency, frequency, country, region, postalCode]);
+  }, [items, householdContext, categories, budget, currency, frequency, country, region, city, postalCode]);
 
   useEffect(() => {
     const pending = items.filter((item) => !item.estimateAttempted && !item.referencePrice);
