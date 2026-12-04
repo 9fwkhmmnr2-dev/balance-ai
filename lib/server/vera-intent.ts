@@ -48,8 +48,9 @@ export async function interpretVeraAgentIntent(input: string, localDate: string)
               intent: { type: "STRING", enum: ["action", "query", "unclear"] },
               actions: { type: "ARRAY", items: { type: "OBJECT", properties: {
                 sourceText: { type: "STRING" },
-                canonicalInstruction: { type: "STRING" }
-              }, required: ["sourceText", "canonicalInstruction"] } },
+                canonicalInstruction: { type: "STRING" },
+                category: { type: "STRING", nullable: true }
+              }, required: ["sourceText", "canonicalInstruction", "category"] } },
               clarification: { type: "STRING", nullable: true }
             },
             required: ["intent", "actions", "clarification"]
