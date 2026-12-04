@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import styles from "./plan-ahorro.module.css";
+import { supabase } from "@/lib/supabase";
 import PlanAhorroMarket from "./plan-ahorro-market";
 
 type ShoppingItem = {
@@ -54,6 +55,7 @@ type HouseholdContext = {
 // Contexto de configuración del hogar recibido desde Plan ahorro para el análisis contextual de VERA.
 type Props = {
   initialItems: ShoppingItem[];
+  initialBaskets: BasketSnapshot[];
   householdContext: HouseholdContext;
   categories: string[];
   budget: string;
@@ -104,18 +106,33 @@ function sameBasketContents(a: BasketSnapshot, b: BasketSnapshot) {
   return a.currency === b.currency && key(a.items) === key(b.items);
 }
 
-export default function PlanAhorroWorkspace({ initialItems, householdContext, categories, budget, currency, frequency, isPlus, postalCode, country, region }: Props) {
+export default function PlanAhorroWorkspace({ initialItems, initialBaskets, householdContext, categories, budget, currency, frequency, isPlus, postalCode, country, region }: Props) {
   const [items, setItems] = useState<ShoppingItem[]>(initialItems);
   const [query, setQuery] = useState("");
   const [newItem, setNewItem] = useState("");
   const [newQuantity, setNewQuantity] = useState("1");
   const [priceDrafts, setPriceDrafts] = useState<Record<number, PriceDraft>>({});
   const [basketName, setBasketName] = useState("Canasta nueva");
-  const [baskets, setBaskets] = useState<BasketSnapshot[]>([]);
+  const [baskets, setBaskets] = useState<BasketSnapshot[]>(initialBaskets);
   const [months, setMonths] = useState(1);
   const [basketOpen, setBasketOpen] = useState(false);
   const [error, setError] = useState("");
   const [quantityDrafts, setQuantityDrafts] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    let active = true;
+    const save = async () => {
+      const {data}=await supabase.auth.getSession(); const token=data.session?.access_token;
+      if(!token||!active) return;
+      await fetch("/api/plan-ahorro",{method:"PUT",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({
+        household:{...householdContext},preferences:{categories},shopping_list:items,
+        budget_amount:budget,budget_currency:currency,purchase_frequency:frequency,
+        country_code:country,region,postal_code:postalCode
+      })});
+    };
+    const timer=window.setTimeout(()=>{void save();},650);
+    return ()=>{active=false;window.clearTimeout(timer);};
+  }, [items, householdContext, categories, budget, currency, frequency, country, region, postalCode]);
 
   useEffect(() => {
     const pending = items.filter((item) => !item.estimateAttempted && !item.referencePrice);
@@ -236,43 +253,22 @@ export default function PlanAhorroWorkspace({ initialItems, householdContext, ca
     }
   }
 
-  function saveBasket() {
-    if (!draftComplete) {
-      setError("Completá el comercio y el precio de cada producto seleccionado.");
-      return;
-    }
-    if (!isPlus && baskets.length >= 2) {
-      setError("El plan Free permite guardar hasta 2 canastas. Eliminá una para crear otra.");
-      return;
-    }
+  async function saveBasket() {
+    if (!draftComplete) { setError("Completá el comercio y el precio de cada producto seleccionado."); return; }
+    if (!isPlus && baskets.length >= 2) { setError("El plan Free permite guardar hasta 2 canastas. Eliminá una para crear otra."); return; }
     const snapshotItems: PricedItem[] = selectedForBasket.map((item) => {
-      const draft = priceDrafts[item.id];
-      const unitPrice = parseAmount(draft.price) ?? 0;
-      return {
-        id: item.id,
-        name: item.name,
-        quantity: item.quantity,
-        unit: item.unit,
-        ean: item.ean,
-        store: draft.store.trim(),
-        unitPrice,
-        sourceUrl: draft.sourceUrl.trim(),
-        lineTotal: unitPrice * item.quantity,
-      };
+      const draft = priceDrafts[item.id], unitPrice = parseAmount(draft.price) ?? 0;
+      return { id:item.id,name:item.name,quantity:item.quantity,unit:item.unit,ean:item.ean,store:draft.store.trim(),unitPrice,sourceUrl:draft.sourceUrl.trim(),lineTotal:unitPrice*item.quantity };
     });
-    const total = snapshotItems.reduce((sum, item) => sum + item.lineTotal, 0);
-    setBaskets((current) => [{
-      id: crypto.randomUUID(),
-      name: basketName.trim() || "Canasta " + (current.length + 1),
-      createdAt: new Date().toISOString(),
-      currency,
-      items: snapshotItems,
-      total,
-    }, ...current]);
-    setItems((current) => current.map((item) => ({ ...item, selected: false })));
-    setBasketName("Canasta nueva");
-    setBasketOpen(false);
-    setError("");
+    const {data:session}=await supabase.auth.getSession(); const token=session.session?.access_token;
+    if(!token){setError("Tu sesión venció. Volvé a iniciar sesión.");return;}
+    const response=await fetch("/api/plan-ahorro/baskets",{method:"POST",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({name:basketName.trim()||"Canasta "+(baskets.length+1),currency,items:snapshotItems})});
+    const result=await response.json() as {success?:boolean;error?:string;basket?:{id:string;name:string;currency:string;items:PricedItem[];total:number;captured_at:string;created_at:string}};
+    if(!response.ok||!result.success||!result.basket){setError(result.error||"No pude guardar la canasta.");return;}
+    const saved=result.basket;
+    setBaskets((current)=>[{id:saved.id,name:saved.name,createdAt:saved.captured_at||saved.created_at,currency:saved.currency,items:saved.items,total:Number(saved.total)},...current]);
+    setItems((current)=>current.map((item)=>({...item,selected:false})));
+    setBasketName("Canasta nueva");setBasketOpen(false);setError("");
   }
 
   function openVeraWithSavingsContext() {
@@ -399,7 +395,7 @@ export default function PlanAhorroWorkspace({ initialItems, householdContext, ca
           {baskets.map((basket) => <article key={basket.id}>
             <div className={styles.savedBasketHeading}><div><strong>{basket.name}</strong><small>{new Date(basket.createdAt).toLocaleString("es-AR", { dateStyle: "medium", timeStyle: "short" })}</small></div><strong>{money(basket.total, basket.currency)}</strong></div>
             <ul>{basket.items.map((item) => <li key={item.id}><span>{item.name} · {item.quantity} {item.unit} · {item.store}</span><strong>{money(item.lineTotal, basket.currency)}</strong></li>)}</ul>
-            <button type="button" className={styles.textButton} onClick={() => setBaskets((current) => current.filter((entry) => entry.id !== basket.id))}>Eliminar canasta</button>
+            <button type="button" className={styles.textButton} onClick={async () => { const {data}=await supabase.auth.getSession(); const token=data.session?.access_token; if(!token){setError("Tu sesión venció.");return;} const response=await fetch("/api/plan-ahorro/baskets?id="+encodeURIComponent(basket.id),{method:"DELETE",headers:{Authorization:`Bearer ${token}`}}); if(response.ok)setBaskets((current)=>current.filter((entry)=>entry.id!==basket.id)); else setError("No pude eliminar la canasta."); }}>Eliminar canasta</button>
           </article>)}
         </div>
         {activeBasket && budgetValue !== null && <div className={styles.savingsPanel}>
