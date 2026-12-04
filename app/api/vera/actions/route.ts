@@ -178,7 +178,8 @@ export async function POST(request:Request) {
       const interpretation=body.transactions===undefined ? await interpretVeraAgentIntent(text,argentinaToday()) : null;
       if(interpretation?.intent==="query") return NextResponse.json({handled:false,intent:"query"});
       if(interpretation?.intent==="unclear") return NextResponse.json({handled:false,needsClarification:true,message:interpretation.clarification||"Quiero asegurarme de entenderte. ¿Qué acción querés que prepare? No modifiqué ningún dato."});
-      let interpretedMovementBatch: MovementCreate[] | null = null;\n      let interpretedMovementCategory: string | null = null;
+      let interpretedMovementBatch: MovementCreate[] | null = null;
+      let interpretedMovementCategory: string | null = null;
       if(interpretation?.intent==="action") {
         if(interpretation.actions.length>1) {
           const parsedMovements: MovementCreate[]=[];
@@ -389,7 +390,8 @@ export async function POST(request:Request) {
         if(amount && date && title) proposal={action:"organizer.event.create",title,eventType:/\b(cobrar|ingreso|recibir|sueldo)\b/i.test(lower)?"income":"expense",amount,currency:currencyOf(text),category:categoryOf(title),date,notes:"Creado por VERA Agent"};
       }
       if(!proposal && /plan ahorro|lista de compras|canasta/i.test(lower)) return NextResponse.json({handled:false,needsClarification:true,message:"No pude identificar con seguridad el producto o la canasta. Indicame el nombre exacto y la cantidad o el precio que querés cambiar. No modifiqué nada."});
-      if(!proposal) {\n        proposal=parseMovement(text);\n        if(proposal?.action==="movement.create" && interpretedMovementCategory) proposal={...proposal,category:interpretedMovementCategory};\n      }
+      if(!proposal) {
+        proposal=parseMovement(text);\n        if(proposal?.action==="movement.create" && interpretedMovementCategory) proposal={...proposal,category:interpretedMovementCategory};\n      }
       if(proposal?.action==="movement.create" && /\b(efectivo|en efectivo)\b/i.test(lower)) {
         const {data:cashAccounts,error:cashError}=await supabase.from("financial_accounts").select("id,name,type,currency,is_archived").eq("user_id",userId).eq("type","cash").eq("currency",proposal.currency).eq("is_archived",false);
         if(cashError) throw cashError;
