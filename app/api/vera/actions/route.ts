@@ -302,7 +302,7 @@ export async function POST(request:Request) {
         const workspaceId=await activeOrganizerWorkspace(supabase,userId);
         const dueDate=parseDate(text) || (/\bpasado mañana\b/i.test(lower) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+2);return d.toISOString().slice(0,10);})() : /\bmañana\b/i.test(lower) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);})() : /\bhoy\b/i.test(lower) ? argentinaToday() : null);
         const priority=/\b(urgente|prioridad alta|alta prioridad)\b/i.test(lower)?"high":/\b(prioridad baja|baja prioridad)\b/i.test(lower)?"low":"normal";
-        const title=text.replace(/^.*?\b(?:cre[aá]me|cre[aá]|cre[eé]|crear|crearme|agreg[aá]|sum[aá]|anot[aá]|arm[aá]|agend[aá]|program[aá]|asign[aá])\b\s+(?:(?:una?|nueva)\s+)?tarea\b/i,"")
+        const title=text.replace(/^.*?\b(?:cre[aá]me|cre[aá]|cre[eé]|crear|crearme|agreg[aá]|sum[aá]|anot[aá]|arm[aá]|agend[aá]|program[aá]|asign[aá]|asignar|asigname|asignarme)\b\s+(?:(?:una?|nueva)\s+)?tarea\b/i,"")
           .replace(/^\s*(?:para|de)\s+/i,"").replace(/^[:–-]\s*/,"")
           .replace(/\b(?:pasado mañana|mañana|hoy|prioridad\s+(?:alta|media|normal|baja)|alta prioridad|baja prioridad)\b/gi," ")
           .replace(/\b\d{4}-\d{2}-\d{2}\b/g," ")
