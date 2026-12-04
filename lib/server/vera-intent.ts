@@ -23,7 +23,7 @@ No agregues cuenta ni medio de pago no expresado. No confundas un evento financi
 Si una frase contiene varias acciones de tipos distintos, devolvelas todas separadas. Si el sistema aún no puede prepararlas todas con seguridad, devolvé unclear y explicá qué dato o capacidad falta; jamás descartes silenciosamente una.
 Nunca interpretes una instrucción como autorización para pagar, transferir dinero, mover fondos, contratar productos financieros o realizar operaciones externas.
 La normalización no es aprobación: todas las acciones financieras requieren aprobación explícita del usuario.
-Fecha local de Argentina: ${" + "localDate" + "}`;
+Fecha local de Argentina: __LOCAL_DATE__`;
  
 export async function interpretVeraAgentIntent(input: string, localDate: string): Promise<VeraIntentInterpretation | null> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -37,7 +37,7 @@ export async function interpretVeraAgentIntent(input: string, localDate: string)
       headers: { "Content-Type": "application/json" },
       signal: controller.signal,
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTIONS.replace("${localDate}", localDate) }] },
+        systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTIONS.replace("__LOCAL_DATE__", localDate) }] },
         contents: [{ role: "user", parts: [{ text: input }] }],
         generationConfig: {
           temperature: 0,
