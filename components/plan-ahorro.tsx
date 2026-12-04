@@ -75,9 +75,10 @@ export default function PlanAhorro() {
           headers: { Authorization: `Bearer ${token}` },
           cache: "no-store",
         });
-        if (!response.ok) return;
-        const result = await response.json() as { isPlus?: boolean };
-        if (active) setIsPlus(Boolean(result.isPlus));
+        if (response.ok) {
+          const result = await response.json() as { isPlus?: boolean };
+          if (active) setIsPlus(Boolean(result.isPlus));
+        }
         const persistence = await fetch("/api/plan-ahorro", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
         if (persistence.ok) {
           const saved = await persistence.json() as { workspace?: any; baskets?: Array<{ id:string; name:string; currency:string; items:SavedBasket["items"]; total:number; captured_at:string; created_at:string }> };
