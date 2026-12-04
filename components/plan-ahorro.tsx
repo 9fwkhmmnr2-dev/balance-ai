@@ -8,7 +8,8 @@ import styles from "./plan-ahorro.module.css";
 
 type AgeBand = "0-5" | "6-12" | "13-17" | "18-64" | "65+";
 type Member = { id: number; label: string; ageBand: AgeBand };
-type ListItem = { id: number; name: string; quantity: number; unit: string; checked: boolean; ean?: string };\ntype SavedBasket = { id: string; name: string; createdAt: string; currency: string; items: Array<{ id: number; name: string; quantity: number; unit: string; ean?: string; store: string; unitPrice: number; sourceUrl: string; lineTotal: number }>; total: number };
+type ListItem = { id: number; name: string; quantity: number; unit: string; checked: boolean; ean?: string };
+type SavedBasket = { id: string; name: string; createdAt: string; currency: string; items: Array<{ id: number; name: string; quantity: number; unit: string; ean?: string; store: string; unitPrice: number; sourceUrl: string; lineTotal: number }>; total: number };
 const ageBands: AgeBand[] = ["0-5", "6-12", "13-17", "18-64", "65+"];
 const categoryOptions = [
   { name: "Alimentos", description: "Frescos y despensa" },
@@ -60,7 +61,8 @@ export default function PlanAhorro() {
   const [priorities, setPriorities] = useState<string[]>(["Precio"]);
   const [substitutes, setSubstitutes] = useState("Sí, si son equivalentes y más económicos");
   const [replenishment, setReplenishment] = useState("");
-  const [items, setItems] = useState<ListItem[]>([]);\n  const [savedBaskets, setSavedBaskets] = useState<SavedBasket[]>([]);
+  const [items, setItems] = useState<ListItem[]>([]);
+  const [savedBaskets, setSavedBaskets] = useState<SavedBasket[]>([]);
 
   useEffect(() => {
     let active = true;
