@@ -637,6 +637,25 @@ export default function VeraView() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "No pude analizar el archivo.");
+      if (selectedMode === "agent") {
+        const actionResponse = await fetch("/api/vera/actions", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+          body: JSON.stringify({ intent: "propose", text: "Preparar importación del documento", transactions: (payload.transactions ?? []).slice(0, 20) }),
+        });
+        const actionPayload = await actionResponse.json() as { handled?: boolean; error?: string; proposal?: Omit<AgentProposal, "proposalToken">; proposalToken?: string };
+        if (!actionResponse.ok || !actionPayload.handled || !actionPayload.proposal || !actionPayload.proposalToken) throw new Error(actionPayload.error || "No pude preparar los movimientos extraídos para revisión.");
+        const filename = file.name;
+        setSelectedAttachment(null);
+        setAttachmentContext("");
+        const nextMessages: ChatMessage[] = [...messages,
+          { role: "user", content: "Analizar y preparar para importar el documento: " + filename },
+          { role: "model", content: "Leí el documento y preparé los movimientos detectados. Revisá la propuesta: no se guardó nada todavía.", agentProposal: { ...actionPayload.proposal, proposalToken: actionPayload.proposalToken }, agentProposalState: "pending" },
+        ];
+        setMessages(nextMessages);
+        await saveConversation(nextMessages, conversationId);
+        return;
+      }
       const rows = (payload.transactions ?? []).slice(0, 20).map((item: { date: string; description: string; amount: number; currency: string; type: string; category: string }, index: number) =>
         (index + 1) + ". " + item.date + " · " + item.description.slice(0, 70) + " · " + (item.type === "income" ? "Ingreso" : "Gasto") + " · " + item.amount + " " + item.currency + " · " + item.category
       ).join("\n");
