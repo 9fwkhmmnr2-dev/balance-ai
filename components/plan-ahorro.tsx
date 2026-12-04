@@ -8,7 +8,7 @@ import styles from "./plan-ahorro.module.css";
 
 type AgeBand = "0-5" | "6-12" | "13-17" | "18-64" | "65+";
 type Member = { id: number; label: string; ageBand: AgeBand };
-type ListItem = { id: number; name: string; quantity: number; unit: string; checked: boolean; ean?: string };
+type ListItem = { id: number; name: string; quantity: number; unit: string; checked: boolean; ean?: string };\ntype SavedBasket = { id: string; name: string; createdAt: string; currency: string; items: Array<{ id: number; name: string; quantity: number; unit: string; ean?: string; store: string; unitPrice: number; sourceUrl: string; lineTotal: number }>; total: number };
 const ageBands: AgeBand[] = ["0-5", "6-12", "13-17", "18-64", "65+"];
 const categoryOptions = [
   { name: "Alimentos", description: "Frescos y despensa" },
@@ -60,7 +60,7 @@ export default function PlanAhorro() {
   const [priorities, setPriorities] = useState<string[]>(["Precio"]);
   const [substitutes, setSubstitutes] = useState("Sí, si son equivalentes y más económicos");
   const [replenishment, setReplenishment] = useState("");
-  const [items, setItems] = useState<ListItem[]>([]);
+  const [items, setItems] = useState<ListItem[]>([]);\n  const [savedBaskets, setSavedBaskets] = useState<SavedBasket[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -76,6 +76,29 @@ export default function PlanAhorro() {
         if (!response.ok) return;
         const result = await response.json() as { isPlus?: boolean };
         if (active) setIsPlus(Boolean(result.isPlus));
+        const persistence = await fetch("/api/plan-ahorro", { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+        if (persistence.ok) {
+          const saved = await persistence.json() as { workspace?: any; baskets?: Array<{ id:string; name:string; currency:string; items:SavedBasket["items"]; total:number; captured_at:string; created_at:string }> };
+          if (active && saved.workspace) {
+            const w=saved.workspace, h=w.household||{}, pref=w.preferences||{};
+            setMembers(Array.isArray(h.members)?h.members.map((m:Member,index:number)=>({...m,id:Date.now()+index})):[]);
+            setCounts({...emptyCounts(),...(h.counts||{})});
+            setMemberMode(h.memberMode==="individual"||h.memberMode==="quantity"?h.memberMode:"mixed");
+            setFrequency(w.purchase_frequency||"Semanal");
+            setBudget(w.budget_amount===null?"":String(w.budget_amount));
+            setCurrency(w.budget_currency||"ARS");
+            setCountry(w.country_code||"AR"); setRegion(w.region||""); setCity(w.city||""); setPostalCode(w.postal_code||"");
+            setCategories(Array.isArray(pref.categories)?pref.categories:["Alimentos","Limpieza","Higiene"]);
+            setAvoid(typeof h.avoid==="string"?h.avoid:""); setBrands(typeof pref.brands==="string"?pref.brands:""); setStores(typeof pref.stores==="string"?pref.stores:"");
+            setPriorities(Array.isArray(pref.priorities)?pref.priorities:["Precio"]); setSubstitutes(typeof pref.substitutes==="string"?pref.substitutes:"Sí, si son equivalentes y más económicos");
+            setReplenishment(typeof pref.replenishment==="string"?pref.replenishment:""); setMemberLabel("");
+            const list=Array.isArray(w.shopping_list)?w.shopping_list:[];
+            setItems(list.map((item:any,index:number)=>({...item,id:Number.isFinite(Number(item.id))?Number(item.id):Date.now()+index})));
+            setUsualProducts(list.map((item:any)=>item.name).join(", "));
+            setSavedBaskets((saved.baskets||[]).map((b)=>({id:b.id,name:b.name,currency:b.currency,items:b.items,total:Number(b.total),createdAt:b.captured_at||b.created_at})));
+            setConfigured(true);
+          }
+        }
       } catch {
         // Keep the Free experience available if plan lookup is temporarily unavailable.
       } finally {
@@ -111,6 +134,15 @@ export default function PlanAhorro() {
     }));
     setItems(initial);
     setConfigured(true);
+    void (async () => {
+      const {data}=await supabase.auth.getSession(); const token=data.session?.access_token; if(!token) return;
+      const response=await fetch("/api/plan-ahorro",{method:"PUT",headers:{"Content-Type":"application/json",Authorization:`Bearer ${token}`},body:JSON.stringify({
+        household:{members:members.map(({label,ageBand})=>({label,ageBand})),counts,memberMode,avoid},
+        preferences:{categories,brands,stores,priorities,substitutes,replenishment},
+        shopping_list:initial,budget_amount:budget,budget_currency:currency,purchase_frequency:frequency,country_code:country,region,city,postal_code:postalCode
+      })});
+      if(!response.ok) console.error("[PLAN_AHORRO_SAVE]",await response.text());
+    })();
   }
 
   if (!planLoaded) return <div className={styles.page}><p className={styles.loading}>Preparando Plan ahorro…</p></div>;
