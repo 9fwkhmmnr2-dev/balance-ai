@@ -151,6 +151,24 @@ export async function POST(request:Request) {
         proposal={action:"document.movements.import",transactions};
       }
       const lower=text.toLocaleLowerCase("es");
+      if(/plan ahorro|lista de compras|canasta/i.test(lower) && /compar[aá]|comparaci[oó]n|cu[aá]l.*(?:conviene|barata|barato|econ[oó]mica|menor)|menor precio|m[aá]s barata/i.test(lower)) {
+        const {data:baskets,error:basketError}=await supabase.from("plan_ahorro_baskets").select("name,currency,items,total,created_at").eq("user_id",userId).order("created_at",{ascending:false}).limit(20);
+        if(basketError) throw basketError;
+        if(!baskets?.length) return NextResponse.json({handled:false,message:"Todavía no hay canastas guardadas para comparar. Primero guardá al menos una simulación en Plan ahorro."});
+        const groups=new Map<string,typeof baskets>();
+        for(const basket of baskets) {
+          const rows=Array.isArray(basket.items)?basket.items as Array<Record<string,unknown>>:[];
+          const key=String(basket.currency)+"|"+rows.map(item=>String(item.name).toLocaleLowerCase("es")+"|"+String(item.quantity)).sort().join(";");
+          groups.set(key,[...(groups.get(key)||[]),basket]);
+        }
+        const comparable=[...groups.values()].filter(group=>group.length>1).sort((a,b)=>Number(a[0].total)-Number(b[0].total));
+        const all=[...baskets].sort((a,b)=>Number(a.total)-Number(b.total));
+        const chosen=comparable[0]||null;
+        const reply=chosen
+          ? "Comparé "+chosen.length+" canastas con los mismos productos, cantidades y moneda. La de menor total es «"+chosen[0].name+"»: "+Number(chosen[0].total).toLocaleString("es-AR")+" "+chosen[0].currency+". La siguiente cuesta "+Number(chosen[1].total).toLocaleString("es-AR")+" "+chosen[1].currency+". Diferencia: "+(Number(chosen[1].total)-Number(chosen[0].total)).toLocaleString("es-AR")+" "+chosen[0].currency+"."
+          : "Hay "+baskets.length+" canastas guardadas, pero no encontré dos con exactamente los mismos productos, cantidades y moneda para una comparación justa. La de menor total es «"+all[0].name+"»: "+Number(all[0].total).toLocaleString("es-AR")+" "+all[0].currency+".";
+        return NextResponse.json({handled:true,reply});
+      }
       if(/plan ahorro|lista de compras|canasta/i.test(lower)) {
         const {data:workspace,error:workspaceError}=await supabase.from("plan_ahorro_workspaces").select("shopping_list,budget_currency").eq("user_id",userId).maybeSingle();
         if(workspaceError) throw workspaceError;
@@ -167,11 +185,11 @@ export async function POST(request:Request) {
           if(item && /precio/i.test(lower) && price!==null) proposal={action:"plan.list.update",itemId:Number(item.id),itemName:String(item.name),referencePrice:price};
           else if(item && /cantidad/i.test(lower) && quantity) proposal={action:"plan.list.update",itemId:Number(item.id),itemName:String(item.name),quantity:Number(quantity[1])};
         } else if(/\b(canasta|simulaci[oó]n)\b/i.test(lower) && /\b(cre[aá]|arm[aá]|prepar[aá]|guard[aá])\b/i.test(lower)) {
-          const priced=list.filter(item=>typeof item.referencePrice==="string"||typeof item.referencePrice==="number");
+          const priced=list.filter(item=>(typeof item.referencePrice==="string"||typeof item.referencePrice==="number") && Number(item.referencePrice)>0);
           if(priced.length && priced.length===list.length) {
             const items=priced.map((item,index)=>{const price=Number(item.referencePrice);const quantity=Number(item.quantity)||1;return {id:Number(item.id)||index+1,name:String(item.name),quantity,unit:String(item.unit||"unidad"),ean:typeof item.ean==="string"?item.ean:undefined,store:String(item.estimateSource||"Precio de referencia"),unitPrice:price,sourceUrl:"",lineTotal:price*quantity};});
             const total=items.reduce((sum,item)=>sum+item.lineTotal,0);
-            proposal={action:"plan.basket.create",name:"Canasta Agent "+argentinaToday(),currency:workspace.budget_currency||"ARS",items,total};
+            proposal={action:"plan.basket.create",name:"Canasta Agent "+argentinaToday(),currency:typeof workspace.budget_currency==="string"?workspace.budget_currency:"ARS",items,total};
           }
         } else if(/\b(agreg[aá]|sum[aá]|incorpor[aá]|añad[ií])\b/i.test(lower)) {
           const quantityMatch=text.match(/\b(\d{1,3})\s*(kg|kilos?|g|gramos?|litros?|l|unidades?|paquetes?|docenas?)\s+de\s+(.+?)(?=\s+(?:a|en)\s+(?:mi\s+)?(?:lista|plan ahorro)|[.!?]|$)/i);
@@ -287,9 +305,8 @@ export async function POST(request:Request) {
         return NextResponse.json({success:true,action:p.action,entityId:String(p.action==="plan.list.add"?p.item.id:p.itemId),updatedCount:next.length},{status:200});
       }
       if(p.action==="plan.basket.create") {
-        const {count,error:countError}=await supabase.from("plan_ahorro_baskets").select("id",{count:"exact",head:true}).eq("user_id",userId);
-        if(countError) throw countError;
-        const {data,error}=await supabase.from("plan_ahorro_baskets").insert({user_id:userId,name:p.name,currency:p.currency,items:p.items,total:Number(p.total.toFixed(2))}).select("id").single();
+        const calculatedTotal=p.items.reduce((sum,item)=>sum+item.quantity*item.unitPrice,0);
+        const {data,error}=await supabase.from("plan_ahorro_baskets").insert({user_id:userId,name:p.name,currency:p.currency,items:p.items,total:Number(calculatedTotal.toFixed(2))}).select("id").single();
         if(error) throw error;
         return NextResponse.json({success:true,action:p.action,entityId:data.id},{status:201});
       }
