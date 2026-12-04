@@ -67,7 +67,7 @@ function VeraModeIsotype({ mode, className = "" }: { mode: VeraMode; className?:
 const veraCapabilities: Record<VeraMode, { title: string; description: string; examples: string[] }> = {
   copilot: { title: "Entender y analizar", description: "Consulta tus datos reales, encuentra patrones y explica qué está pasando. No modifica registros.", examples: ["¿En qué categorías gasté más este mes?", "Compará mis ingresos y gastos de los últimos tres meses.", "¿Cómo viene avanzando mi objetivo de ahorro?"] },
   planner: { title: "Organizar y planificar", description: "Convierte tus ideas en etapas, fechas y prioridades. Te presenta un plan para revisar; no guarda cambios por su cuenta.", examples: ["Organizá mis tareas de esta semana por prioridad.", "Armá un plan para llegar a mi objetivo antes de la fecha límite.", "Prepará una agenda de vencimientos y recordatorios."] },
-  agent: { title: "Resolver tareas por vos", description: "Interpreta instrucciones, consulta los módulos, prepara cambios y los ejecuta únicamente después de tu aprobación.", examples: ["Acabo de gastar $300 en un chupetín. Agregalo a Movimientos.", "Pasá mi reunión del jueves al viernes a las 15.", "Actualizá el avance de mi objetivo con el aporte que acabo de hacer."] }
+  agent: { title: "Resolver tareas por vos", description: "Prepara operaciones reales y te muestra exactamente qué va a cambiar. Cada guardado requiere tu aprobación. Estamos habilitando sus capacidades por etapas.", examples: ["Acabo de gastar $300 en un chupetín. Agregalo a Movimientos.", "Registrá un ingreso de $25.000 por un trabajo.", "Cargá un gasto de $8.500 en transporte."] }
 };
 
 function formatFinancialAmount(amount: number, currency: string) {
@@ -563,6 +563,13 @@ export default function VeraView() {
           await saveConversation(completedMessages, conversationId);
           return;
         }
+        const unsupportedMessages = [...nextMessages, {
+          role: "model" as const,
+          content: "Estoy habilitando las acciones de Agent por etapas. Por ahora puedo preparar el alta de un ingreso o gasto en Movimientos. Todavía no ejecuté ningún cambio.",
+        }];
+        setMessages(unsupportedMessages);
+        await saveConversation(unsupportedMessages, conversationId);
+        return;
       }
       const response = await fetch("/api/vera/chat", {
         method: "POST",
