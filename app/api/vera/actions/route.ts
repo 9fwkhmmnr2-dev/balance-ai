@@ -239,6 +239,7 @@ export async function POST(request:Request) {
         const title=text.replace(/\b(record[aá]me|agend[aá]|program[aá]|anot[aá]me|cre[aá] (?:un )?(?:evento|recordatorio)|el|para|por|de)\b/gi," ").replace(/\b\d{4}-\d{2}-\d{2}\b/g," ").replace(/\$?\s*\d[\d.,]*/g," ").replace(/\b(ars|usd|eur|pesos?)\b/gi," ").replace(/\s+/g," ").trim().slice(0,120);
         if(amount && date && title) proposal={action:"organizer.event.create",title,eventType:/\b(cobrar|ingreso|recibir|sueldo)\b/i.test(lower)?"income":"expense",amount,currency:currencyOf(text),category:categoryOf(title),date,notes:"Creado por VERA Agent"};
       }
+      if(!proposal && /plan ahorro|lista de compras|canasta/i.test(lower)) return NextResponse.json({handled:false,needsClarification:true,message:"No pude identificar con seguridad el producto o la canasta. Indicame el nombre exacto y la cantidad o el precio que querés cambiar. No modifiqué nada."});
       if(!proposal) proposal=parseMovement(text);
       if(!proposal) return NextResponse.json({handled:false});
       if(!signingSecret()) return NextResponse.json({error:"No está configurada la firma segura de acciones de Agent."},{status:503});
