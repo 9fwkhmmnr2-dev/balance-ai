@@ -140,7 +140,7 @@ export default function OrganizerWorkspace() {
       count(supabase.from("finance_organizer_recurring_rules").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("is_active",true)),
       count(supabase.from("finance_organizer_suppliers").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("status","active")),
       count(supabase.from("finance_organizer_business_accounts").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("status","open"))
-    ]).then(([calendar,budgets,clients,projects,recurrences,suppliers,accounts]) => {
+    ]).then(([tasks,calendar,budgets,clients,projects,recurrences,suppliers,accounts]) => {
       if(cancelled)return;
       setPreviews({
         tasks:tasks===null?"Tareas disponibles":tasks+" pendientes",
