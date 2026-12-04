@@ -53,8 +53,8 @@ function validWidgetIds(values: unknown): WidgetId[] {
 function inferOrder(profile: ProfileContext | null): WidgetId[] {
   const sources = (profile?.income_sources ?? []).map(value => value.toLowerCase());
   const variableIncome = ["freelance", "self_employed", "business", "business_income", "variable"];
-  if (sources.some(source => variableIncome.includes(source))) return ["tasks", "work", "calendar", "budgets", "operations", "accounts", "recurrences", "overview"];
-  if (profile?.pay_frequency === "daily" || profile?.pay_frequency === "variable") return ["tasks", "calendar", "work", "budgets", "operations", "accounts", "recurrences", "overview"];
+  if (sources.some(source => variableIncome.includes(source))) return ["notes", "tasks", "work", "calendar", "budgets", "operations", "accounts", "recurrences", "overview"];
+  if (profile?.pay_frequency === "daily" || profile?.pay_frequency === "variable") return ["notes", "tasks", "calendar", "work", "budgets", "operations", "accounts", "recurrences", "overview"];
   return defaultOrder;
 }
 
