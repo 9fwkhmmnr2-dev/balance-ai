@@ -112,7 +112,8 @@ function verifyToken(token: string, userId: string): Proposal | null {
     const data=JSON.parse(Buffer.from(payload,"base64url").toString("utf8")) as {proposal:Proposal;userId:string;expiresAt:number};
     if(data.userId!==userId || data.expiresAt<Date.now() || !data.proposal || typeof data.proposal!=="object") return null;
     const p=data.proposal;
-     if(p.action==="movement.batch.create") return Array.isArray(p.movements) && p.movements.length>=2 && p.movements.length<=20 && p.movements.every(m=>m && m.action==="movement.create" && m.amount>0 && ["ARS","USD","EUR"].includes(m.currency) && validDate(m.date) && !!m.description && m.description.length<=120 && ["income","expense"].includes(m.type) && !!m.category && m.accountId===null) ? p : null;\n     if(p.action==="movement.create") return p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) && !!p.description && (p.accountId===null || /^[0-9a-f-]{36}$/i.test(p.accountId)) ? p : null;
+     if(p.action==="movement.batch.create") return Array.isArray(p.movements) && p.movements.length>=2 && p.movements.length<=20 && p.movements.every(m=>m && m.action==="movement.create" && m.amount>0 && ["ARS","USD","EUR"].includes(m.currency) && validDate(m.date) && !!m.description && m.description.length<=120 && ["income","expense"].includes(m.type) && !!m.category && m.accountId===null) ? p : null;
+     if(p.action==="movement.create") return p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) && !!p.description && (p.accountId===null || /^[0-9a-f-]{36}$/i.test(p.accountId)) ? p : null;
     if(p.action==="goal.create") return p.targetAmount>0 && ["ARS","USD","EUR"].includes(p.currency) && p.title.trim().length>0 && (p.targetDate===null || validDate(p.targetDate)) ? p : null;
     if(p.action==="goal.contribution") return /^[0-9a-f-]{36}$/i.test(p.goalId) && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
     if(p.action==="organizer.event.create") return p.title.trim().length>0 && p.title.length<=120 && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
@@ -194,11 +195,11 @@ export async function POST(request:Request) {
         } else {
           const action=interpretation.actions[0];
           const normalized=action?.canonicalInstruction || text;
-          if(/^registrar\\s+(?:un\\s+)?(?:gasto|ingreso)\\b/i.test(normalized)) {
-            const source=action.sourceText.toLocaleLowerCase("es").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
-            const sourceIncome=/\\b(me entro|me entraron|me ingresaron|cobre|recibi|me pagaron|ingreso|ingresaron|cobro)\\b/i.test(source);
-            const sourceExpense=/\\b(gaste|pague|compre|abone|consumi|pago|gasto)\\b/i.test(source);
-            const normalizedIncome=/^registrar\\s+(?:un\\s+)?ingreso\\b/i.test(normalized);
+          if(/^registrar\s+(?:un\s+)?(?:gasto|ingreso)\b/i.test(normalized)) {
+            const source=action.sourceText.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+            const sourceIncome=/\b(me entro|me entraron|me ingresaron|cobre|recibi|me pagaron|ingreso|ingresaron|cobro)\b/i.test(source);
+            const sourceExpense=/\b(gaste|pague|compre|abone|consumi|pago|gasto)\b/i.test(source);
+            const normalizedIncome=/^registrar\s+(?:un\s+)?ingreso\b/i.test(normalized);
             if((sourceIncome && !normalizedIncome) || (sourceExpense && normalizedIncome) || (!sourceIncome && !sourceExpense)) {
               return NextResponse.json({handled:false,needsClarification:true,message:"Quiero confirmar si esta operación es un ingreso o un gasto para conservar exactamente lo que dijiste. No preparé ni guardé nada."});
             }
@@ -207,7 +208,8 @@ export async function POST(request:Request) {
         }
       }
       let proposal:Proposal|null=null;
-      if(interpretedMovementBatch) proposal={action:"movement.batch.create",movements:interpretedMovementBatch};\n      if(body.transactions!==undefined) {
+      if(interpretedMovementBatch) proposal={action:"movement.batch.create",movements:interpretedMovementBatch};
+      if(body.transactions!==undefined) {
         if(!Array.isArray(body.transactions) || body.transactions.length<1 || body.transactions.length>20) return NextResponse.json({error:"Seleccioná entre 1 y 20 movimientos del documento."},{status:400});
         const transactions:DocumentRow[]=[];
         for(const raw of body.transactions) {
