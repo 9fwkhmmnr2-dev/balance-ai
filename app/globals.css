@@ -2707,3 +2707,30 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
   color:#D9BD83;
   background:rgba(200,169,107,.07);
 }
+
+
+/* ORGANIZER · notas: controles compactos y tarjetas contenidas */
+.organizer-notes-heading{display:flex;align-items:center;gap:11px;min-width:0}
+.organizer-notes-mark{display:grid;place-items:center;flex:0 0 38px;width:38px;height:38px;border:1px solid rgba(200,169,107,.38);border-radius:12px;background:rgba(200,169,107,.09);color:#D8B66A;padding:9px}
+.organizer-notes-mark svg{display:block;width:100%;height:100%}
+.organizer-note-card{box-sizing:border-box;width:100%;max-width:100%;min-width:0;overflow:hidden}
+.organizer-note-card>*{min-width:0;max-width:100%;box-sizing:border-box}
+.organizer-note-card .organizer-section-heading,
+.organizer-note-card .organizer-section-heading>div{min-width:0;max-width:100%}
+.organizer-note-card .organizer-section-heading h5{overflow-wrap:anywhere;word-break:break-word}
+.organizer-note-content{max-width:100%;overflow-wrap:anywhere;word-break:break-word;white-space:pre-wrap}
+.organizer-note-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;width:100%;min-width:0;margin-top:14px;padding-top:12px;border-top:1px solid rgba(148,138,119,.18);box-sizing:border-box}
+.organizer-note-actions button{min-width:0;max-width:100%;white-space:normal}
+.organizer-note-actions .organizer-text-button{padding-left:9px;padding-right:9px}
+.organizer-section-detail{box-sizing:border-box;min-width:0;max-width:100%;width:100%;overflow:hidden}
+.organizer-section-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;min-width:0;max-width:100%;box-sizing:border-box}
+.organizer-section-detail-heading>div{flex:1 1 180px;min-width:0}
+.organizer-section-detail-heading>button{flex:0 1 auto;max-width:100%;white-space:normal;min-height:36px;padding:8px 11px;border:1px solid rgba(200,169,107,.28);border-radius:9px;background:rgba(200,169,107,.07);color:#D8C18E;line-height:1.35}
+.organizer-widget-item,.organizer-widget-grid{min-width:0;max-width:100%}
+@media(max-width:600px){
+ .organizer-note-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .organizer-note-actions button{width:100%;min-height:39px;padding:8px 9px;font-size:11px}
+ .organizer-note-actions .organizer-text-button{grid-column:1/-1}
+ .organizer-section-detail-heading{align-items:stretch}
+ .organizer-section-detail-heading>button{align-self:flex-start}
+}
