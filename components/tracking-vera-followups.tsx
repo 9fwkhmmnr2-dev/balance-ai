@@ -23,7 +23,7 @@ const gold = "#c5ad78";
 
 const statusLabels: Record<Followup["status"], string> = {
   pending: "Pendiente", in_progress: "En curso", completed: "Completado",
-  snoozed: "Pospuesto", dismissed: "Descartado",
+  snoozed: "En pausa", dismissed: "Descartado",
 };
 const priorityLabels: Record<Followup["priority"], string> = { low: "Baja", normal: "Normal", high: "Alta" };
 
@@ -121,9 +121,9 @@ export default function TrackingVeraFollowups() {
               <small style={{ ...muted, display: "block", marginTop: 7 }}>Próxima revisión: {dateLabel(item.next_check_at || item.due_at)}</small>
             </div>
             <div style={{ display: "flex", gap: 7, flexWrap: "wrap" }}>
-              {item.status !== "in_progress" && <button style={button} disabled={busyId === item.id} onClick={() => void updateStatus(item, "in_progress")}>Iniciar</button>}
+              {(item.status === "pending" || item.status === "snoozed") && <button style={button} disabled={busyId === item.id} onClick={() => void updateStatus(item, "in_progress")}>{item.status === "snoozed" ? "Retomar" : "Iniciar"}</button>}
               <button style={{ ...button, borderColor: gold, color: gold }} disabled={busyId === item.id} onClick={() => void updateStatus(item, "completed")}>Completar</button>
-              <button style={button} disabled={busyId === item.id} onClick={() => void updateStatus(item, "snoozed")}>Posponer</button>
+              {item.status !== "snoozed" && <button style={button} disabled={busyId === item.id} onClick={() => void updateStatus(item, "snoozed")}>Pausar</button>}
               <button style={button} disabled={busyId === item.id} onClick={() => void updateStatus(item, "dismissed")}>Descartar</button>
             </div>
           </div>
