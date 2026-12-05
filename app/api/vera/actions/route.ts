@@ -144,8 +144,9 @@ function parseCanonicalGoalContribution(value:string, fallbackTitle:string): {am
   return money;
 }
 function parseDirectGoalAndContribution(text:string): VeraIntentInterpretation | null {
-  // Fallback determinístico para órdenes financieras compuestas inequívocas.
-  // Evita que una clasificación errónea del modelo las degrade a una consulta.
+  // Fallback determinístico solo para la combinación objetivo + aporte.
+  // Si hay otra clase de acción, se conserva la lista completa del intérprete.
+  if(/\b(gast[eé]|pagu[eé]|compr[eé]|cobr[eé]|me entr[oó]|me pagaron|ingreso|movimiento|tarea|recordatorio|evento|lista de compras|plan ahorro|canasta)\b/i.test(text)) return null;
   if(!/\bcre(?:a|á|ar)\s+(?:un\s+)?objetivo\b/i.test(text) ||
      !/\b(?:aporte|aportar|hac(?:e|é)r?\s+un\s+aporte)\b/i.test(text)) return null;
   const goalMatch=text.match(/\bobjetivo(?:\s+de)?\s+(.+?)(?=,\s*(?:antes|para|con\s+fecha)|\s+y\s+(?:hac(?:e|é)|registr(?:a|á)|agreg(?:a|á)|sum(?:a|á))\s+(?:un\s+)?aporte|$)/i);
