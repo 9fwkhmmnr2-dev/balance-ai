@@ -537,8 +537,15 @@ export async function PATCH(request: Request) {
       updates.status = input.status;
     }
     if (typeof input.title === "string" && input.title.trim().length > 0 && input.title.trim().length <= 80) updates.title = input.title.trim();
+    if ("targetAmount" in input) {
+      if (!validAmount(input.targetAmount)) return NextResponse.json({ error: "Ingresá un importe objetivo válido." }, { status: 400 });
+      updates.target_amount = input.targetAmount;
+    }
     if (input.targetDate === null || input.targetDate === "") updates.target_date = null;
-    else if (typeof input.targetDate === "string" && validDateKey(input.targetDate)) updates.target_date = input.targetDate;
+    else if (typeof input.targetDate === "string") {
+      if (!validDateKey(input.targetDate)) return NextResponse.json({ error: "La fecha objetivo no es válida." }, { status: 400 });
+      updates.target_date = input.targetDate;
+    }
     if (!Object.keys(updates).length) return NextResponse.json({ error: "No hay cambios válidos." }, { status: 400 });
     updates.updated_at = new Date().toISOString();
     const { data, error } = await supabase.from("financial_goals").update(updates)

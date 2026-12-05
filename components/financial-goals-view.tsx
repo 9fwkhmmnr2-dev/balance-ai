@@ -49,6 +49,10 @@ export default function FinancialGoalsView({ embedded = false }: { embedded?: bo
   const profileCurrency = useProfileCurrency();
   useEffect(() => { setCurrency(profileCurrency); }, [profileCurrency]);
   const [targetDate, setTargetDate] = useState("");
+  const [editingGoalId, setEditingGoalId] = useState<string | null>(null);
+  const [editGoalTitle, setEditGoalTitle] = useState("");
+  const [editGoalAmount, setEditGoalAmount] = useState("");
+  const [editGoalDate, setEditGoalDate] = useState("");
   const [contributionGoal, setContributionGoal] = useState<Goal | null>(null);
   const [contributionAmount, setContributionAmount] = useState("");
   const [contributionError, setContributionError] = useState("");
@@ -182,6 +186,25 @@ export default function FinancialGoalsView({ embedded = false }: { embedded?: bo
       await loadGoals();
     } catch (err) { setNotice(err instanceof Error ? err.message : "No pudimos crear el objetivo."); }
     finally { setSaving(false); }
+  }
+
+  async function saveGoalEdit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editingGoalId) return;
+    const amount = parseLocalizedAmount(editGoalAmount);
+    if (!editGoalTitle.trim() || editGoalTitle.trim().length > 80 || amount === null || amount <= 0) {
+      setNotice("Revisá el nombre y el importe objetivo.");
+      return;
+    }
+    setSaving(true); setNotice("");
+    try {
+      await request("PATCH", { id: editingGoalId, title: editGoalTitle.trim(), targetAmount: amount, targetDate: editGoalDate || null });
+      setEditingGoalId(null);
+      setNotice("Objetivo actualizado.");
+      await loadGoals();
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "No pudimos actualizar el objetivo.");
+    } finally { setSaving(false); }
   }
 
   async function addContribution(event: FormEvent<HTMLFormElement>) {
@@ -380,7 +403,15 @@ export default function FinancialGoalsView({ embedded = false }: { embedded?: bo
             <div className="goals-list-heading"><div><p className="goals-eyebrow">TU PROGRESO</p><h2>Objetivos activos y pausados</h2></div><span>{goals.length} {goals.length === 1 ? "objetivo" : "objetivos"}</span></div>
             {goals.map((goal) => (
               <article className="goal-card" key={goal.id}>
-                <div className="goal-card-top"><div><h3>{goal.title}</h3><p>{goal.target_date ? `Fecha objetivo: ${new Date(goal.target_date + "T12:00:00").toLocaleDateString("es-AR")}` : "Sin fecha límite"}</p></div><span className={`goal-status goal-status-${goal.status}`}>{goal.status === "active" ? "En curso" : goal.status === "paused" ? "En pausa" : "Completado"}</span></div>
+                <div className="goal-card-top"><div><h3>{goal.title}</h3><p>{goal.target_date ? `Fecha objetivo: ${new Date(goal.target_date + "T12:00:00").toLocaleDateString("es-AR")}` : "Sin fecha límite"}</p></div><div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}><span className={`goal-status goal-status-${goal.status}`}>{goal.status === "active" ? "En curso" : goal.status === "paused" ? "En pausa" : "Completado"}</span><button type="button" className="goals-secondary" onClick={() => { setEditingGoalId(goal.id); setEditGoalTitle(goal.title); setEditGoalAmount(String(goal.target_amount)); setEditGoalDate(goal.target_date ?? ""); setNotice(""); }}>Editar</button></div></div>
+                {editingGoalId === goal.id && <form className="goals-form" onSubmit={saveGoalEdit}>
+                  <label>Nombre del objetivo<input required maxLength={80} value={editGoalTitle} onChange={(event) => setEditGoalTitle(event.target.value)} /></label>
+                  <div className="goals-form-row">
+                    <label>Importe objetivo<input required inputMode="decimal" value={editGoalAmount} onChange={(event) => setEditGoalAmount(event.target.value)} /></label>
+                    <label>Fecha objetivo (opcional)<input type="date" value={editGoalDate} onChange={(event) => setEditGoalDate(event.target.value)} /></label>
+                  </div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><button className="goals-primary" type="submit" disabled={saving}>{saving ? "Guardando…" : "Guardar cambios"}</button><button className="goals-secondary" type="button" onClick={() => setEditingGoalId(null)}>Cancelar</button></div>
+                </form>}
                 <div className="goal-amounts"><div><small>Acumulado</small><strong>{money(goal.saved_amount, goal.currency)}</strong></div><div><small>Objetivo</small><strong>{money(goal.target_amount, goal.currency)}</strong></div><div><small>Falta</small><strong>{money(goal.remaining_amount, goal.currency)}</strong></div></div>
                 <div className="goal-progress-track" role="progressbar" aria-valuenow={goal.progress_percent} aria-valuemin={0} aria-valuemax={100} aria-label={`Progreso de ${goal.title}`}><span style={{ width: `${goal.progress_percent}%` }} /></div>
                 <div className="goal-progress-caption"><strong>{goal.progress_percent.toLocaleString("es-AR")}%</strong><span>{goal.movements.filter((entry) => entry.status === "posted").length} movimientos confirmados</span></div>
