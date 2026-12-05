@@ -143,6 +143,50 @@ export default function OrganizerWork({ workspaceId, workspaceType }: { workspac
     else { setNotice("Estado del proyecto actualizado."); await load(); }
   };
 
+  const deleteProject = async (project: Project) => {
+    if (!window.confirm(`¿Eliminar el trabajo “${project.title}”? Los movimientos asociados se conservarán y quedarán sin vincular al proyecto. Los compromisos del Calendario se mantienen.`)) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      if (workspaceType === "business") {
+        const { error: unlinkError } = await supabase.from("finance_organizer_business_movements")
+          .update({ organizer_project_id: null })
+          .eq("workspace_id", workspaceId).eq("organizer_project_id", project.id);
+        if (unlinkError) throw unlinkError;
+      }
+      const { error: deleteError } = await supabase.from("finance_organizer_projects")
+        .delete().eq("id", project.id).eq("workspace_id", workspaceId);
+      if (deleteError) throw deleteError;
+      if (selectedProject === project.id) setSelectedProject("");
+      setNotice("Actividad laboral eliminada. Los movimientos financieros se conservaron.");
+      await load();
+    } catch (cause) {
+      setError("No pudimos eliminar la actividad laboral. " + (cause instanceof Error ? cause.message : ""));
+    } finally { setSaving(false); }
+  };
+
+  const deleteClient = async (client: Client) => {
+    if (!window.confirm(`¿Eliminar el cliente “${client.name}”? Los proyectos y movimientos asociados se conservarán, pero quedarán sin cliente vinculado.`)) return;
+    setSaving(true); setError(""); setNotice("");
+    try {
+      if (workspaceType === "business") {
+        const { error: unlinkMovementError } = await supabase.from("finance_organizer_business_movements")
+          .update({ organizer_client_id: null })
+          .eq("workspace_id", workspaceId).eq("organizer_client_id", client.id);
+        if (unlinkMovementError) throw unlinkMovementError;
+      }
+      const { error: unlinkProjectsError } = await supabase.from("finance_organizer_projects")
+        .update({ client_id: null }).eq("workspace_id", workspaceId).eq("client_id", client.id);
+      if (unlinkProjectsError) throw unlinkProjectsError;
+      const { error: deleteError } = await supabase.from("finance_organizer_clients")
+        .delete().eq("id", client.id).eq("workspace_id", workspaceId);
+      if (deleteError) throw deleteError;
+      setNotice("Cliente eliminado. Los proyectos y movimientos se conservaron.");
+      await load();
+    } catch (cause) {
+      setError("No pudimos eliminar el cliente. " + (cause instanceof Error ? cause.message : ""));
+    } finally { setSaving(false); }
+  };
+
   const activeProjects = projects.filter(project => project.status === "active");
   const selected = projects.find(project => project.id === selectedProject) ?? null;
   const selectedMovements = movements.filter(item => item.organizer_project_id === selectedProject);
@@ -191,6 +235,13 @@ export default function OrganizerWork({ workspaceId, workspaceType }: { workspac
       <article><span>Proyectos en curso</span><strong>{activeProjects.length}</strong></article>
       <article><span>Proyectos registrados</span><strong>{projects.length}</strong></article>
     </div>
+    {clients.length > 0 && <section className="organizer-business-suppliers">
+      <div className="organizer-section-heading"><div><h5>Clientes</h5><p>Contactos de tu actividad profesional.</p></div><span>{clients.length} registrados</span></div>
+      <div className="organizer-work-ledger">{clients.map(client => <div key={client.id}>
+        <span><strong>{client.name}</strong><small>{client.email || "Sin email"}{client.phone ? " · " + client.phone : ""}{client.status === "archived" ? " · Archivado" : ""}</small></span>
+        <button type="button" className="organizer-text-button" style={{ color: "#e6a2a2" }} disabled={saving} onClick={() => void deleteClient(client)}>Eliminar</button>
+      </div>)}</div>
+    </section>}
     {projects.length ? <div className="organizer-work-projects">
       <div className="organizer-section-heading"><div><h5>Proyectos y trabajos</h5><p>Elegí uno para consultar sus ingresos y gastos asociados.</p></div></div>
       {projects.map(project => {
@@ -206,6 +257,7 @@ export default function OrganizerWork({ workspaceId, workspaceType }: { workspac
           <div className="organizer-work-project-actions">
             <button type="button" className="organizer-text-button" onClick={()=>void updateStatus(project,project.status==="active"?"completed":"active")}>{project.status==="active"?"Marcar terminado": "Reabrir proyecto"}</button>
             <button type="button" className="organizer-text-button" onClick={()=>void updateStatus(project,project.status==="paused"?"active":"paused")}>{project.status==="paused"?"Reanudar":"Pausar"}</button>
+            <button type="button" className="organizer-text-button" style={{ color: "#e6a2a2" }} disabled={saving} onClick={()=>void deleteProject(project)}>Eliminar</button>
           </div>
         </article>;
       })}
