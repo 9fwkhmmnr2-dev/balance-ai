@@ -166,6 +166,51 @@ async function personalWorkspace(supabase:any,userId:string) {
   return created.data.id as string;
 }
 
+function describeProposal(proposal: Proposal) {
+  const label=proposal.action==="movement.batch.create"?`Registrar ${proposal.movements.length} movimientos`:proposal.action==="organizer.task.create"?"Crear tarea en Organizador":proposal.action==="organizer.task.update"?"Actualizar tarea en Organizador":proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":proposal.action==="plan.list.add"?"Agregar producto a Plan ahorro":proposal.action==="plan.list.remove"?"Quitar producto de Plan ahorro":proposal.action==="plan.list.update"?"Actualizar producto de Plan ahorro":proposal.action==="plan.basket.create"?"Guardar simulación de canasta":proposal.action==="plan.basket.update"?"Actualizar canasta guardada":"Crear evento en Organizador";
+  let fields: Array<{label:string;value:string}>;
+  switch(proposal.action) {
+    case "movement.batch.create":
+      fields=proposal.movements.flatMap((movement,index)=>[{label:`Movimiento ${index+1}`,value:movement.type==="income"?"Ingreso":"Gasto"},{label:"Concepto",value:movement.description},{label:"Importe",value:`${movement.amount} ${movement.currency}`},{label:"Categoría",value:movement.category},{label:"Fecha",value:movement.date}]);
+      break;
+    case "organizer.task.create":
+      fields=[{label:"Tarea",value:proposal.title},{label:"Fecha límite",value:proposal.dueDate||"Sin fecha"},{label:"Prioridad",value:proposal.priority==="high"?"Alta":proposal.priority==="low"?"Baja":"Normal"},{label:"Espacio",value:"Organizador"}];
+      break;
+    case "organizer.task.update":
+      fields=[{label:"Tarea",value:proposal.taskTitle},{label:"Cambio",value:proposal.status==="completed"?"Marcar como completada":proposal.status==="in_progress"?"Cambiar estado: En curso":proposal.status==="pending"?"Cambiar estado: Pendiente":proposal.status==="cancelled"?"Cancelar tarea":proposal.priority!==undefined?"Cambiar prioridad: "+(proposal.priority==="high"?"Alta":proposal.priority==="low"?"Baja":"Normal"):proposal.dueDate!==undefined?"Nueva fecha: "+(proposal.dueDate||"Sin fecha"):proposal.title?"Nuevo título: "+proposal.title:"Actualizar tarea"}];
+      break;
+    case "movement.create":
+      fields=[{label:"Concepto",value:proposal.description},{label:"Tipo",value:proposal.type==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Categoría",value:proposal.category},{label:"Cuenta",value:proposal.accountId?"Efectivo":"Sin cuenta asignada"},{label:"Fecha",value:proposal.date}];
+      break;
+    case "goal.create":
+      fields=[{label:"Objetivo",value:proposal.title},{label:"Meta",value:`${proposal.targetAmount} ${proposal.currency}`},{label:"Fecha objetivo",value:proposal.targetDate||"Sin fecha"}];
+      break;
+    case "goal.contribution":
+      fields=[{label:"Objetivo",value:proposal.goalTitle},{label:"Aporte",value:`${proposal.amount} ${proposal.currency}`},{label:"Fecha",value:proposal.date}];
+      break;
+    case "document.movements.import":
+      fields=[{label:"Documento",value:"Movimientos detectados"},{label:"Cantidad",value:String(proposal.transactions.length)},{label:"Detalle",value:proposal.transactions.slice(0,5).map(r=>`${r.description}: ${r.amount} ${r.currency}`).join(" · ")+(proposal.transactions.length>5?" · …":"")}];
+      break;
+    case "plan.list.add":
+      fields=[{label:"Producto",value:proposal.item.name},{label:"Cantidad",value:`${proposal.item.quantity} ${proposal.item.unit}`},{label:"Lista",value:"Plan ahorro"}];
+      break;
+    case "plan.list.remove":
+      fields=[{label:"Quitar producto",value:proposal.itemName},{label:"Lista",value:"Plan ahorro"}];
+      break;
+    case "plan.list.update":
+      fields=[{label:"Producto",value:proposal.itemName},{label:"Nueva cantidad",value:proposal.quantity===undefined?"Sin cambios":String(proposal.quantity)},{label:"Nuevo precio",value:proposal.referencePrice===undefined?"Sin cambios":String(proposal.referencePrice)}];
+      break;
+    case "plan.basket.create":
+    case "plan.basket.update":
+      fields=[{label:"Canasta",value:proposal.name},{label:"Cambios",value:proposal.action==="plan.basket.update"?proposal.changeSummary:"Crear una nueva simulación"},{label:"Productos",value:String(proposal.items.length)},{label:"Total estimado",value:`${proposal.total.toFixed(2)} ${proposal.currency}`}];
+      break;
+    case "organizer.event.create":
+      fields=[{label:"Evento",value:proposal.title},{label:"Tipo",value:proposal.eventType==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Fecha",value:proposal.date}];
+      break;
+  }
+  return {label,fields};
+}
+
 export async function POST(request:Request) {
   try {
     const auth=await authenticate(request);
@@ -412,47 +457,7 @@ export async function POST(request:Request) {
       }
       if(!proposal) return NextResponse.json({handled:false});
       if(!signingSecret()) return NextResponse.json({error:"No está configurada la firma segura de acciones de Agent."},{status:503});
-      const label=proposal.action==="movement.batch.create"?`Registrar ${proposal.movements.length} movimientos`:proposal.action==="organizer.task.create"?"Crear tarea en Organizador":proposal.action==="organizer.task.update"?"Actualizar tarea en Organizador":proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":proposal.action==="plan.list.add"?"Agregar producto a Plan ahorro":proposal.action==="plan.list.remove"?"Quitar producto de Plan ahorro":proposal.action==="plan.list.update"?"Actualizar producto de Plan ahorro":proposal.action==="plan.basket.create"?"Guardar simulación de canasta":proposal.action==="plan.basket.update"?"Actualizar canasta guardada":"Crear evento en Organizador";
-      let fields: Array<{label:string;value:string}>;
-      switch(proposal.action) {
-        case "movement.batch.create":
-          fields=proposal.movements.flatMap((movement,index)=>[{label:`Movimiento ${index+1}`,value:movement.type==="income"?"Ingreso":"Gasto"},{label:"Concepto",value:movement.description},{label:"Importe",value:`${movement.amount} ${movement.currency}`},{label:"Categoría",value:movement.category},{label:"Fecha",value:movement.date}]);
-          break;
-        case "organizer.task.create":
-          fields=[{label:"Tarea",value:proposal.title},{label:"Fecha límite",value:proposal.dueDate||"Sin fecha"},{label:"Prioridad",value:proposal.priority==="high"?"Alta":proposal.priority==="low"?"Baja":"Normal"},{label:"Espacio",value:"Organizador"}];
-          break;
-        case "organizer.task.update":
-          fields=[{label:"Tarea",value:proposal.taskTitle},{label:"Cambio",value:proposal.status==="completed"?"Marcar como completada":proposal.status==="in_progress"?"Cambiar estado: En curso":proposal.status==="pending"?"Cambiar estado: Pendiente":proposal.status==="cancelled"?"Cancelar tarea":proposal.priority!==undefined?"Cambiar prioridad: "+(proposal.priority==="high"?"Alta":proposal.priority==="low"?"Baja":"Normal"):proposal.dueDate!==undefined?"Nueva fecha: "+(proposal.dueDate||"Sin fecha"):proposal.title?"Nuevo título: "+proposal.title:"Actualizar tarea"}];
-          break;
-        case "movement.create":
-          fields=[{label:"Concepto",value:proposal.description},{label:"Tipo",value:proposal.type==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Categoría",value:proposal.category},{label:"Cuenta",value:proposal.accountId?"Efectivo":"Sin cuenta asignada"},{label:"Fecha",value:proposal.date}];
-          break;
-        case "goal.create":
-          fields=[{label:"Objetivo",value:proposal.title},{label:"Meta",value:`${proposal.targetAmount} ${proposal.currency}`},{label:"Fecha objetivo",value:proposal.targetDate||"Sin fecha"}];
-          break;
-        case "goal.contribution":
-          fields=[{label:"Objetivo",value:proposal.goalTitle},{label:"Aporte",value:`${proposal.amount} ${proposal.currency}`},{label:"Fecha",value:proposal.date}];
-          break;
-        case "document.movements.import":
-          fields=[{label:"Documento",value:"Movimientos detectados"},{label:"Cantidad",value:String(proposal.transactions.length)},{label:"Detalle",value:proposal.transactions.slice(0,5).map(r=>`${r.description}: ${r.amount} ${r.currency}`).join(" · ")+(proposal.transactions.length>5?" · …":"")}];
-          break;
-        case "plan.list.add":
-          fields=[{label:"Producto",value:proposal.item.name},{label:"Cantidad",value:`${proposal.item.quantity} ${proposal.item.unit}`},{label:"Lista",value:"Plan ahorro"}];
-          break;
-        case "plan.list.remove":
-          fields=[{label:"Quitar producto",value:proposal.itemName},{label:"Lista",value:"Plan ahorro"}];
-          break;
-        case "plan.list.update":
-          fields=[{label:"Producto",value:proposal.itemName},{label:"Nueva cantidad",value:proposal.quantity===undefined?"Sin cambios":String(proposal.quantity)},{label:"Nuevo precio",value:proposal.referencePrice===undefined?"Sin cambios":String(proposal.referencePrice)}];
-          break;
-        case "plan.basket.create":
-        case "plan.basket.update":
-          fields=[{label:"Canasta",value:proposal.name},{label:"Cambios",value:proposal.action==="plan.basket.update"?proposal.changeSummary:"Crear una nueva simulación"},{label:"Productos",value:String(proposal.items.length)},{label:"Total estimado",value:`${proposal.total.toFixed(2)} ${proposal.currency}`}];
-          break;
-        case "organizer.event.create":
-          fields=[{label:"Evento",value:proposal.title},{label:"Tipo",value:proposal.eventType==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Fecha",value:proposal.date}];
-          break;
-      }
+      const {label,fields}=describeProposal(proposal);
       return NextResponse.json({handled:true,proposal:{action:proposal.action,label,fields},proposalToken:issueToken(proposal,userId)});
     }
     if(body.intent==="execute") {
