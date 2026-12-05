@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { supabase } from "@/lib/supabase";
 
 type Goal = { id: string; title: string; target_amount: number; currency: string; target_date: string | null; status: string };
@@ -9,7 +9,7 @@ type Workspace = { id: string; name: string; workspace_type: string };
 type Task = { id: string; title: string; status: "pending" | "in_progress"; priority: "low" | "normal" | "high"; due_date: string | null; workspace_id: string };
 type Event = { id: string; title: string; event_type: "income" | "expense"; amount: number; currency: string; due_date: string; workspace_id: string };
 
-const panel: React.CSSProperties = { background: "var(--card, #111115)", border: "1px solid var(--border, #303038)", borderRadius: 16, padding: 18 };
+const panel: CSSProperties = { background: "var(--card, #111115)", border: "1px solid var(--border, #303038)", borderRadius: 16, padding: 18 };
 const muted: React.CSSProperties = { color: "var(--muted, #9b9ba3)" };
 const gold = "#c5ad78";
 const optionalTable = (code?: string) => code === "42P01" || code === "PGRST205";
