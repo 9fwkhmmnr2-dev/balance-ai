@@ -201,7 +201,8 @@ export async function POST(request:Request) {
           interpretedMovementBatch=parsedMovements;
         } else {
           const action=interpretation.actions[0];
-          const normalized=action?.canonicalInstruction || text;\n          interpretedMovementCategory=action?.category||null;
+          const normalized=action?.canonicalInstruction || text;
+          interpretedMovementCategory=action?.category||null;
           if(/^registrar\s+(?:un\s+)?(?:gasto|ingreso)\b/i.test(normalized)) {
             const source=action.sourceText.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
             const sourceIncome=/\b(me entro|me entraron|me ingresaron|cobre|recibi|me pagaron|ingreso|ingresaron|cobro)\b/i.test(source);
