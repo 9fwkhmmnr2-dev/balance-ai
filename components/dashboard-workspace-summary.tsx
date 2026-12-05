@@ -10,7 +10,7 @@ type Task = { id: string; title: string; status: "pending" | "in_progress"; prio
 type Event = { id: string; title: string; event_type: "income" | "expense"; amount: number; currency: string; due_date: string; workspace_id: string };
 
 const panel: CSSProperties = { background: "var(--card, #111115)", border: "1px solid var(--border, #303038)", borderRadius: 16, padding: 18 };
-const muted: React.CSSProperties = { color: "var(--muted, #9b9ba3)" };
+const muted: CSSProperties = { color: "var(--muted, #9b9ba3)" };
 const gold = "#c5ad78";
 const optionalTable = (code?: string) => code === "42P01" || code === "PGRST205";
 const dateKey = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-"); };
