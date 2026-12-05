@@ -617,7 +617,7 @@ export default function VeraView() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "No pude analizar el archivo.");
-      if (isPlus && modeOverride === "agent") {
+      if (isPlus && selectedMode === "agent") {
         const actionResponse = await fetch("/api/vera/actions", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
