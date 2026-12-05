@@ -349,7 +349,6 @@ export async function POST(request:Request) {
           }
           if(items.length<2) proposal=items[0]||null;
           else proposal={action:"agent.batch.create",items};
-        }
         } else {
           const action=interpretation.actions[0];
           const normalized=action?.canonicalInstruction || text;
