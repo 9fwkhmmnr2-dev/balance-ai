@@ -362,7 +362,7 @@ export async function POST(request:Request) {
           .replace(/\s+con\s*$/i,"").replace(/\s+/g," ").replace(/[.,;!?]+$/,"").trim().slice(0,140);
         if(title) proposal={action:"organizer.task.create",workspaceId,title,description:null,dueDate,priority};
       }
-      if(!proposal && /\b(tarea|pendiente)\b/i.test(lower) && /\b(complet[aá]|termin[aá]|finaliz[aá]|cancel[aá]|reprogram[aá]|pospon[eé]|cambi[aá] la fecha|renombr[aá])\b/i.test(lower)) {
+      if(!proposal && /\b(tarea|pendiente)\b/i.test(lower) && /\b(complet[aá]|termin[aá]|finaliz[aá]|cancel[aá]|reprogram[aá]|pospon[eé]|cambi[aá] la fecha|renombr[aá]|inici[aá]|retom[aá]|rean[aá]ud[aá]|reabr[ií]|reactiv[aá]|prioridad)\b/i.test(lower)) {
         const workspaceId=await activeOrganizerWorkspace(supabase,userId);
         const match=text.match(/\b(?:tarea|pendiente)\s+(?:de\s+)?(.+?)(?=\s+(?:para(?:\s+el)?|mañana|pasado mañana|hoy|con prioridad|prioridad|como|a\s+la\s+fecha)|$)/i);
         const taskTitle=(match?.[1]||"").replace(/[.,;!?]+$/,"").trim();
@@ -373,11 +373,18 @@ export async function POST(request:Request) {
         if(matches.length>1) return NextResponse.json({handled:false,needsClarification:true,message:"Encontré más de una tarea parecida. Indicame el título completo para elegir la correcta."});
         const update:OrganizerTaskUpdate={action:"organizer.task.update",workspaceId,taskId:matches[0].id,taskTitle:matches[0].title};
         if(/\b(complet[aá]|termin[aá]|finaliz[aá])\b/i.test(lower)) update.status="completed";
+        else if(/\b(inici[aá]|retom[aá]|rean[aá]ud[aá])\b/i.test(lower)) update.status="in_progress";
+        else if(/\b(reabr[ií]|reactiv[aá])\b/i.test(lower)) update.status="pending";
         else if(/\bcancel[aá]\b/i.test(lower)) update.status="cancelled";
         else if(/\b(reprogram[aá]|pospon[eé]|cambi[aá] la fecha)\b/i.test(lower)) {
           const dueDate=parseDate(text) || (/\bpasado mañana\b/i.test(lower) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+2);return d.toISOString().slice(0,10);})() : /\bmañana\b/i.test(lower) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);})() : /\bhoy\b/i.test(lower) ? argentinaToday() : null);
           if(!dueDate) return NextResponse.json({handled:false,needsClarification:true,message:"Indicame la nueva fecha de la tarea. No cambié nada."});
           update.dueDate=dueDate;
+        } else if(/\bprioridad\b/i.test(lower)) {
+          if(/\b(alta|urgente)\b/i.test(lower)) update.priority="high";
+          else if(/\b(baja)\b/i.test(lower)) update.priority="low";
+          else if(/\b(normal|media)\b/i.test(lower)) update.priority="normal";
+          else return NextResponse.json({handled:false,needsClarification:true,message:"Indicame si la prioridad debe ser alta, normal o baja. No cambié nada."});
         } else if(/\brenombr[aá]\b/i.test(lower)) {
           const newTitle=text.match(/\bcomo\s+(.+)$/i)?.[1]?.trim().slice(0,140);
           if(!newTitle) return NextResponse.json({handled:false,needsClarification:true,message:"Indicame el nuevo título de la tarea. No cambié nada."});
