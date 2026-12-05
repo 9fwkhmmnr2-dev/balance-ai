@@ -246,7 +246,7 @@ async function personalWorkspace(supabase:any,userId:string) {
   return created.data.id as string;
 }
 
-function describeProposal(proposal: Proposal) {
+function describeProposal(proposal: Proposal): { label: string; fields: Array<{ label: string; value: string }> } {
   if(proposal.action==="agent.batch.create") {
     const fields=proposal.items.flatMap((item,index)=>{
       const detail=describeProposal(item as Proposal);
