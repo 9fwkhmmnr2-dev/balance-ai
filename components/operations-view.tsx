@@ -387,7 +387,6 @@ export function OperationsContent({ embedded = false }: { embedded?: boolean }) 
             </section>
             <p className="operations-footer-note">Los escenarios son temporales y no generan movimientos reales. El guardado permanente se incorporará en la próxima etapa. {loadingGoals ? "Cargando objetivos…" : goalsMessage ? `No se pudieron cargar objetivos: ${goalsMessage}` : ""}</p>
           </>
-        </>
       </main>
     </div>
   );
