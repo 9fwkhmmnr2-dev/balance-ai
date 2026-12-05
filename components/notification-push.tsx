@@ -20,7 +20,6 @@ function moduleKey(source: string | null) {
   if (value.includes("saving") || value.includes("ahorro")) return "savings";
   if (value.includes("operation") || value.includes("operac")) return "operations";
   if (value.includes("organizer") || value.includes("organiz")) return "organizer";
-  if (value.includes("algorithm") || value.includes("algorit")) return "algorithm";
   return "system";
 }
 
@@ -32,7 +31,8 @@ function moduleLabel(source: string | null) {
   if (value.includes("saving") || value.includes("ahorro")) return "Plan ahorro";
   if (value.includes("operation") || value.includes("operac")) return "Operaciones";
   if (value.includes("organizer") || value.includes("organiz")) return "Organizador";
-  if (value.includes("algorithm") || value.includes("algorit")) return "FINANCE: ALGORITMO";
+  if (value.includes("algorithm") || value.includes("algorit")) return "FINANCE.TRACK";
+  if (value.includes("system") || !value) return "Cuenta y sistema";
   return source || "FINANCE.TRACK";
 }
 

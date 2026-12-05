@@ -197,7 +197,7 @@ export default function PlanAhorro() {
               <legend>¿Qué categorías suelen comprar?</legend>
               <div className={styles.categoryGrid}>{categoryOptions.map((category) => <button key={category.name} type="button" aria-pressed={categories.includes(category.name)} className={categories.includes(category.name) ? styles.categoryCardActive : styles.categoryCard} onClick={() => toggleValue(category.name, categories, setCategories)}><strong>{category.name}</strong><small>{category.description}</small><span className={styles.categoryCheck}>{categories.includes(category.name) ? "✓" : "+"}</span></button>)}</div>
             </fieldset>
-            <label className={styles.fullField}>Productos que compran habitualmente<textarea value={usualProducts} onChange={(event) => setUsualProducts(event.target.value)} placeholder="Ej. leche, arroz, detergente, papel higiénico…" rows={3} /></label>
+            <label className={styles.fullField}>Productos que compran habitualmente (opcional)<textarea value={usualProducts} onChange={(event) => setUsualProducts(event.target.value)} placeholder="Ej. leche, arroz, detergente, papel higiénico…" rows={3} /></label>
             <label className={styles.fullField}>Productos que prefieren evitar o no compran<textarea value={avoid} onChange={(event) => setAvoid(event.target.value)} placeholder="Opcional" rows={2} /></label>
 
             <section className={styles.advancedBox}>

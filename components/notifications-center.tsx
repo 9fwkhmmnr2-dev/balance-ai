@@ -10,7 +10,7 @@ const panel = { background: "#111115", border: "1px solid #303038", borderRadius
 const button = { background: "#17171c", color: "#eee", border: "1px solid #383840", borderRadius: 9, padding: "9px 13px", cursor: "pointer" as const };
 const muted = { color: "#9b9ba3" };
 const gold = "#c5ad78";
-const defaults: Record<string, boolean> = { objectives: true, accounts: true, movements: true, savings: true, operations: true, organizer: true, algorithm: true, system: true };
+const defaults: Record<string, boolean> = { objectives: true, accounts: true, movements: true, savings: true, operations: true, organizer: true, system: true };
 
 function moduleKey(source: string | null) {
   const value = (source ?? "system").toLocaleLowerCase();
@@ -20,8 +20,19 @@ function moduleKey(source: string | null) {
   if (value.includes("saving") || value.includes("ahorro")) return "savings";
   if (value.includes("operation") || value.includes("operac")) return "operations";
   if (value.includes("organizer") || value.includes("organiz")) return "organizer";
-  if (value.includes("algorithm") || value.includes("algorit")) return "algorithm";
   return "system";
+}
+
+function notificationSourceLabel(source: string | null) {
+  const value = (source ?? "system").toLocaleLowerCase();
+  if (value.includes("goal") || value.includes("objet")) return "Objetivos";
+  if (value.includes("account") || value.includes("cuenta")) return "Mis cuentas";
+  if (value.includes("movement") || value.includes("movim")) return "Movimientos";
+  if (value.includes("saving") || value.includes("ahorro")) return "Plan ahorro";
+  if (value.includes("operation") || value.includes("operac")) return "Operaciones";
+  if (value.includes("organizer") || value.includes("organiz")) return "Organizador";
+  if (value.includes("algorithm") || value.includes("algorit")) return "FINANCE.TRACK";
+  return "Cuenta y sistema";
 }
 
 export default function NotificationsCenter() {
@@ -31,7 +42,6 @@ export default function NotificationsCenter() {
   const [moduleFilter, setModuleFilter] = useState("all");
   const [isPlus, setIsPlus] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -87,30 +97,11 @@ export default function NotificationsCenter() {
     }
   }
 
-  async function createTestNotification() {
-    setBusy(true); setError("");
-    try {
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) throw new Error("Tu sesión no está disponible.");
-      if (!preferences.in_app_enabled) throw new Error("Activá primero las notificaciones internas en Configuración.");
-      const { data, error: insertError } = await supabase.from("finance_notifications").insert({
-        user_id: auth.user.id, notification_type: "delivery_test", title: "Notificación de prueba",
-        body: "La entrega interna de FINANCE.TRACK está funcionando correctamente.", severity: "info",
-        status: "unread", source_module: "system", payload: { test: true, origin: "Notificaciones" },
-        dedupe_key: "delivery-test:" + Date.now()
-      }).select("id,title,body,severity,status,source_module,created_at").single();
-      if (insertError) throw insertError;
-      setItems(current => [data as Notification, ...current]);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No pudimos crear la notificación de prueba.");
-    } finally { setBusy(false); }
-  }
-
   const moduleOptions = [
     { value: "objectives", label: "Objetivos" }, { value: "accounts", label: "Mis cuentas" },
     { value: "movements", label: "Movimientos" }, { value: "savings", label: "Plan ahorro" },
     { value: "operations", label: "Operaciones" }, { value: "organizer", label: "Organizador" },
-    { value: "algorithm", label: "FINANCE: ALGORITMO" }, { value: "system", label: "Cuenta y sistema" }
+    { value: "system", label: "Cuenta y sistema" }
   ];
 
   return <main style={{ maxWidth: 1050, margin: "0 auto", padding: "28px 20px 48px", color: "var(--foreground, #f5f3ef)" }}>
@@ -120,7 +111,7 @@ export default function NotificationsCenter() {
     </header>
     <section style={{ ...panel, marginTop: 20, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
       <div><strong style={{ fontSize: 22 }}>{unreadCount}</strong><span style={{ ...muted, marginLeft: 9 }}>sin leer</span><p style={{ ...muted, margin: "5px 0 0", fontSize: 12 }}>Se muestran hasta 100 notificaciones recientes.</p></div>
-      <button style={{ ...button, borderColor: gold, color: gold }} onClick={() => void createTestNotification()} disabled={busy || !preferences.in_app_enabled || preferences.module_preferences.system === false}>{busy ? "Creando prueba…" : "Probar notificación interna"}</button>
+
     </section>
     {error && <p role="alert" style={{ color: "#e6a2a2" }}>{error}</p>}
     {!preferences.in_app_enabled && <p style={muted}>Las notificaciones dentro de la app están desactivadas. Podés volver a activarlas desde <a href="/configuracion" style={{ color: gold }}>Configuración</a>.</p>}
@@ -140,7 +131,7 @@ export default function NotificationsCenter() {
           <small style={muted}>{new Date(item.created_at).toLocaleString("es-AR")}</small>
         </div>
         <p style={{ color: "#c5c3c8", lineHeight: 1.5 }}>{item.body}</p>
-        <small style={{ color: gold }}>{item.source_module || "FINANCE.TRACK"} · {item.severity}</small>
+        <small style={{ color: gold }}>{notificationSourceLabel(item.source_module)} · {({ info: "Información", warning: "Atención", critical: "Importante", success: "Correcto" } as Record<string, string>)[item.severity] ?? "Aviso"}</small>
         <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
           {item.status !== "read" && <button style={button} onClick={() => void updateStatus(item.id, "read")}>Marcar leída</button>}
           {item.status !== "archived" && <button style={button} onClick={() => void updateStatus(item.id, "archived")}>Archivar</button>}
