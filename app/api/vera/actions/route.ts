@@ -189,7 +189,7 @@ function parseCanonicalOrganizerTaskUpdate(value:string): {title:string;status?:
   if(status){const v=status[1].toLocaleLowerCase("es");result.status=v==="pendiente"?"pending":v==="en curso"?"in_progress":/cancel/.test(v)?"cancelled":"completed";rest=rest.replace(status[0]," ");}
   const priority=rest.match(/\bprioridad\s+(alta|normal|media|baja)\b/i);
   if(priority){const v=priority[1].toLocaleLowerCase("es");result.priority=v==="alta"?"high":v==="baja"?"low":"normal";rest=rest.replace(priority[0]," ");}
-  result.title=rest.replace(/\s+/g," ").replace(/^[,;: -]+|[,;: -]+$/g,"").trim();
+  result.title=rest.replace(/\bfecha\b/gi," ").replace(/\s+/g," ").replace(/^[,;: -]+|[,;: -]+$/g,"").trim();
   return result.title.length>0 && (result.status!==undefined||result.dueDate!==undefined||result.priority!==undefined)?result:null;
 }
 function parseCanonicalOrganizerTaskCreate(value:string): {title:string;dueDate:string|null;priority:"low"|"normal"|"high"}|null {
