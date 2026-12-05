@@ -104,21 +104,43 @@ function parseMovement(text: string): MovementCreate | null {
   if (!desc) return null;
   return { action:"movement.create", description:desc.charAt(0).toLocaleUpperCase("es")+desc.slice(1), type, amount, currency:currencyOf(text), category:categoryOf(desc), date:parseDate(text) || argentinaToday(), accountId:null };
 }
-function parseCanonicalGoalCreate(value:string): {title:string;targetAmount:number;currency:string;targetDate:string|null}|null {
-  const match=value.match(/^crear\s+(?:un\s+)?objetivo\s+(.+?)\s+(?:por|de)\s+([0-9.,]+)\s+(ARS|USD|EUR)(?:\s+(20\d{2}-\d{2}-\d{2}))?$/i);
+function canonicalMoney(value:string): {amount:number;currency:string}|null {
+  const normalized=value.replace(/\s+/g," ").trim();
+  const match=normalized.match(/\b(USD|US\$|ARS|EUR)\s*\$?\s*([0-9][0-9.,]*)\b/i)
+    || normalized.match(/\$?\s*([0-9][0-9.,]*)\s*(USD|US\$|ARS|EUR)\b/i);
   if(!match) return null;
-  const title=match[1].trim().replace(/^[“"]|[”"]$/g,"").slice(0,80);
-  const targetAmount=parseAmount(match[2]), currency=match[3].toUpperCase(), targetDate=match[4]||null;
-  if(!title||!Number.isFinite(targetAmount)||targetAmount<=0||(targetDate&&!validDate(targetDate))) return null;
-  return {title,targetAmount,currency,targetDate};
+  const currency=(match[1].match(/^(USD|US\$|ARS|EUR)$/i)?match[1]:match[2]).toUpperCase().replace("US$","USD");
+  const rawAmount=match[1].match(/^[0-9]/)?match[1]:match[2];
+  const amount=parseAmount(rawAmount);
+  return Number.isFinite(amount)&&amount>0?{amount,currency}:null;
+}
+function parseCanonicalGoalCreate(value:string): {title:string;targetAmount:number;currency:string;targetDate:string|null}|null {
+  const normalized=value.trim().replace(/[.!?]+$/,"");
+  if(!/^crear\s+(?:un\s+)?objetivo\b/i.test(normalized)) return null;
+  const money=canonicalMoney(normalized);
+  if(!money) return null;
+  const dateMatch=normalized.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+  const targetDate=dateMatch?.[1]||null;
+  if(targetDate&&!validDate(targetDate)) return null;
+  const moneyIndex=normalized.search(/\b(?:USD|US\$|ARS|EUR)\s*\$?\s*[0-9]|\$?\s*[0-9][0-9.,]*\s*(?:USD|US\$|ARS|EUR)\b/i);
+  if(moneyIndex<0) return null;
+  let title=normalized.slice(normalized.toLocaleLowerCase("es").indexOf("objetivo")+8,moneyIndex);
+  title=title.replace(/\b(?:por|de|para|con\s+fecha|fecha\s+objetivo|hasta|antes\s+de\s+junio)\b/gi," ").replace(/\b20\d{2}-\d{2}-\d{2}\b/g," ").replace(/[,:;]+/g," ").replace(/\s+/g," ").trim();
+  title=title.replace(/^(?:para\s+)?(?:una?|el|la)\s+/i,"").replace(/^[“"]|[”"]$/g,"").trim().slice(0,80);
+  if(!title) return null;
+  return {title,targetAmount:money.amount,currency:money.currency,targetDate};
 }
 function parseCanonicalGoalContribution(value:string, fallbackTitle:string): {amount:number;currency:string}|null {
-  const match=value.match(/^registrar\s+aporte\s+(?:inicial\s+)?de\s+([0-9.,]+)\s+(ARS|USD|EUR)\s+al\s+objetivo\s+(.+)$/i);
-  if(!match) return null;
-  const amount=parseAmount(match[1]), currency=match[2].toUpperCase(), title=match[3].trim().toLocaleLowerCase("es");
+  const normalized=value.trim().replace(/[.!?]+$/,"");
+  if(!/^registrar\s+(?:un\s+)?aporte\b/i.test(normalized)) return null;
+  const money=canonicalMoney(normalized);
+  if(!money) return null;
+  const lower=normalized.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  const refersToNewGoal=/\b(?:ese|el mismo|dicho|reci[eé]n creado|nuevo)\s+objetivo\b|\bobjetivo\s+(?:reci[eé]n creado|nuevo)\b|\bal\s+objetivo\s+ese objetivo\b/i.test(lower);
+  const explicitTitle=lower.match(/\bal\s+objetivo\s+(.+)$/i)?.[1]?.trim();
   const normalize=(v:string)=>v.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
-  if(!Number.isFinite(amount)||amount<=0||(title!=="ese objetivo"&&title!=="el objetivo"&&normalize(title)!==normalize(fallbackTitle))) return null;
-  return {amount,currency};
+  if(!refersToNewGoal && (!explicitTitle || normalize(explicitTitle)!==normalize(fallbackTitle))) return null;
+  return money;
 }
 function signingSecret() { return process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_JWT_SECRET || process.env.GEMINI_API_KEY || ""; }
 function sign(v: string) { return createHmac("sha256", signingSecret()).update(v).digest("base64url"); }
