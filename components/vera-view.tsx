@@ -1050,7 +1050,7 @@ export default function VeraView() {
                     <button className="vera-tools-action" type="button" onClick={() => { setShowTools(false); void sendMessage("Prepará mi cierre de mes con los movimientos reales registrados. Resumí ingresos, gastos, balance por moneda, categorías principales, variaciones relevantes y pendientes. No modifiques ningún dato.", period, "copilot"); }}><span className="vera-tool-icon" aria-hidden="true">▤</span><span>Cierre de mes</span></button>
                     <div className="vera-tools-group-title">HERRAMIENTAS DE VERA IA</div>
                     <section className="vera-capability-intro"><strong>{veraCapabilities[selectedMode].title}</strong><p>{veraCapabilities[selectedMode].description}</p></section>
-                    {selectedMode !== "agent" && <><span className="vera-tools-title">EJEMPLOS DE LO QUE PODÉS PEDIR</span><div className="vera-capability-examples">{veraCapabilities[selectedMode].examples.map((example) => <button className="vera-capability-example" type="button" key={example} onClick={() => { setShowTools(false); void sendMessage(example); }}>{example}</button>)}</div></>}
+                    <span className="vera-tools-title">EJEMPLOS DE LO QUE PODÉS PEDIR</span><div className="vera-capability-examples">{veraCapabilities[selectedMode].examples.map((example) => <button className="vera-capability-example" type="button" key={example} onClick={() => { setShowTools(false); void sendMessage(example); }}>{example}</button>)}</div>
                   </>}
                 </div>}
               </div>
