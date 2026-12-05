@@ -65,9 +65,9 @@ function VeraModeIsotype({ mode, className = "" }: { mode: VeraMode; className?:
 }
 
 const veraCapabilities: Record<VeraMode, { title: string; description: string; examples: string[] }> = {
-  copilot: { title: "Entender y analizar", description: "Consulta tus datos reales, encuentra patrones y explica qué está pasando. No modifica registros.", examples: ["¿En qué categorías gasté más este mes?", "Compará mis ingresos y gastos de los últimos tres meses.", "¿Cómo viene avanzando mi objetivo de ahorro?"] },
-  planner: { title: "Organizar y planificar", description: "Convierte tus ideas en etapas, fechas y prioridades. Te presenta un plan para revisar; no guarda cambios por su cuenta.", examples: ["Organizá mis tareas de esta semana por prioridad.", "Armá un plan para llegar a mi objetivo antes de la fecha límite.", "Prepará una agenda de vencimientos y recordatorios."] },
-  agent: { title: "Resolver tareas por vos", description: "Puede registrar movimientos, gestionar objetivos, organizar eventos, administrar listas y canastas de Plan ahorro, comparar simulaciones e importar movimientos desde documentos. Cada cambio requiere tu aprobación.", examples: [] }
+  copilot: { title: "Entender y analizar", description: "Consulta tus datos reales y las tareas del Organizador. Encuentra patrones y recomienda mejoras sin modificar registros.", examples: ["¿En qué categorías gasté más este mes?", "¿Qué tareas tengo pendientes o vencidas?", "¿Cómo viene avanzando mi objetivo de ahorro?"] },
+  planner: { title: "Organizar y planificar", description: "Organiza tus tareas existentes y diseña nuevas etapas, fechas y prioridades. Te presenta un plan; no guarda cambios por su cuenta.", examples: ["Organizá mis tareas de esta semana por prioridad.", "Detectá tareas duplicadas o con fechas superpuestas.", "Armá un plan para llegar a mi objetivo antes de la fecha límite."] },
+  agent: { title: "Resolver tareas por vos", description: "Puede crear, actualizar y completar tareas del Organizador, además de registrar movimientos, gestionar objetivos y administrar Plan ahorro. Cada cambio requiere tu aprobación.", examples: [] }
 };
 
 function formatFinancialAmount(amount: number, currency: string) {
@@ -584,7 +584,7 @@ export default function VeraView() {
       if (payload.usage) setUsage(payload.usage);
       if (!response.ok || !payload.reply) throw new Error(payload.error || "No pude recibir una respuesta de VERA.");
       const financialSummary = payload.financialSummary && shouldShowFinancialSummary(text, messages) ? payload.financialSummary : undefined;
-      const completedMessages = [...nextMessages, { role: "model" as const, content: payload.reply, ...(financialSummary ? { financialSummary } : {}), ...(modeOverride === "planner" ? { plannerResponse: true } : {}) }];
+      const completedMessages = [...nextMessages, { role: "model" as const, content: payload.reply, ...(financialSummary ? { financialSummary } : {}), }];
       setMessages(completedMessages);
       await saveConversation(completedMessages, conversationId);
     } catch (cause) {
@@ -1062,7 +1062,7 @@ export default function VeraView() {
           </header>}
           <div className="vera-messages" aria-live="polite">
             {messages.length > 0 && messages.map((message, index) => <div className={`vera-bubble ${message.role === "user" ? "user" : "model"}`} key={index}>{message.role === "model" ? <>{renderModelContent(message.content)}
-                {message.plannerResponse && <section className="vera-agent-proposal" aria-label="Guardar plan como seguimiento"><div className="vera-agent-proposal-kicker">VERA PLANNER · SEGUIMIENTO</div>{message.plannerFollowupState === "saved" ? <p className="vera-agent-proposal-success">Plan guardado en Seguimiento.</p> : <div className="vera-agent-proposal-actions"><button type="button" disabled={plannerFollowupBusyIndex === index} onClick={() => void savePlannerFollowup(index)}>{plannerFollowupBusyIndex === index ? "Guardando…" : "Guardar como seguimiento"}</button></div>}</section>}{message.agentProposal && <section className="vera-agent-proposal" aria-label="Revisión de operación">
+{message.agentProposal && <section className="vera-agent-proposal" aria-label="Revisión de operación">
                   <div className="vera-agent-proposal-kicker">AGENT · REVISIÓN ANTES DE GUARDAR</div>
                   <strong>{message.agentProposal.label}</strong>
                   <dl>{message.agentProposal.fields.map((field) => <div key={field.label}><dt>{field.label}</dt><dd>{field.value}</dd></div>)}</dl>
