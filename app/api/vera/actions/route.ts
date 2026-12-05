@@ -585,6 +585,24 @@ export async function POST(request:Request) {
           proposal={action:"organizer.task.create",workspaceId,title:taskCreate.title,description:null,dueDate:taskCreate.dueDate,priority:taskCreate.priority};
         }
       }
+      const canonicalTaskInstruction=interpretation?.intent==="action" && interpretation.actions.length===1
+        ? interpretation.actions[0].canonicalInstruction
+        : text;
+      const canonicalTaskUpdate=parseCanonicalOrganizerTaskUpdate(canonicalTaskInstruction);
+      if(!proposal && canonicalTaskUpdate) {
+        const workspaceId=await activeOrganizerWorkspace(supabase,userId);
+        const {data:availableTasks,error:taskLookupError}=await supabase.from("finance_organizer_tasks")
+          .select("id,title").eq("workspace_id",workspaceId).eq("user_id",userId).limit(100);
+        if(taskLookupError) throw taskLookupError;
+        const normalizeTitle=(value:string)=>value.toLocaleLowerCase("es").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/\\b(de|del|la|las|el|los|una|un|para)\\b/g," ").replace(/[^a-z0-9]+/g," ").replace(/\\s+/g," ").trim();
+        const target=normalizeTitle(canonicalTaskUpdate.title);
+        const matches=(availableTasks??[]).filter(task=>normalizeTitle(task.title)===target);
+        if(matches.length!==1) return NextResponse.json({handled:false,needsClarification:true,message:matches.length?"Encontré más de una tarea con ese nombre. Indicame el título completo. No preparé nada.":"No encontré la tarea «"+canonicalTaskUpdate.title+"» en el espacio activo. No preparé nada."});
+        proposal={action:"organizer.task.update",workspaceId,taskId:matches[0].id,taskTitle:matches[0].title,
+          ...(canonicalTaskUpdate.status!==undefined?{status:canonicalTaskUpdate.status}:{}),
+          ...(canonicalTaskUpdate.dueDate!==undefined?{dueDate:canonicalTaskUpdate.dueDate}:{}),
+          ...(canonicalTaskUpdate.priority!==undefined?{priority:canonicalTaskUpdate.priority}:{})};
+      }
       if(!proposal && taskUpdateRequested) {
         const workspaceId=await activeOrganizerWorkspace(supabase,userId);
         const taskMatch=taskIntentText.match(/\b(?:tarea|pendiente)\s+(.+?)(?=\s+(?:para(?:\s+el)?|manana|pasado manana|hoy|con prioridad|prioridad|como)\b|$)/i);
