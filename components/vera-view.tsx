@@ -40,12 +40,11 @@ function pickWelcomePhrase(previous?: string) {
 }
 const periodLabels: Record<Period, string> = { daily: "Hoy", weekly: "Últimos 7 días", monthly: "Este mes", yearly: "Este año" };
 
-type VeraMode = "copilot" | "planner" | "agent";
+type VeraMode = "gold" | "agent";
 
 const veraCapabilities: Record<VeraMode, { title: string; description: string; examples: string[] }> = {
-  copilot: { title: "Copilot · análisis inteligente", description: "VERA GOLD analiza tus datos reales, detecta patrones y oportunidades, y te recomienda mejoras. Es una experiencia de consulta y análisis: no modifica registros.", examples: ["¿En qué categorías gasté más este mes?", "¿Qué patrones encontrás en mis gastos?", "¿Cómo viene avanzando mi objetivo de ahorro?"] },
-  planner: { title: "Planner · planificación", description: "VERA GOLD organiza tus tareas, prioridades y objetivos en planes claros con etapas, fechas y dependencias. Te ayuda a decidir el camino, sin guardar cambios por su cuenta.", examples: ["Organizá mis tareas de esta semana por prioridad.", "Detectá tareas duplicadas o con fechas superpuestas.", "Prepará un plan para ordenar mis gastos del próximo mes."] },
-  agent: { title: "Agent · ejecución con aprobación", description: "AGENT prepara acciones sobre los módulos habilitados. Siempre vas a poder revisar cada propuesta y aprobarla antes de que se guarde.", examples: ["Creá una tarea para revisar mis gastos del mes.", "Reprogramá mi tarea de seguimiento para el 15 de diciembre de 2026.", "Agregá estos productos a mi lista de compras."] }
+  gold: { title: "VERA GOLD", description: "Análisis inteligente, recomendaciones y planificación en una sola experiencia. Copilot y Planner trabajan integrados para ayudarte a comprender tus finanzas, detectar oportunidades y organizar tus próximos pasos, sin modificar registros.", examples: ["¿En qué categorías gasté más este mes?", "Organizá mis tareas de esta semana por prioridad.", "¿Qué oportunidades de ahorro encontrás en mis gastos?"] },
+  agent: { title: "AGENT · ejecución con aprobación", description: "AGENT prepara acciones sobre los módulos habilitados. Siempre vas a poder revisar cada propuesta y aprobarla antes de que se guarde.", examples: ["Creá una tarea para revisar mis gastos del mes.", "Reprogramá mi tarea de seguimiento para el 15 de diciembre de 2026.", "Agregá estos productos a mi lista de compras."] }
 };
 
 function formatFinancialAmount(amount: number, currency: string) {
@@ -164,7 +163,7 @@ export default function VeraView() {
   const [goldDemoPhase, setGoldDemoPhase] = useState<"idle" | "unstable" | "nucleus-gold" | "focus" | "transform" | "complete" | "dismissed">("idle");
   const [showTools, setShowTools] = useState(false);
 
-  const [selectedMode, setSelectedMode] = useState<VeraMode>("copilot");
+  const [selectedMode, setSelectedMode] = useState<VeraMode>("gold");
   const [showGoldModeMenu, setShowGoldModeMenu] = useState(false);
   const [plusWorkspaceMode, setPlusWorkspaceMode] = useState<"actions" | "planning" | null>(null);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
@@ -711,13 +710,15 @@ export default function VeraView() {
         .vera-core-visual.is-thinking:after{animation-duration:1.7s}
         .vera-head-actions{display:flex;align-items:center;gap:8px}
         .vera-mode-wrap{position:relative;z-index:8;display:flex;justify-content:flex-end;margin:0 16px 7px;min-height:25px}
-.vera-mode-switch{justify-content:center;align-items:stretch;gap:9px;flex-wrap:wrap;margin:0 16px 12px}
+.vera-mode-switch{justify-content:flex-end;align-items:center;margin:0 16px 12px}
 .vera-mode-family{position:relative;display:flex;align-items:center}
-.vera-agent-entry{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;border:1px solid rgba(167,139,250,.3);border-radius:8px;background:rgba(28,21,43,.55);color:#e8ddff;min-width:122px;padding:7px 12px;font:inherit;font-size:11px;font-weight:650;cursor:pointer}
-.vera-agent-entry small{font-size:9px;font-weight:500;color:#b6a5d4}
-.vera-agent-entry.active{border-color:rgba(196,181,253,.65);background:rgba(139,92,246,.2);color:#fff}
-.vera-mode-family .vera-mode-menu{left:0;right:auto;z-index:30}
-@media(max-width:430px){.vera-agent-entry{min-width:108px}}
+.vera-mode-trigger{min-width:176px;padding:9px 12px;border-color:rgba(200,169,107,.48);background:rgba(31,25,16,.9);color:#f4e4bf}
+.vera-mode-trigger small,.vera-mode-trigger .chevron{color:#d8bf83}
+.vera-mode-menu{border-color:rgba(200,169,107,.34);background:rgba(25,21,15,.98)}
+.vera-mode-option:hover:not(:disabled),.vera-mode-option.active{background:rgba(200,169,107,.13)}
+.vera-mode-option .mode-symbol,.vera-mode-option.agent .mode-symbol{border-color:rgba(200,169,107,.4);color:#d8bf83}
+.vera-mode-option .mode-state{color:#d8bf83}
+@media(max-width:430px){.vera-mode-trigger{min-width:164px}}
         .vera-mode-trigger{display:inline-flex;align-items:center;gap:8px;min-width:0;justify-content:space-between;padding:4px 8px;border:1px solid rgba(196,181,253,.17);border-radius:8px;background:rgba(20,16,29,.38);color:#f4efff;font:inherit;font-size:11px;cursor:pointer}
         .vera-mode-trigger small{display:block;margin-top:2px;color:#a99dbb;font-size:9px;letter-spacing:.08em;text-align:left}
         .vera-mode-trigger strong{display:block;font-size:12px;text-align:left}
@@ -991,31 +992,28 @@ export default function VeraView() {
                 type="button"
                 className="vera-mode-trigger"
                 aria-expanded={showGoldModeMenu}
-                aria-controls="vera-gold-mode-menu"
+                aria-controls="vera-main-mode-menu"
                 onClick={() => setShowGoldModeMenu((current) => !current)}
               >
                 <span>
-                  <strong>VERA GOLD</strong>
-                  <small>{selectedMode === "planner" ? "Planner · organización" : "Copilot · análisis"}</small>
+                  <strong>{selectedMode === "agent" ? "AGENT" : "VERA GOLD"}</strong>
+                  <small>{selectedMode === "agent" ? "Acciones con aprobación" : "Análisis, recomendaciones y planificación"}</small>
                 </span>
                 <span className="chevron" aria-hidden="true">{showGoldModeMenu ? "⌃" : "⌄"}</span>
               </button>
-              {showGoldModeMenu && <div className="vera-mode-menu" id="vera-gold-mode-menu" role="group" aria-label="Funciones de VERA GOLD">
-                <button type="button" className={"vera-mode-option" + (selectedMode === "copilot" ? " active" : "")} aria-pressed={selectedMode === "copilot"} onClick={() => { setSelectedMode("copilot"); setShowGoldModeMenu(false); }}>
-                  <span className="mode-symbol" aria-hidden="true">◈</span>
-                  <span className="mode-copy"><strong>Copilot</strong><small>Análisis y recomendaciones</small></span>
-                  {selectedMode === "copilot" && <span className="mode-state">Activo</span>}
+              {showGoldModeMenu && <div className="vera-mode-menu" id="vera-main-mode-menu" role="listbox" aria-label="Elegir modo de VERA">
+                <button type="button" className={"vera-mode-option" + (selectedMode === "gold" ? " active" : "")} aria-pressed={selectedMode === "gold"} onClick={() => { setSelectedMode("gold"); setShowGoldModeMenu(false); }}>
+                  <span className="mode-symbol" aria-hidden="true">✧</span>
+                  <span className="mode-copy"><strong>VERA GOLD</strong><small>Copilot y Planner integrados</small></span>
+                  {selectedMode === "gold" && <span className="mode-state">Activo</span>}
                 </button>
-                <button type="button" className={"vera-mode-option" + (selectedMode === "planner" ? " active" : "")} aria-pressed={selectedMode === "planner"} onClick={() => { setSelectedMode("planner"); setShowGoldModeMenu(false); }}>
-                  <span className="mode-symbol" aria-hidden="true">⌁</span>
-                  <span className="mode-copy"><strong>Planner</strong><small>Tareas y prioridades</small></span>
-                  {selectedMode === "planner" && <span className="mode-state">Activo</span>}
+                <button type="button" className={"vera-mode-option agent" + (selectedMode === "agent" ? " active" : "")} aria-pressed={selectedMode === "agent"} onClick={() => { setSelectedMode("agent"); setShowGoldModeMenu(false); }}>
+                  <span className="mode-symbol" aria-hidden="true">◇</span>
+                  <span className="mode-copy"><strong>AGENT</strong><small>Prepara acciones para tu aprobación</small></span>
+                  {selectedMode === "agent" && <span className="mode-state">Activo</span>}
                 </button>
               </div>}
             </div>
-            <button type="button" className={"vera-agent-entry" + (selectedMode === "agent" ? " active" : "")} aria-pressed={selectedMode === "agent"} onClick={() => { setSelectedMode("agent"); setShowGoldModeMenu(false); }}>
-              <strong>AGENT</strong><small>Acciones con aprobación</small>
-            </button>
           </div>
           {usage && <div aria-live="polite" style={{ padding: "0 18px 8px", textAlign: "right", fontSize: "11px", color: "#b9a8d7" }}>{usage.remaining} de {usage.maxCredits} mensajes disponibles · {usage.plan === "plus" ? "FINANCE PLUS" : "FREE"}</div>}
           {showCorePanel && <div className="vera-core-panel" id="vera-core-panel" role="status" aria-live="polite">
