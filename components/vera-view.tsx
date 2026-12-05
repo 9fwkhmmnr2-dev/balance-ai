@@ -12,7 +12,7 @@ const VeraCore3D = dynamic(() => import("./vera-core-3d"), {
 
 type FinancialSummary = { currency: string; period: Period; income: number; expenses: number; netBalance: number; movementsCount: number };
 type AgentProposal = { action: string; label: string; fields: Array<{ label: string; value: string }>; proposalToken: string };
-type ChatMessage = { role: "user" | "model"; content: string; financialSummary?: FinancialSummary; agentProposal?: AgentProposal; agentProposalState?: "pending" | "done" | "cancelled" };
+type ChatMessage = { role: "user" | "model"; content: string; financialSummary?: FinancialSummary; agentProposal?: AgentProposal; agentProposalState?: "pending" | "done" | "cancelled"; plannerResponse?: boolean; plannerFollowupState?: "saved" };
 type Period = "daily" | "weekly" | "monthly" | "yearly";
 type Conversation = { id: string; title: string; last_message_at: string; archived_at: string | null; created_at?: string };
 type SpeechRecognitionLike = {
@@ -171,6 +171,7 @@ export default function VeraView() {
   const [period, setPeriod] = useState<Period>("monthly");
   const [sending, setSending] = useState(false);
   const [agentActionBusyIndex, setAgentActionBusyIndex] = useState<number | null>(null);
+  const [plannerFollowupBusyIndex, setPlannerFollowupBusyIndex] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
@@ -583,7 +584,7 @@ export default function VeraView() {
       if (payload.usage) setUsage(payload.usage);
       if (!response.ok || !payload.reply) throw new Error(payload.error || "No pude recibir una respuesta de VERA.");
       const financialSummary = payload.financialSummary && shouldShowFinancialSummary(text, messages) ? payload.financialSummary : undefined;
-      const completedMessages = [...nextMessages, { role: "model" as const, content: payload.reply, ...(financialSummary ? { financialSummary } : {}) }];
+      const completedMessages = [...nextMessages, { role: "model" as const, content: payload.reply, ...(financialSummary ? { financialSummary } : {}), ...(modeOverride === "planner" ? { plannerResponse: true } : {}) }];
       setMessages(completedMessages);
       await saveConversation(completedMessages, conversationId);
     } catch (cause) {
@@ -620,6 +621,43 @@ export default function VeraView() {
       setError(cause instanceof Error ? cause.message : "No pude guardar la operación.");
     } finally {
       setAgentActionBusyIndex(null);
+    }
+  }
+
+  async function savePlannerFollowup(index: number) {
+    const message = messages[index];
+    if (!message?.plannerResponse || message.plannerFollowupState === "saved" || plannerFollowupBusyIndex !== null) return;
+    if (!window.confirm("¿Guardar esta respuesta de Planner como un seguimiento pendiente?")) return;
+    setPlannerFollowupBusyIndex(index);
+    setError("");
+    try {
+      const token = await getToken();
+      const previousUserMessage = messages.slice(0, index).reverse().find((item) => item.role === "user");
+      const titleSource = previousUserMessage?.content?.trim() || "Plan de VERA";
+      const title = ("Plan de VERA: " + titleSource).slice(0, 120);
+      const response = await fetch("/api/finance/followups", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          title,
+          description: message.content.slice(0, 1000),
+          followupType: "planner_plan",
+          priority: "normal",
+          sourceModule: "vera_planner",
+          payload: { source: "VERA Planner", prompt: previousUserMessage?.content || "", response: message.content },
+        }),
+      });
+      const payload = await response.json() as { followup?: { id: string }; error?: string };
+      if (!response.ok || !payload.followup?.id) throw new Error(payload.error || "No pude guardar el seguimiento.");
+      const completedMessages = messages.map((item, itemIndex) => itemIndex === index
+        ? { ...item, plannerFollowupState: "saved" as const }
+        : item);
+      setMessages(completedMessages);
+      await saveConversation(completedMessages, conversationId);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No pude guardar el seguimiento.");
+    } finally {
+      setPlannerFollowupBusyIndex(null);
     }
   }
 
@@ -1024,7 +1062,7 @@ export default function VeraView() {
           </header>}
           <div className="vera-messages" aria-live="polite">
             {messages.length > 0 && messages.map((message, index) => <div className={`vera-bubble ${message.role === "user" ? "user" : "model"}`} key={index}>{message.role === "model" ? <>{renderModelContent(message.content)}
-                {message.agentProposal && <section className="vera-agent-proposal" aria-label="Revisión de operación">
+                {message.plannerResponse && <section className="vera-agent-proposal" aria-label="Guardar plan como seguimiento"><div className="vera-agent-proposal-kicker">VERA PLANNER · SEGUIMIENTO</div>{message.plannerFollowupState === "saved" ? <p className="vera-agent-proposal-success">Plan guardado en Seguimiento.</p> : <div className="vera-agent-proposal-actions"><button type="button" disabled={plannerFollowupBusyIndex === index} onClick={() => void savePlannerFollowup(index)}>{plannerFollowupBusyIndex === index ? "Guardando…" : "Guardar como seguimiento"}</button></div>}</section>}{message.agentProposal && <section className="vera-agent-proposal" aria-label="Revisión de operación">
                   <div className="vera-agent-proposal-kicker">AGENT · REVISIÓN ANTES DE GUARDAR</div>
                   <strong>{message.agentProposal.label}</strong>
                   <dl>{message.agentProposal.fields.map((field) => <div key={field.label}><dt>{field.label}</dt><dd>{field.value}</dd></div>)}</dl>
