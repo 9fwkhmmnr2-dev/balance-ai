@@ -40,34 +40,20 @@ function pickWelcomePhrase(previous?: string) {
 }
 const periodLabels: Record<Period, string> = { daily: "Hoy", weekly: "Últimos 7 días", monthly: "Este mes", yearly: "Este año" };
 
-type VeraMode = "copilot" | "planner" | "agent";
-
-function VeraModeIsotype({ mode, className = "" }: { mode: VeraMode; className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-      {mode === "copilot" ? (
-        <path d="M12 2.8c1.15 4.15 2.05 5.05 6.2 6.2-4.15 1.15-5.05 2.05-6.2 6.2-1.15-4.15-2.05-5.05-6.2-6.2 4.15-1.15 5.05-2.05 6.2-6.2Z" />
-      ) : mode === "planner" ? (
-        <>
-          <rect x="3.2" y="3.2" width="17.6" height="17.6" rx="4" />
-          <path d="M7.2 15.8h3.1M7.2 11.9h6.4M7.2 8h9.5" />
-          <circle cx="16.8" cy="15.8" r="1.15" fill="currentColor" stroke="none" />
-        </>
-      ) : (
-        <>
-          <circle cx="12" cy="12" r="8.8" />
-          <path d="M8 15.8 16 8M9.2 8H16v6.8" />
-          <circle cx="8" cy="15.8" r="1.1" fill="currentColor" stroke="none" />
-        </>
-      )}
-    </svg>
-  );
-}
+type VeraMode = "copilot";
 
 const veraCapabilities: Record<VeraMode, { title: string; description: string; examples: string[] }> = {
-  copilot: { title: "Entender y analizar", description: "Consulta tus datos reales y las tareas del Organizador. Encuentra patrones y recomienda mejoras sin modificar registros.", examples: ["¿En qué categorías gasté más este mes?", "¿Qué tareas tengo pendientes o vencidas?", "¿Cómo viene avanzando mi objetivo de ahorro?"] },
-  planner: { title: "Organizar y planificar", description: "Organiza tus tareas existentes y diseña nuevas etapas, fechas y prioridades. Te presenta un plan; no guarda cambios por su cuenta.", examples: ["Organizá mis tareas de esta semana por prioridad.", "Detectá tareas duplicadas o con fechas superpuestas.", "Armá un plan para llegar a mi objetivo antes de la fecha límite."] },
-  agent: { title: "Resolver tareas por vos", description: "Puede crear, actualizar y completar tareas del Organizador, además de registrar movimientos, gestionar objetivos y administrar Plan ahorro. Cada cambio requiere tu aprobación.", examples: [] }
+  copilot: {
+    title: "Asistencia integral",
+    description: "VERA IA reúne análisis, planificación y gestión en una sola conversación. Consulta tus datos reales, encuentra patrones, organiza próximos pasos y prepara acciones sobre tus módulos. Antes de modificar información, te muestra la propuesta y solicita tu aprobación.",
+    examples: [
+      "¿En qué categorías gasté más este mes?",
+      "Organizá mis tareas de esta semana por prioridad.",
+      "Detectá tareas duplicadas o con fechas superpuestas.",
+      "¿Cómo viene avanzando mi objetivo de ahorro?",
+      "Prepará un plan para ordenar mis gastos del próximo mes."
+    ]
+  }
 };
 
 function formatFinancialAmount(amount: number, currency: string) {
@@ -186,8 +172,7 @@ export default function VeraView() {
   const [goldDemoPhase, setGoldDemoPhase] = useState<"idle" | "unstable" | "nucleus-gold" | "focus" | "transform" | "complete" | "dismissed">("idle");
   const [showTools, setShowTools] = useState(false);
 
-  const [selectedMode, setSelectedMode] = useState<"copilot" | "planner" | "agent">("copilot");
-  const [showModeMenu, setShowModeMenu] = useState(false);
+  const selectedMode: VeraMode = "copilot";
   const [plusWorkspaceMode, setPlusWorkspaceMode] = useState<"actions" | "planning" | null>(null);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [selectedAttachment, setSelectedAttachment] = useState<File | null>(null);
@@ -286,7 +271,7 @@ export default function VeraView() {
         (compact.baskets as unknown[]).pop();
         contextText = JSON.stringify(compact);
       }
-      const prompt = "VERA GOLD: analizá mi Plan ahorro con estos datos reales. Evaluá presupuesto, cantidades, precios y canastas; identificá oportunidades, riesgos y datos faltantes. Prepará recomendaciones priorizadas y próximos pasos sugeridos. Diferenciá precios estimados de manuales y ahorro potencial de confirmado. No inventes datos ni modifiques nada.\n\nCONTEXTO TEMPORAL:\n" + contextText;
+      const prompt = "VERA IA: analizá mi Plan ahorro con estos datos reales. Evaluá presupuesto, cantidades, precios y canastas; identificá oportunidades, riesgos y datos faltantes. Prepará recomendaciones priorizadas y próximos pasos sugeridos. Diferenciá precios estimados de manuales y ahorro potencial de confirmado. No inventes datos ni modifiques nada.\n\nCONTEXTO TEMPORAL:\n" + contextText;
       setDraft(prompt.slice(0, 3000));
     } catch {
       sessionStorage.removeItem("finance-track:vera:initial-context");
@@ -544,7 +529,7 @@ export default function VeraView() {
     setSending(true);
     try {
       const accessToken = await getToken();
-      if (modeOverride === "agent") {
+      if (isPlus) {
         const actionResponse = await fetch("/api/vera/actions", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
@@ -640,7 +625,7 @@ export default function VeraView() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "No pude analizar el archivo.");
-      if (selectedMode === "agent") {
+      if (isPlus) {
         const actionResponse = await fetch("/api/vera/actions", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
@@ -1001,15 +986,9 @@ export default function VeraView() {
             </div>
           </header>
           <div className="vera-mode-wrap">
-            <button className="vera-mode-trigger" type="button" aria-haspopup="menu" aria-expanded={showModeMenu} onClick={() => setShowModeMenu((open) => !open)}>
-              <span><strong>{selectedMode === "copilot" ? "Copilot" : selectedMode === "planner" ? "Planner" : "Agent"}</strong><small>{selectedMode === "copilot" ? "INSIGHTS · SOLO LECTURA" : selectedMode === "planner" ? "HOJA DE RUTA" : "EJECUCIÓN · ACCIÓN"}</small></span><span className="chevron" aria-hidden="true">⌄</span>
-            </button>
-            {showModeMenu && <div className="vera-mode-menu" role="menu" aria-label="Modo de inteligencia de VERA">
-              <button className={`vera-mode-option gold${selectedMode === "copilot" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("copilot"); setShowModeMenu(false); setShowTools(false); }}><VeraModeIsotype mode="copilot" className="mode-symbol" /><span className="mode-copy"><strong>Copilot</strong><small>Piensa contigo. Analiza, interpreta y recomienda sin modificar datos.</small></span><span className="mode-state">{selectedMode === "copilot" ? "✓" : " "}</span></button>
-              <button className={`vera-mode-option gold${selectedMode === "planner" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("planner"); setShowModeMenu(false); setShowTools(false); }}><VeraModeIsotype mode="planner" className="mode-symbol" /><span className="mode-copy"><strong>Planner</strong><small>Diseña etapas, fechas, prioridades y hojas de ruta.</small></span><span className="mode-state">{isPlus ? (selectedMode === "planner" ? "✓" : "") : "▣"}</span></button>
-              <button className={`vera-mode-option gold${selectedMode === "agent" ? " active" : ""}`} type="button" role="menuitem" disabled={!isPlus} onClick={() => { if (!isPlus) return; setSelectedMode("agent"); setShowModeMenu(false); setShowTools(false); }}><VeraModeIsotype mode="agent" className="mode-symbol" /><span className="mode-copy"><strong>Agent</strong><small>Prepara y ejecuta acciones autorizadas sobre tus módulos.</small></span><span className="mode-state">{isPlus ? (selectedMode === "agent" ? "✓" : "") : "▣"}</span></button>
-              {!isPlus && <p style={{ margin: "5px 10px 8px", color: "#D9BD83", fontSize: "10px", lineHeight: 1.5 }}>Copilot, Planner y Agent forman parte de VERA PLUS.</p>}
-            </div>}
+            <div className="vera-mode-trigger" aria-label="Asistente integral VERA IA">
+              <span><strong>VERA IA</strong><small>ANÁLISIS · PLANIFICACIÓN · ACCIÓN</small></span>
+            </div>
           </div>
           {usage && <div aria-live="polite" style={{ padding: "0 18px 8px", textAlign: "right", fontSize: "11px", color: "#b9a8d7" }}>{usage.remaining} de {usage.maxCredits} mensajes disponibles · {usage.plan === "plus" ? "FINANCE PLUS" : "FREE"}</div>}
           {showCorePanel && <div className="vera-core-panel" id="vera-core-panel" role="status" aria-live="polite">
@@ -1063,13 +1042,13 @@ export default function VeraView() {
             <form onSubmit={handleSubmit}>
               <div className="vera-compose-tools">
                 <button className="vera-tool-trigger" type="button" aria-label="Más opciones" aria-expanded={showTools} onClick={() => setShowTools((current) => !current)} disabled={sending}><span aria-hidden="true">+</span></button>
-                {showTools && <div className="vera-tools-menu" role="group" aria-label={`Opciones de ${selectedMode}`}>
+                {showTools && <div className="vera-tools-menu" role="group" aria-label="Herramientas de VERA IA">
                   <button className="vera-tools-close" type="button" aria-label="Cerrar opciones" onClick={() => setShowTools(false)}>×</button>
                   <strong className="vera-tools-title">HERRAMIENTAS GENERALES</strong>
                   {!isPlus ? <div className="vera-tools-locked">Las herramientas avanzadas de VERA forman parte de FINANCE PLUS.</div> : <>
                     <button className="vera-tools-action gold" type="button" onClick={() => { setShowTools(false); attachmentRef.current?.click(); }}><span className="vera-tool-icon" aria-hidden="true">▧</span><span>Analizar imagen o documento</span></button>
                     <button className="vera-tools-action" type="button" onClick={() => { setShowTools(false); void sendMessage("Prepará mi cierre de mes con los movimientos reales registrados. Resumí ingresos, gastos, balance por moneda, categorías principales, variaciones relevantes y pendientes. No modifiques ningún dato.", period, "copilot"); }}><span className="vera-tool-icon" aria-hidden="true">▤</span><span>Cierre de mes</span></button>
-                    <div className="vera-tools-group-title">HERRAMIENTAS DEL MODO ACTUAL</div>
+                    <div className="vera-tools-group-title">HERRAMIENTAS DE VERA IA</div>
                     <section className="vera-capability-intro"><strong>{veraCapabilities[selectedMode].title}</strong><p>{veraCapabilities[selectedMode].description}</p></section>
                     {selectedMode !== "agent" && <><span className="vera-tools-title">EJEMPLOS DE LO QUE PODÉS PEDIR</span><div className="vera-capability-examples">{veraCapabilities[selectedMode].examples.map((example) => <button className="vera-capability-example" type="button" key={example} onClick={() => { setShowTools(false); void sendMessage(example); }}>{example}</button>)}</div></>}
                   </>}
