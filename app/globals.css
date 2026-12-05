@@ -2735,49 +2735,48 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
  .organizer-section-detail-heading>button{align-self:flex-start}
 }
 
-/* FINANCE.TRACK COMFORT · Inicio inteligente */
-.smart-home{width:100%;max-width:1180px;margin:0 auto;padding:0 0 28px;color:#F4F1EA}
-.smart-home-header{padding:8px 0 24px}
+/* FINANCE.TRACK COMFORT · Pizarra fija y widgets adaptables */
+.smart-home{box-sizing:border-box;width:100%;max-width:1180px;height:calc(100dvh - 104px);min-height:0;max-height:900px;margin:0 auto;padding:0 0 10px;color:#F4F1EA;display:flex;flex-direction:column;overflow:hidden}
+.smart-home-header{flex:0 0 auto;padding:8px 0 18px}
 .smart-home-brand-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .smart-home-brand{font-size:19px;font-weight:800;letter-spacing:.12em}.smart-home-brand span{color:#D6B879}
 .smart-home-header>p{margin:9px 0 0;color:#99958C;font-size:13px}
 .smart-home-customize{width:42px;height:42px;border:1px solid rgba(214,184,121,.35);border-radius:13px;background:rgba(214,184,121,.07);display:grid;place-items:center;color:#D6B879}
 .smart-home-customize>span{width:19px;height:19px;border:1.5px solid currentColor;border-radius:4px;padding:3px;display:grid;grid-template-columns:repeat(2,1fr);gap:2px}
 .smart-home-customize i{display:block;background:currentColor;border-radius:1px}
-.smart-home-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
-.smart-widget{position:relative;min-width:0;padding:18px;border:1px solid rgba(214,184,121,.17);border-radius:17px;background:linear-gradient(145deg,#171715,#10100F);box-shadow:0 12px 30px rgba(0,0,0,.16);overflow:hidden}
-.smart-widget-L{grid-column:1/-1}.smart-widget-S{grid-column:span 1;padding:15px}
-.smart-widget-heading{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:16px}
+.smart-home-grid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,auto);align-content:start;gap:12px;overflow-y:auto;overscroll-behavior:contain;padding:1px 3px 12px 1px}
+.smart-widget{position:relative;grid-column:span 2;min-width:0;min-height:0;padding:16px;border:1px solid rgba(214,184,121,.17);border-radius:17px;background:linear-gradient(145deg,#171715,#10100F);box-shadow:0 12px 30px rgba(0,0,0,.16);overflow:hidden}
+.smart-widget-L{grid-column:span 4}.smart-widget-M{grid-column:span 2}.smart-widget-S{grid-column:span 1;padding:13px}
+.smart-widget-heading{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;margin-bottom:12px}
 .smart-widget-heading span{display:block;color:#BBA477;font-size:10px;letter-spacing:.12em;text-transform:uppercase;margin-bottom:5px}
 .smart-widget-heading h2{font-size:15px;font-weight:650;margin:0;color:#F0EEE8}
 .smart-widget-heading>button,.smart-home-editor-heading>button{width:27px;height:27px;border:1px solid rgba(214,184,121,.2);border-radius:8px;background:transparent;color:#BBA477;font-size:19px;line-height:1}
 .smart-widget-kicker{font-size:10px;letter-spacing:.12em;color:#8E8A81;margin:0 0 7px}
-.smart-widget-main-value{font-size:clamp(24px,5vw,34px);font-weight:700;letter-spacing:-.04em;color:#E6D2A7;display:block;overflow-wrap:anywhere}
-.smart-widget-caption{font-size:12px;line-height:1.5;color:#A6A197;margin:8px 0 15px}
-.smart-widget a{display:inline-flex;gap:6px;color:#D9BD83;text-decoration:none;font-size:12px;font-weight:650;margin-top:13px}
-.smart-widget-flow{display:grid;gap:14px}.smart-widget-flow>div{display:grid;grid-template-columns:1fr auto;gap:7px 12px;align-items:center}
+.smart-widget-main-value{font-size:clamp(22px,4vw,32px);font-weight:700;letter-spacing:-.04em;color:#E6D2A7;display:block;overflow-wrap:anywhere}
+.smart-widget-caption{font-size:12px;line-height:1.5;color:#A6A197;margin:8px 0 12px}
+.smart-widget a{display:inline-flex;gap:6px;color:#D9BD83;text-decoration:none;font-size:12px;font-weight:650;margin-top:10px}
+.smart-widget-flow{display:grid;gap:12px}.smart-widget-flow>div{display:grid;grid-template-columns:1fr auto;gap:7px 12px;align-items:center}
 .smart-widget-flow span{font-size:12px;color:#B9B4AA}.smart-widget-flow strong{font-size:13px;color:#F0EEE8}
 .smart-widget-flow i{grid-column:1/-1;height:5px;background:#2C2A26;border-radius:9px;overflow:hidden}.smart-widget-flow i b{height:100%;display:block;border-radius:9px;background:#BCA16D}
-.smart-widget-movement{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.smart-widget-movement{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06)}
 .smart-widget-movement>div{min-width:0}.smart-widget-movement strong{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#E9E5DC}
 .smart-widget-movement small{display:block;font-size:10px;color:#89857D;margin-top:4px}
 .smart-widget-movement>b{font-size:12px;white-space:nowrap}
 .smart-widget-vera-title{font-size:15px;font-weight:650;line-height:1.4;color:#E8D5AE;margin:0}
 .smart-widget-empty{font-size:12px;color:#9D988E;padding:8px 0}
-.smart-widget-size{display:flex;justify-content:flex-end;gap:4px;margin-top:14px}
+.smart-widget-size{display:flex;justify-content:flex-end;gap:4px;margin-top:12px}
 .smart-widget-size button{border:1px solid rgba(255,255,255,.1);border-radius:6px;background:transparent;color:#8F8A80;font-size:9px;padding:3px 7px}
 .smart-widget-size button.active{border-color:rgba(214,184,121,.45);color:#E1C88F;background:rgba(214,184,121,.1)}
-.smart-home-footer{display:flex;justify-content:space-between;align-items:center;padding:18px 2px;color:#827D74;font-size:11px}
+.smart-home-footer{flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:12px 2px 2px;color:#827D74;font-size:11px}
 .smart-home-footer button{border:0;background:transparent;color:#D9BD83;font-size:11px}
-.smart-home-editor{margin:0 0 16px;padding:18px;border:1px solid rgba(214,184,121,.3);border-radius:16px;background:#151513}
+.smart-home-editor{flex:0 0 auto;max-height:42%;overflow-y:auto;margin:0 0 12px;padding:15px;border:1px solid rgba(214,184,121,.3);border-radius:16px;background:#151513}
 .smart-home-editor-heading{display:flex;justify-content:space-between;align-items:center}
 .smart-home-editor-heading h2{font-size:17px;margin:5px 0 0}
-.smart-home-preset{display:grid;gap:7px;margin-top:17px;color:#B6B0A5;font-size:11px}
-.smart-home-preset select{width:100%;padding:10px;border:1px solid rgba(214,184,121,.2);border-radius:9px;background:#20201D;color:#F2EFE8}
 .smart-home-editor-hint{font-size:11px;color:#8F8A80}
-.smart-home-widget-options{display:grid;gap:8px}
-.smart-home-option{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.smart-home-widget-options{display:grid;gap:6px}
+.smart-home-option{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06)}
 .smart-home-option>div{min-width:0}.smart-home-option strong{display:block;font-size:12px}.smart-home-option small{display:block;color:#8F8A80;font-size:10px;margin-top:4px}
 .smart-home-option button{flex:0 0 auto;border:1px solid rgba(214,184,121,.25);border-radius:8px;padding:7px 10px;background:transparent;color:#BCA16D;font-size:10px}
 .smart-home-option button.is-enabled{background:rgba(214,184,121,.12);color:#E4CB94}.smart-home-option button:disabled{opacity:.4}
-@media(max-width:600px){.smart-home-grid{grid-template-columns:minmax(0,1fr)}.smart-widget-L,.smart-widget-S,.smart-widget-M{grid-column:1}.smart-widget{padding:16px}.smart-home-brand{font-size:16px}}
+@media(max-width:700px){.smart-home{height:calc(100dvh - 112px);max-height:none}.smart-home-header{padding:4px 0 14px}.smart-home-brand{font-size:16px}.smart-home-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.smart-widget-L,.smart-widget-M{grid-column:span 2}.smart-widget-S{grid-column:span 1;padding:12px}.smart-widget{padding:14px}.smart-home-editor{max-height:48%}.smart-home-footer{padding-top:9px}}
+@media(max-height:650px){.smart-home{height:calc(100dvh - 88px)}.smart-home-header{padding-bottom:10px}.smart-home-header>p{margin-top:5px}.smart-home-footer{padding-top:7px}}

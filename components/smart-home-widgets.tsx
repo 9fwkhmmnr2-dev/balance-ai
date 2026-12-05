@@ -36,25 +36,23 @@ export default function SmartHomeWidgets(props: {
 }) {
   const [widgets, setWidgets] = useState<Widget[]>(defaults);
   const [editorOpen, setEditorOpen] = useState(false);
-  const [preset, setPreset] = useState("Esencial diario");
   const enabled = useMemo(() => widgets.filter((widget) => widget.enabled), [widgets]);
 
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem("finance-track-smart-home-v1");
       if (!saved) return;
-      const parsed = JSON.parse(saved) as { widgets?: Widget[]; preset?: string };
+      const parsed = JSON.parse(saved) as { widgets?: Widget[] };
       if (Array.isArray(parsed.widgets)) {
         const valid = parsed.widgets.filter((item) => definitions[item.id] && ["S", "M", "L"].includes(item.size));
         const normalized = defaults.map((item) => valid.find((candidate) => candidate.id === item.id) ?? item);
         setWidgets(normalized);
       }
-      if (typeof parsed.preset === "string") setPreset(parsed.preset);
     } catch { /* Se conserva la configuración predeterminada si el dato local no es válido. */ }
   }, []);
   useEffect(() => {
-    window.localStorage.setItem("finance-track-smart-home-v1", JSON.stringify({ widgets, preset }));
-  }, [widgets, preset]);
+    window.localStorage.setItem("finance-track-smart-home-v1", JSON.stringify({ widgets }));
+  }, [widgets]);
 
   function toggle(id: WidgetId) {
     setWidgets((current) => {
@@ -81,7 +79,6 @@ export default function SmartHomeWidgets(props: {
 
       {editorOpen && <section className="smart-home-editor">
         <div className="smart-home-editor-heading"><div><span className="eyebrow">PERSONALIZACIÓN</span><h2>Tu Inicio inteligente</h2></div><button type="button" onClick={() => setEditorOpen(false)} aria-label="Cerrar personalización">×</button></div>
-        <label className="smart-home-preset">Diseño inicial<select value={preset} onChange={(event) => setPreset(event.target.value)}><option>Esencial diario</option><option>Control y metas</option><option>Mercados y monedas</option></select></label>
         <p className="smart-home-editor-hint">Activá o quitá widgets. Podés tener hasta dos por módulo.</p>
         <div className="smart-home-widget-options">
           {(Object.keys(definitions) as WidgetId[]).map((id) => {
