@@ -165,6 +165,7 @@ export default function VeraView() {
   const [showTools, setShowTools] = useState(false);
 
   const [selectedMode, setSelectedMode] = useState<VeraMode>("copilot");
+  const [showGoldModeMenu, setShowGoldModeMenu] = useState(false);
   const [plusWorkspaceMode, setPlusWorkspaceMode] = useState<"actions" | "planning" | null>(null);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [selectedAttachment, setSelectedAttachment] = useState<File | null>(null);
@@ -711,15 +712,12 @@ export default function VeraView() {
         .vera-head-actions{display:flex;align-items:center;gap:8px}
         .vera-mode-wrap{position:relative;z-index:8;display:flex;justify-content:flex-end;margin:0 16px 7px;min-height:25px}
 .vera-mode-switch{justify-content:center;align-items:stretch;gap:9px;flex-wrap:wrap;margin:0 16px 12px}
-.vera-mode-family{display:flex;align-items:center;gap:9px;padding:6px 9px;border:1px solid rgba(200,169,107,.34);border-radius:12px;background:rgba(31,25,16,.56)}
-.vera-mode-family-label{color:#d8bf83;font-size:10px;font-weight:800;letter-spacing:.09em;white-space:nowrap}
-.vera-mode-family-options{display:flex;gap:4px}
-.vera-mode-family-options button,.vera-agent-entry{border:1px solid transparent;border-radius:8px;background:transparent;color:#c8c0b1;padding:7px 10px;font:inherit;font-size:11px;font-weight:650;cursor:pointer}
-.vera-mode-family-options button.active{background:rgba(200,169,107,.16);border-color:rgba(200,169,107,.36);color:#f4e4bf}
-.vera-agent-entry{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;border-color:rgba(167,139,250,.3);background:rgba(28,21,43,.55);color:#e8ddff;min-width:122px}
+.vera-mode-family{position:relative;display:flex;align-items:center}
+.vera-agent-entry{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;border:1px solid rgba(167,139,250,.3);border-radius:8px;background:rgba(28,21,43,.55);color:#e8ddff;min-width:122px;padding:7px 12px;font:inherit;font-size:11px;font-weight:650;cursor:pointer}
 .vera-agent-entry small{font-size:9px;font-weight:500;color:#b6a5d4}
 .vera-agent-entry.active{border-color:rgba(196,181,253,.65);background:rgba(139,92,246,.2);color:#fff}
-@media(max-width:430px){.vera-mode-family{flex:1;justify-content:space-between}.vera-agent-entry{min-width:108px}}
+.vera-mode-family .vera-mode-menu{left:0;right:auto;z-index:30}
+@media(max-width:430px){.vera-agent-entry{min-width:108px}}
         .vera-mode-trigger{display:inline-flex;align-items:center;gap:8px;min-width:0;justify-content:space-between;padding:4px 8px;border:1px solid rgba(196,181,253,.17);border-radius:8px;background:rgba(20,16,29,.38);color:#f4efff;font:inherit;font-size:11px;cursor:pointer}
         .vera-mode-trigger small{display:block;margin-top:2px;color:#a99dbb;font-size:9px;letter-spacing:.08em;text-align:left}
         .vera-mode-trigger strong{display:block;font-size:12px;text-align:left}
@@ -989,14 +987,34 @@ export default function VeraView() {
           </header>
           <div className="vera-mode-wrap vera-mode-switch" aria-label="Elegir espacio de VERA">
             <div className="vera-mode-family">
-              <span className="vera-mode-family-label">VERA GOLD</span>
-              <div className="vera-mode-family-options">
-                <button type="button" className={selectedMode === "copilot" ? "active" : ""} aria-pressed={selectedMode === "copilot"} onClick={() => setSelectedMode("copilot")}>Copilot</button>
-                <button type="button" className={selectedMode === "planner" ? "active" : ""} aria-pressed={selectedMode === "planner"} onClick={() => setSelectedMode("planner")}>Planner</button>
-              </div>
+              <button
+                type="button"
+                className="vera-mode-trigger"
+                aria-expanded={showGoldModeMenu}
+                aria-controls="vera-gold-mode-menu"
+                onClick={() => setShowGoldModeMenu((current) => !current)}
+              >
+                <span>
+                  <strong>VERA GOLD</strong>
+                  <small>{selectedMode === "planner" ? "Planner · organización" : "Copilot · análisis"}</small>
+                </span>
+                <span className="chevron" aria-hidden="true">{showGoldModeMenu ? "⌃" : "⌄"}</span>
+              </button>
+              {showGoldModeMenu && <div className="vera-mode-menu" id="vera-gold-mode-menu" role="group" aria-label="Funciones de VERA GOLD">
+                <button type="button" className={"vera-mode-option" + (selectedMode === "copilot" ? " active" : "")} aria-pressed={selectedMode === "copilot"} onClick={() => { setSelectedMode("copilot"); setShowGoldModeMenu(false); }}>
+                  <span className="mode-symbol" aria-hidden="true">◈</span>
+                  <span className="mode-copy"><strong>Copilot</strong><small>Análisis y recomendaciones</small></span>
+                  {selectedMode === "copilot" && <span className="mode-state">Activo</span>}
+                </button>
+                <button type="button" className={"vera-mode-option" + (selectedMode === "planner" ? " active" : "")} aria-pressed={selectedMode === "planner"} onClick={() => { setSelectedMode("planner"); setShowGoldModeMenu(false); }}>
+                  <span className="mode-symbol" aria-hidden="true">⌁</span>
+                  <span className="mode-copy"><strong>Planner</strong><small>Tareas y prioridades</small></span>
+                  {selectedMode === "planner" && <span className="mode-state">Activo</span>}
+                </button>
+              </div>}
             </div>
-            <button type="button" className={"vera-agent-entry" + (selectedMode === "agent" ? " active" : "")} aria-pressed={selectedMode === "agent"} onClick={() => setSelectedMode("agent")}>
-              <strong>AGENT</strong><small>Acciones aprobadas</small>
+            <button type="button" className={"vera-agent-entry" + (selectedMode === "agent" ? " active" : "")} aria-pressed={selectedMode === "agent"} onClick={() => { setSelectedMode("agent"); setShowGoldModeMenu(false); }}>
+              <strong>AGENT</strong><small>Acciones con aprobación</small>
             </button>
           </div>
           {usage && <div aria-live="polite" style={{ padding: "0 18px 8px", textAlign: "right", fontSize: "11px", color: "#b9a8d7" }}>{usage.remaining} de {usage.maxCredits} mensajes disponibles · {usage.plan === "plus" ? "FINANCE PLUS" : "FREE"}</div>}
