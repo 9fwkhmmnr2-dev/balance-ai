@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 type MovementCreate = { action: "movement.create"; description: string; type: "income" | "expense"; amount: number; currency: string; category: string; date: string; accountId: string | null };
 type MovementBatchCreate = { action: "movement.batch.create"; movements: MovementCreate[] };
-type AgentBatchCreate = { action: "agent.batch.create"; items: Array<MovementCreate | GoalCreateWithContribution> };
+type AgentBatchCreate = { action: "agent.batch.create"; items: Array<MovementCreate | GoalCreateWithContribution | OrganizerTaskCreate> };
 type GoalCreate = { action: "goal.create"; title: string; targetAmount: number; currency: string; targetDate: string | null };
 type GoalContribution = { action: "goal.contribution"; goalId: string; goalTitle: string; amount: number; currency: string; date: string; note: string };
 type GoalCreateWithContribution = { action: "goal.create_with_contribution"; title: string; targetAmount: number; currency: string; targetDate: string | null; contributionAmount: number; contributionCurrency: string; contributionDate: string };
@@ -178,6 +178,20 @@ function parseDirectGoalAndContribution(text:string): VeraIntentInterpretation |
     clarification:null
   };
 }
+function parseCanonicalOrganizerTaskCreate(value:string): {title:string;dueDate:string|null;priority:"low"|"normal"|"high"}|null {
+  const normalized=value.trim().replace(/[.!?]+$/,"");
+  if(!/^crear\s+tarea\s+para\s+/i.test(normalized)) return null;
+  let rest=normalized.replace(/^crear\s+tarea\s+para\s+/i,"").trim();
+  let dueDate:string|null=null;
+  const date=rest.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+  if(date){if(!validDate(date[1])) return null; dueDate=date[1]; rest=rest.replace(date[0]," ");}
+  let priority:"low"|"normal"|"high"="normal";
+  if(/\bprioridad\s+alta\b/i.test(rest)){priority="high";rest=rest.replace(/\bprioridad\s+alta\b/i," ");}
+  else if(/\bprioridad\s+baja\b/i.test(rest)){priority="low";rest=rest.replace(/\bprioridad\s+baja\b/i," ");}
+  else rest=rest.replace(/\bprioridad\s+normal\b/i," ");
+  const title=rest.replace(/\s+/g," ").trim().slice(0,140);
+  return title?{title,dueDate,priority}:null;
+}
 function signingSecret() { return process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_JWT_SECRET || process.env.GEMINI_API_KEY || ""; }
 function sign(v: string) { return createHmac("sha256", signingSecret()).update(v).digest("base64url"); }
 function issueToken(proposal: Proposal, userId: string) {
@@ -196,6 +210,7 @@ function verifyToken(token: string, userId: string): Proposal | null {
      if(p.action==="agent.batch.create") return Array.isArray(p.items) && p.items.length>=2 && p.items.length<=20 && p.items.every(item=>{
        if(item?.action==="movement.create") return typeof item.description==="string" && item.description.length>0 && item.description.length<=120 && ["income","expense"].includes(item.type) && Number.isFinite(item.amount) && item.amount>0 && ["ARS","USD","EUR"].includes(item.currency) && validDate(item.date) && typeof item.category==="string" && item.category.length>0 && item.accountId===null;
        if(item?.action==="goal.create_with_contribution") return typeof item.title==="string" && item.title.trim().length>0 && item.title.length<=80 && Number.isFinite(item.targetAmount) && item.targetAmount>0 && Number.isFinite(item.contributionAmount) && item.contributionAmount>0 && ["ARS","USD","EUR"].includes(item.currency) && item.currency===item.contributionCurrency && (item.targetDate===null || validDate(item.targetDate)) && validDate(item.contributionDate);
+       if(item?.action==="organizer.task.create") return /^[0-9a-f-]{36}$/i.test(item.workspaceId) && typeof item.title==="string" && item.title.trim().length>0 && item.title.length<=140 && (item.description===null || (typeof item.description==="string" && item.description.length<=1000)) && (item.dueDate===null || validDate(item.dueDate)) && ["low","normal","high"].includes(item.priority);
        return false;
      }) ? p : null;
      if(p.action==="movement.batch.create") return Array.isArray(p.movements) && p.movements.length>=2 && p.movements.length<=20 && p.movements.every(m=>m && m.action==="movement.create" && m.amount>0 && ["ARS","USD","EUR"].includes(m.currency) && validDate(m.date) && !!m.description && m.description.length<=120 && ["income","expense"].includes(m.type) && !!m.category && m.accountId===null) ? p : null;
@@ -321,7 +336,7 @@ export async function POST(request:Request) {
       let proposal:Proposal|null=null;
       if(interpretation?.intent==="action") {
         if(interpretation.actions.length>1) {
-          const items:Array<MovementCreate | GoalCreateWithContribution>=[];
+          const items:Array<MovementCreate | GoalCreateWithContribution | OrganizerTaskCreate>=[];
           for(let i=0;i<interpretation.actions.length;i++) {
             const action=interpretation.actions[i];
             const goal=parseCanonicalGoalCreate(action.canonicalInstruction);
@@ -339,6 +354,12 @@ export async function POST(request:Request) {
               continue;
             }
             const normalized=action.canonicalInstruction;
+            const task=parseCanonicalOrganizerTaskCreate(normalized);
+            if(task) {
+              const workspaceId=await activeOrganizerWorkspace(supabase,userId);
+              items.push({action:"organizer.task.create",workspaceId,title:task.title,description:null,dueDate:task.dueDate,priority:task.priority});
+              continue;
+            }
             if(!/^registrar\s+(?:un\s+)?(?:gasto|ingreso)\b/i.test(normalized)) return NextResponse.json({handled:false,needsClarification:true,message:"Entendí varias acciones, pero una todavía no puede prepararse dentro de un conjunto seguro. No se modificó ningún dato."});
             const movement=parseMovement(normalized);
             if(!movement) return NextResponse.json({handled:false,needsClarification:true,message:"No pude confirmar todos los datos de uno de los movimientos. Indicame importe, moneda y concepto. No preparé nada."});
@@ -501,6 +522,13 @@ export async function POST(request:Request) {
       const taskIntentText=lower.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
       const taskUpdateRequested=/\b(tarea|pendiente)\b/i.test(taskIntentText) &&
         /\b(cambia|cambiar|cambie|actualiza|actualizar|modifica|modificar|completa|completar|termina|finaliza|cancela|reprograma|pospone|inicia|retoma|reanuda|reabre|reactiva|prioridad)\b/i.test(taskIntentText);
+      if(!proposal) {
+        const taskCreate=parseCanonicalOrganizerTaskCreate(interpretation?.intent==="action" && interpretation.actions.length===1 ? interpretation.actions[0].canonicalInstruction : text);
+        if(taskCreate) {
+          const workspaceId=await activeOrganizerWorkspace(supabase,userId);
+          proposal={action:"organizer.task.create",workspaceId,title:taskCreate.title,description:null,dueDate:taskCreate.dueDate,priority:taskCreate.priority};
+        }
+      }
       if(!proposal && taskUpdateRequested) {
         const workspaceId=await activeOrganizerWorkspace(supabase,userId);
         const taskMatch=taskIntentText.match(/\b(?:tarea|pendiente)\s+(.+?)(?=\s+(?:para(?:\s+el)?|manana|pasado manana|hoy|con prioridad|prioridad|como)\b|$)/i);
