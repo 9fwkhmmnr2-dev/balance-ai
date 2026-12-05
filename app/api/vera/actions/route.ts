@@ -374,7 +374,7 @@ export async function POST(request:Request) {
               const workspaceId=await activeOrganizerWorkspace(supabase,userId);
               const {data:availableTasks,error:taskLookupError}=await supabase.from("finance_organizer_tasks").select("id,title").eq("workspace_id",workspaceId).eq("user_id",userId).limit(100);
               if(taskLookupError) throw taskLookupError;
-              const normalizeTitle=(value:string)=>value.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\\u036f]/g,"").replace(/\b(de|del|la|las|el|los|una|un|para)\b/g," ").replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim();
+              const normalizeTitle=(value:string)=>value.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\b(de|del|la|las|el|los|una|un|para)\b/g," ").replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim();
               const target=normalizeTitle(taskUpdate.title);
               const matches=(availableTasks??[]).filter(task=>normalizeTitle(task.title)===target);
               if(matches.length!==1) return NextResponse.json({handled:false,needsClarification:true,message:matches.length?"Encontré más de una tarea con ese nombre. Indicame el título completo. No preparé nada.":"No encontré la tarea «"+taskUpdate.title+"» en el espacio activo. No preparé nada."});
