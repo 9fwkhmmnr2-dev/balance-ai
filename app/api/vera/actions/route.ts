@@ -17,6 +17,7 @@ type GoalCreateWithContribution = { action: "goal.create_with_contribution"; tit
 type OrganizerEvent = { action: "organizer.event.create"; title: string; eventType: "income" | "expense"; amount: number; currency: string; category: string; date: string; notes: string };
 type OrganizerTaskCreate = { action: "organizer.task.create"; workspaceId: string; title: string; description: string | null; dueDate: string | null; priority: "low" | "normal" | "high" };
 type OrganizerTaskUpdate = { action: "organizer.task.update"; workspaceId: string; taskId: string; taskTitle: string; status?: "pending" | "in_progress" | "completed" | "cancelled"; dueDate?: string | null; title?: string; description?: string | null; priority?: "low" | "normal" | "high" };
+type OrganizerEventUpdate = { action: "organizer.event.update"; workspaceId: string; eventId: string; eventTitle: string; previousDate: string; dueDate?: string; status?: "cancelled" };
 type DocumentRow = { date: string; description: string; amount: number; currency: string; type: "income" | "expense"; category: string };
 type DocumentBatch = { action: "document.movements.import"; transactions: DocumentRow[] };
 type PlanListAdd = { action:"plan.list.add"; item:{id:number;name:string;quantity:number;unit:string;checked:boolean} };
@@ -24,7 +25,7 @@ type PlanListRemove = { action:"plan.list.remove"; itemId:number; itemName:strin
 type PlanListUpdate = { action:"plan.list.update"; itemId:number; itemName:string; quantity?:number; referencePrice?:number };
 type PlanBasketCreate = { action:"plan.basket.create"; name:string; currency:string; items:Array<{id:number;name:string;quantity:number;unit:string;ean?:string;store:string;unitPrice:number;sourceUrl:string;lineTotal:number}>; total:number };
 type PlanBasketUpdate = { action:"plan.basket.update"; id:string; name:string; currency:string; changeSummary:string; items:Array<{id:number;name:string;quantity:number;unit:string;ean?:string;store:string;unitPrice:number;sourceUrl:string;lineTotal:number}>; total:number };
-type Proposal = MovementCreate | MovementBatchCreate | AgentBatchCreate | GoalCreate | GoalContribution | GoalCreateWithContribution | OrganizerEvent | OrganizerTaskCreate | OrganizerTaskUpdate | DocumentBatch | PlanListAdd | PlanListRemove | PlanListUpdate | PlanBasketCreate | PlanBasketUpdate;
+type Proposal = MovementCreate | MovementBatchCreate | AgentBatchCreate | GoalCreate | GoalContribution | GoalCreateWithContribution | OrganizerEvent | OrganizerTaskCreate | OrganizerTaskUpdate | OrganizerEventUpdate | DocumentBatch | PlanListAdd | PlanListRemove | PlanListUpdate | PlanBasketCreate | PlanBasketUpdate;
 
 function argentinaToday() {
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
@@ -206,6 +207,21 @@ function parseCanonicalOrganizerTaskCreate(value:string): {title:string;dueDate:
   const title=rest.replace(/\s+/g," ").trim().slice(0,140);
   return title?{title,dueDate,priority}:null;
 }
+function parseCanonicalOrganizerEventUpdate(value:string): {title:string;dueDate?:string;cancelled?:true}|null {
+  const normalized=value.trim().replace(/[.!?]+$/,"");
+  const cancel=normalized.match(/^cancelar\s+(?:el\s+)?evento\s+(.+)$/i);
+  if(cancel) {
+    const title=cancel[1].trim().replace(/^["“]|["”]$/g,"").trim();
+    return title.length>0&&title.length<=120?{title,cancelled:true}:null;
+  }
+  const reschedule=normalized.match(/^reprogramar\s+(?:el\s+)?evento\s+(.+?)\s+para\s+(20\d{2}-\d{2}-\d{2})$/i);
+  if(reschedule) {
+    const title=reschedule[1].trim().replace(/^["“]|["”]$/g,"").trim();
+    if(!title||title.length>120||!validDate(reschedule[2])) return null;
+    return {title,dueDate:reschedule[2]};
+  }
+  return null;
+}
 function signingSecret() { return process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_JWT_SECRET || process.env.GEMINI_API_KEY || ""; }
 function sign(v: string) { return createHmac("sha256", signingSecret()).update(v).digest("base64url"); }
 function issueToken(proposal: Proposal, userId: string) {
@@ -234,6 +250,7 @@ function verifyToken(token: string, userId: string): Proposal | null {
     if(p.action==="goal.create") return p.targetAmount>0 && ["ARS","USD","EUR"].includes(p.currency) && p.title.trim().length>0 && (p.targetDate===null || validDate(p.targetDate)) ? p : null;
     if(p.action==="goal.contribution") return /^[0-9a-f-]{36}$/i.test(p.goalId) && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
     if(p.action==="organizer.event.create") return p.title.trim().length>0 && p.title.length<=120 && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
+    if(p.action==="organizer.event.update") return /^[0-9a-f-]{36}$/i.test(p.workspaceId) && /^[0-9a-f-]{36}$/i.test(p.eventId) && typeof p.eventTitle==="string" && p.eventTitle.trim().length>0 && p.eventTitle.length<=120 && validDate(p.previousDate) && ((p.dueDate!==undefined && validDate(p.dueDate) && p.status===undefined) || (p.status==="cancelled" && p.dueDate===undefined)) ? p : null;
     if(p.action==="organizer.task.create") return /^[0-9a-f-]{36}$/i.test(p.workspaceId) && p.title.trim().length>0 && p.title.length<=140 && (p.description===null || (typeof p.description==="string" && p.description.length<=1000)) && (p.dueDate===null || validDate(p.dueDate)) && ["low","normal","high"].includes(p.priority) ? p : null;
     if(p.action==="organizer.task.update") return /^[0-9a-f-]{36}$/i.test(p.workspaceId) && /^[0-9a-f-]{36}$/i.test(p.taskId) && !!p.taskTitle && (p.status===undefined || ["pending","in_progress","completed","cancelled"].includes(p.status)) && (p.dueDate===undefined || p.dueDate===null || validDate(p.dueDate)) && (p.title===undefined || (p.title.trim().length>0 && p.title.length<=140)) && (p.description===undefined || p.description===null || p.description.length<=1000) && (p.priority===undefined || ["low","normal","high"].includes(p.priority)) && (p.status!==undefined || p.dueDate!==undefined || p.title!==undefined || p.description!==undefined || p.priority!==undefined) ? p : null;
     if(p.action==="document.movements.import") return Array.isArray(p.transactions) && p.transactions.length>0 && p.transactions.length<=20 && p.transactions.every(r=>validDate(r.date) && !!r.description && r.description.length<=180 && Number.isFinite(r.amount) && r.amount>0 && /^[A-Z]{3}$/.test(r.currency) && ["income","expense"].includes(r.type) && !!r.category) ? p : null;
@@ -285,7 +302,7 @@ function describeProposal(proposal: Proposal): { label: string; fields: Array<{ 
     });
     return {label:proposal.items.every(item=>item.action==="organizer.task.update")?`Actualizar ${proposal.items.length} tareas del Organizador`:`Preparar ${proposal.items.length} acciones coordinadas`,fields};
   }
-  const label=proposal.action==="movement.batch.create"?`Registrar ${proposal.movements.length} movimientos`:proposal.action==="organizer.task.create"?"Crear tarea en Organizador":proposal.action==="organizer.task.update"?"Actualizar tarea en Organizador":proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create_with_contribution"?"Crear objetivo y registrar aporte inicial":proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":proposal.action==="plan.list.add"?"Agregar producto a Plan ahorro":proposal.action==="plan.list.remove"?"Quitar producto de Plan ahorro":proposal.action==="plan.list.update"?"Actualizar producto de Plan ahorro":proposal.action==="plan.basket.create"?"Guardar simulación de canasta":proposal.action==="plan.basket.update"?"Actualizar canasta guardada":"Crear evento en Organizador";
+  const label=proposal.action==="movement.batch.create"?`Registrar ${proposal.movements.length} movimientos`:proposal.action==="organizer.task.create"?"Crear tarea en Organizador":proposal.action==="organizer.task.update"?"Actualizar tarea en Organizador":proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create_with_contribution"?"Crear objetivo y registrar aporte inicial":proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":proposal.action==="plan.list.add"?"Agregar producto a Plan ahorro":proposal.action==="plan.list.remove"?"Quitar producto de Plan ahorro":proposal.action==="plan.list.update"?"Actualizar producto de Plan ahorro":proposal.action==="plan.basket.create"?"Guardar simulación de canasta":proposal.action==="plan.basket.update"?"Actualizar canasta guardada":proposal.action==="organizer.event.update"?(proposal.status==="cancelled"?"Cancelar evento del Organizador":"Reprogramar evento del Organizador"):"Crear evento en Organizador";
   let fields: Array<{label:string;value:string}>;
   switch(proposal.action) {
     case "movement.batch.create":
@@ -327,6 +344,9 @@ function describeProposal(proposal: Proposal): { label: string; fields: Array<{ 
       break;
     case "organizer.event.create":
       fields=[{label:"Evento",value:proposal.title},{label:"Tipo",value:proposal.eventType==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Fecha",value:proposal.date}];
+      break;
+    case "organizer.event.update":
+      fields=[{label:"Evento",value:proposal.eventTitle},{label:"Fecha actual",value:proposal.previousDate},{label:proposal.status==="cancelled"?"Nuevo estado":"Nueva fecha",value:proposal.status==="cancelled"?"Cancelado":proposal.dueDate||""}];
       break;
   }
   return {label,fields};
@@ -600,6 +620,31 @@ export async function POST(request:Request) {
         }
         proposal=update;
       }
+      if(!proposal) {
+        const canonicalEventInstruction=interpretation?.intent==="action" && interpretation.actions.length===1
+          ? interpretation.actions[0].canonicalInstruction
+          : text;
+        const eventUpdate=parseCanonicalOrganizerEventUpdate(canonicalEventInstruction);
+        if(eventUpdate) {
+          const workspaceId=await activeOrganizerWorkspace(supabase,userId);
+          const {data:availableEvents,error:eventLookupError}=await supabase.from("finance_organizer_calendar_events")
+            .select("id,title,due_date,status")
+            .eq("workspace_id",workspaceId).eq("user_id",userId).eq("status","pending")
+            .order("due_date",{ascending:true}).limit(200);
+          if(eventLookupError) throw eventLookupError;
+          const normalizeTitle=(value:string)=>value.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\b(de|del|la|las|el|los|una|un|para)\b/g," ").replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim();
+          const target=normalizeTitle(eventUpdate.title);
+          const matches=(availableEvents??[]).filter(event=>{
+            const candidate=normalizeTitle(event.title);
+            return candidate===target || (target.length>=8 && (candidate.includes(target)||target.includes(candidate)));
+          });
+          if(!matches.length) return NextResponse.json({handled:false,needsClarification:true,message:"No encontré un evento pendiente que coincida con «"+eventUpdate.title+"» en el espacio activo del Organizador. No cambié nada."});
+          if(matches.length>1) return NextResponse.json({handled:false,needsClarification:true,message:"Encontré varios eventos que coinciden con «"+eventUpdate.title+"». Indicame el título completo o la fecha actual para elegir uno. No cambié nada."});
+          const event=matches[0];
+          if(eventUpdate.dueDate===event.due_date) return NextResponse.json({handled:false,needsClarification:true,message:"Ese evento ya está programado para esa fecha. No hace falta modificarlo."});
+          proposal={action:"organizer.event.update",workspaceId,eventId:event.id,eventTitle:event.title,previousDate:event.due_date,...(eventUpdate.cancelled?{status:"cancelled" as const}:{dueDate:eventUpdate.dueDate})};
+        }
+      }
       if(!proposal && /\b(record[aá]me|agend[aá]|program[aá]|anot[aá]me|cre[aá] (?:un )?(?:evento|recordatorio))\b/i.test(lower)) {
         const amount=extractAmount(text), date=parseDate(text);
         const title=text.replace(/\b(record[aá]me|agend[aá]|program[aá]|anot[aá]me|cre[aá] (?:un )?(?:evento|recordatorio)|el|para|por|de)\b/gi," ").replace(/\b\d{4}-\d{2}-\d{2}\b/g," ").replace(/\$?\s*\d[\d.,]*/g," ").replace(/\b(ars|usd|eur|pesos?)\b/gi," ").replace(/\s+/g," ").trim().slice(0,120);
@@ -769,6 +814,22 @@ export async function POST(request:Request) {
         if(error) throw error;
         return NextResponse.json({success:true,action:p.action,entityId:data.id},{status:201});
       }
+      if(p.action==="organizer.event.update") {
+        const {data:workspace,error:workspaceError}=await supabase.from("finance_organizer_workspaces")
+          .select("id").eq("id",p.workspaceId).eq("user_id",userId).maybeSingle();
+        if(workspaceError) throw workspaceError;
+        if(!workspace) return NextResponse.json({error:"El espacio del Organizador ya no está disponible."},{status:404});
+        const patch:Record<string,unknown>={updated_at:new Date().toISOString()};
+        if(p.status==="cancelled") patch.status="cancelled";
+        if(p.dueDate!==undefined) patch.due_date=p.dueDate;
+        const {data,error}=await supabase.from("finance_organizer_calendar_events").update(patch)
+          .eq("id",p.eventId).eq("user_id",userId).eq("workspace_id",p.workspaceId)
+          .eq("status","pending").eq("due_date",p.previousDate).select("id").maybeSingle();
+        if(error) throw error;
+        if(!data) return NextResponse.json({error:"El evento cambió desde que preparé la propuesta o ya no está pendiente. Volvé a consultarlo antes de intentar otra vez."},{status:409});
+        return NextResponse.json({success:true,action:p.action,entityId:data.id},{status:200});
+      }
+
     }
     return NextResponse.json({error:"La operación solicitada no está disponible."},{status:400});
   } catch(error) {
