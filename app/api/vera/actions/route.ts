@@ -12,6 +12,7 @@ type MovementCreate = { action: "movement.create"; description: string; type: "i
 type MovementBatchCreate = { action: "movement.batch.create"; movements: MovementCreate[] };
 type GoalCreate = { action: "goal.create"; title: string; targetAmount: number; currency: string; targetDate: string | null };
 type GoalContribution = { action: "goal.contribution"; goalId: string; goalTitle: string; amount: number; currency: string; date: string; note: string };
+type GoalCreateWithContribution = { action: "goal.create_with_contribution"; title: string; targetAmount: number; currency: string; targetDate: string | null; contributionAmount: number; contributionCurrency: string; contributionDate: string };
 type OrganizerEvent = { action: "organizer.event.create"; title: string; eventType: "income" | "expense"; amount: number; currency: string; category: string; date: string; notes: string };
 type OrganizerTaskCreate = { action: "organizer.task.create"; workspaceId: string; title: string; description: string | null; dueDate: string | null; priority: "low" | "normal" | "high" };
 type OrganizerTaskUpdate = { action: "organizer.task.update"; workspaceId: string; taskId: string; taskTitle: string; status?: "pending" | "in_progress" | "completed" | "cancelled"; dueDate?: string | null; title?: string; description?: string | null; priority?: "low" | "normal" | "high" };
@@ -22,7 +23,7 @@ type PlanListRemove = { action:"plan.list.remove"; itemId:number; itemName:strin
 type PlanListUpdate = { action:"plan.list.update"; itemId:number; itemName:string; quantity?:number; referencePrice?:number };
 type PlanBasketCreate = { action:"plan.basket.create"; name:string; currency:string; items:Array<{id:number;name:string;quantity:number;unit:string;ean?:string;store:string;unitPrice:number;sourceUrl:string;lineTotal:number}>; total:number };
 type PlanBasketUpdate = { action:"plan.basket.update"; id:string; name:string; currency:string; changeSummary:string; items:Array<{id:number;name:string;quantity:number;unit:string;ean?:string;store:string;unitPrice:number;sourceUrl:string;lineTotal:number}>; total:number };
-type Proposal = MovementCreate | MovementBatchCreate | GoalCreate | GoalContribution | OrganizerEvent | OrganizerTaskCreate | OrganizerTaskUpdate | DocumentBatch | PlanListAdd | PlanListRemove | PlanListUpdate | PlanBasketCreate | PlanBasketUpdate;
+type Proposal = MovementCreate | MovementBatchCreate | GoalCreate | GoalContribution | GoalCreateWithContribution | OrganizerEvent | OrganizerTaskCreate | OrganizerTaskUpdate | DocumentBatch | PlanListAdd | PlanListRemove | PlanListUpdate | PlanBasketCreate | PlanBasketUpdate;
 
 function argentinaToday() {
   const p = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
@@ -103,6 +104,22 @@ function parseMovement(text: string): MovementCreate | null {
   if (!desc) return null;
   return { action:"movement.create", description:desc.charAt(0).toLocaleUpperCase("es")+desc.slice(1), type, amount, currency:currencyOf(text), category:categoryOf(desc), date:parseDate(text) || argentinaToday(), accountId:null };
 }
+function parseCanonicalGoalCreate(value:string): {title:string;targetAmount:number;currency:string;targetDate:string|null}|null {
+  const match=value.match(/^crear\s+(?:un\s+)?objetivo\s+(.+?)\s+(?:por|de)\s+([0-9.,]+)\s+(ARS|USD|EUR)(?:\s+(20\d{2}-\d{2}-\d{2}))?$/i);
+  if(!match) return null;
+  const title=match[1].trim().replace(/^[“"]|[”"]$/g,"").slice(0,80);
+  const targetAmount=parseAmount(match[2]), currency=match[3].toUpperCase(), targetDate=match[4]||null;
+  if(!title||!Number.isFinite(targetAmount)||targetAmount<=0||(targetDate&&!validDate(targetDate))) return null;
+  return {title,targetAmount,currency,targetDate};
+}
+function parseCanonicalGoalContribution(value:string, fallbackTitle:string): {amount:number;currency:string}|null {
+  const match=value.match(/^registrar\s+aporte\s+(?:inicial\s+)?de\s+([0-9.,]+)\s+(ARS|USD|EUR)\s+al\s+objetivo\s+(.+)$/i);
+  if(!match) return null;
+  const amount=parseAmount(match[1]), currency=match[2].toUpperCase(), title=match[3].trim().toLocaleLowerCase("es");
+  const normalize=(v:string)=>v.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+  if(!Number.isFinite(amount)||amount<=0||(title!=="ese objetivo"&&title!=="el objetivo"&&normalize(title)!==normalize(fallbackTitle))) return null;
+  return {amount,currency};
+}
 function signingSecret() { return process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_JWT_SECRET || process.env.GEMINI_API_KEY || ""; }
 function sign(v: string) { return createHmac("sha256", signingSecret()).update(v).digest("base64url"); }
 function issueToken(proposal: Proposal, userId: string) {
@@ -120,6 +137,7 @@ function verifyToken(token: string, userId: string): Proposal | null {
     const p=data.proposal;
      if(p.action==="movement.batch.create") return Array.isArray(p.movements) && p.movements.length>=2 && p.movements.length<=20 && p.movements.every(m=>m && m.action==="movement.create" && m.amount>0 && ["ARS","USD","EUR"].includes(m.currency) && validDate(m.date) && !!m.description && m.description.length<=120 && ["income","expense"].includes(m.type) && !!m.category && m.accountId===null) ? p : null;
      if(p.action==="movement.create") return p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) && !!p.description && (p.accountId===null || /^[0-9a-f-]{36}$/i.test(p.accountId)) ? p : null;
+    if(p.action==="goal.create_with_contribution") return p.targetAmount>0 && p.contributionAmount>0 && ["ARS","USD","EUR"].includes(p.currency) && p.currency===p.contributionCurrency && p.title.trim().length>0 && (p.targetDate===null || validDate(p.targetDate)) && validDate(p.contributionDate) ? p : null;
     if(p.action==="goal.create") return p.targetAmount>0 && ["ARS","USD","EUR"].includes(p.currency) && p.title.trim().length>0 && (p.targetDate===null || validDate(p.targetDate)) ? p : null;
     if(p.action==="goal.contribution") return /^[0-9a-f-]{36}$/i.test(p.goalId) && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
     if(p.action==="organizer.event.create") return p.title.trim().length>0 && p.title.length<=120 && p.amount>0 && ["ARS","USD","EUR"].includes(p.currency) && validDate(p.date) ? p : null;
@@ -167,7 +185,7 @@ async function personalWorkspace(supabase:any,userId:string) {
 }
 
 function describeProposal(proposal: Proposal) {
-  const label=proposal.action==="movement.batch.create"?`Registrar ${proposal.movements.length} movimientos`:proposal.action==="organizer.task.create"?"Crear tarea en Organizador":proposal.action==="organizer.task.update"?"Actualizar tarea en Organizador":proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":proposal.action==="plan.list.add"?"Agregar producto a Plan ahorro":proposal.action==="plan.list.remove"?"Quitar producto de Plan ahorro":proposal.action==="plan.list.update"?"Actualizar producto de Plan ahorro":proposal.action==="plan.basket.create"?"Guardar simulación de canasta":proposal.action==="plan.basket.update"?"Actualizar canasta guardada":"Crear evento en Organizador";
+  const label=proposal.action==="movement.batch.create"?`Registrar ${proposal.movements.length} movimientos`:proposal.action==="organizer.task.create"?"Crear tarea en Organizador":proposal.action==="organizer.task.update"?"Actualizar tarea en Organizador":proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create_with_contribution"?"Crear objetivo y registrar aporte inicial":proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":proposal.action==="plan.list.add"?"Agregar producto a Plan ahorro":proposal.action==="plan.list.remove"?"Quitar producto de Plan ahorro":proposal.action==="plan.list.update"?"Actualizar producto de Plan ahorro":proposal.action==="plan.basket.create"?"Guardar simulación de canasta":proposal.action==="plan.basket.update"?"Actualizar canasta guardada":"Crear evento en Organizador";
   let fields: Array<{label:string;value:string}>;
   switch(proposal.action) {
     case "movement.batch.create":
@@ -184,6 +202,9 @@ function describeProposal(proposal: Proposal) {
       break;
     case "goal.create":
       fields=[{label:"Objetivo",value:proposal.title},{label:"Meta",value:`${proposal.targetAmount} ${proposal.currency}`},{label:"Fecha objetivo",value:proposal.targetDate||"Sin fecha"}];
+      break;
+    case "goal.create_with_contribution":
+      fields=[{label:"Objetivo",value:proposal.title},{label:"Meta",value:String(proposal.targetAmount)+" "+proposal.currency},{label:"Fecha objetivo",value:proposal.targetDate||"Sin fecha"},{label:"Aporte inicial",value:String(proposal.contributionAmount)+" "+proposal.contributionCurrency},{label:"Fecha del aporte",value:proposal.contributionDate}];
       break;
     case "goal.contribution":
       fields=[{label:"Objetivo",value:proposal.goalTitle},{label:"Aporte",value:`${proposal.amount} ${proposal.currency}`},{label:"Fecha",value:proposal.date}];
@@ -227,6 +248,18 @@ export async function POST(request:Request) {
       let interpretedMovementCategory: string | null = null;
       if(interpretation?.intent==="action") {
         if(interpretation.actions.length>1) {
+          if(interpretation.actions.length===2) {
+            const goal=parseCanonicalGoalCreate(interpretation.actions[0].canonicalInstruction);
+            const contribution=parseCanonicalGoalContribution(interpretation.actions[1].canonicalInstruction,goal?.title||"");
+            if(goal&&contribution) {
+              if(goal.currency!==contribution.currency) return NextResponse.json({handled:false,needsClarification:true,message:"La moneda del aporte debe coincidir con la moneda del objetivo. No preparé ninguna acción."});
+              const source=interpretation.actions[1].sourceText.toLocaleLowerCase("es");
+              const refersToNewGoal=/\b(ese objetivo|el objetivo|dicho objetivo|al objetivo)\b/i.test(source);
+              if(!refersToNewGoal) return NextResponse.json({handled:false,needsClarification:true,message:"No pude confirmar que el aporte corresponda al objetivo que acabamos de crear. Decime a cuál objetivo va dirigido. No preparé nada."});
+              proposal={action:"goal.create_with_contribution",...goal,contributionAmount:contribution.amount,contributionCurrency:contribution.currency,contributionDate:argentinaToday()};
+            }
+          }
+          if(!proposal) {
           const parsedMovements: MovementCreate[]=[];
           for(const action of interpretation.actions) {
             const normalized=action.canonicalInstruction;
@@ -244,6 +277,7 @@ export async function POST(request:Request) {
             parsedMovements.push({...movement,category:action.category||movement.category});
           }
           interpretedMovementBatch=parsedMovements;
+          }
         } else {
           const action=interpretation.actions[0];
           const normalized=action?.canonicalInstruction || text;
@@ -484,6 +518,18 @@ export async function POST(request:Request) {
         const {data,error}=await supabase.from("movements").insert({user_id:userId,workspace_id:workspaceId,description:p.description,type:p.type,amount:p.amount,currency:p.currency,category:p.category,movement_date:p.date,account_id:p.accountId,is_automatic:false}).select("id").single();
         if(error) throw error;
         return NextResponse.json({success:true,action:p.action,entityId:data.id},{status:201});
+      }
+      if(p.action==="goal.create_with_contribution") {
+        const {data:goal,error:goalError}=await supabase.from("financial_goals").insert({user_id:userId,title:p.title,target_amount:p.targetAmount,currency:p.currency,target_date:p.targetDate,status:"active"}).select("id,title,currency").single();
+        if(goalError) throw goalError;
+        const now=new Date().toISOString();
+        const {data:contribution,error:contributionError}=await supabase.from("financial_goal_movements").insert({goal_id:goal.id,user_id:userId,type:"income",amount:p.contributionAmount,currency:p.contributionCurrency,goal_amount:p.contributionAmount,exchange_rate:1,rate_source:"same_currency",rate_at:now,category:"Aporte",description:"Aporte inicial registrado por VERA Agent",movement_date:p.contributionDate,status:"posted",source:"manual",verification_status:"not_required"}).select("id").single();
+        if(contributionError) {
+          const {error:rollbackError}=await supabase.from("financial_goals").delete().eq("id",goal.id).eq("user_id",userId);
+          if(rollbackError) console.error("[VERA_AGENT_GOAL_ROLLBACK]",{code:rollbackError.code??null,message:rollbackError.message??"Unknown error"});
+          throw contributionError;
+        }
+        return NextResponse.json({success:true,action:p.action,entityId:goal.id,contributionId:contribution.id,entity:goal},{status:201});
       }
       if(p.action==="goal.create") {
         const {data,error}=await supabase.from("financial_goals").insert({user_id:userId,title:p.title,target_amount:p.targetAmount,currency:p.currency,target_date:p.targetDate,status:"active"}).select("id,title").single();
