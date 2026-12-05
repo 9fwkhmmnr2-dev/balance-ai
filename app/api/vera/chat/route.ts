@@ -476,12 +476,20 @@ export async function POST(request: Request) {
 
     // VERA solo recibe seguimientos y alertas si la persona habilitó
     // asistencia de IA y el intercambio de información entre módulos.
+    let organizerTasks: NonNullable<VeraFinancialContext["organizerTasks"]> = [];
     let followUps: NonNullable<VeraFinancialContext["followUps"]> = [];
     let trackingNotifications: NonNullable<VeraFinancialContext["notifications"]> = [];
     let centralRecurringRules: NonNullable<VeraFinancialContext["recurringRules"]> = [];
     let automaticRecurringMovements: NonNullable<VeraFinancialContext["automaticRecurringMovements"]> = [];
     if (preferenceRow?.ai_assistance_consent === true && preferenceRow?.cross_module_data_consent === true) {
-      const [followUpsResult, notificationsResult, recurringRulesResult, automaticMovementsResult] = await Promise.all([
+      const [organizerTasksResult, followUpsResult, notificationsResult, recurringRulesResult, automaticMovementsResult] = await Promise.all([
+        supabase.from("finance_organizer_tasks")
+          .select("title, description, status, priority, due_date")
+          .eq("user_id", authData.user.id)
+          .eq("workspace_id", personalWorkspaceId)
+          .in("status", ["pending", "in_progress", "completed"])
+          .order("updated_at", { ascending: false })
+          .limit(50),
         supabase.from("finance_followups")
           .select("title, description, status, priority, due_at, source_module")
           .eq("user_id", authData.user.id)
@@ -509,6 +517,17 @@ export async function POST(request: Request) {
           .limit(100),
       ]);
       const missingTableCodes = ["42P01", "PGRST205"];
+      if (organizerTasksResult.error && !missingTableCodes.includes(organizerTasksResult.error.code || "")) throw organizerTasksResult.error;
+      if (!organizerTasksResult.error) {
+        organizerTasks = (organizerTasksResult.data ?? []).map((item) => ({
+          title: item.title,
+          description: item.description,
+          status: item.status as "pending" | "in_progress" | "completed" | "cancelled",
+          priority: item.priority as "low" | "normal" | "high",
+          dueDate: item.due_date,
+          workspaceName: "Personal",
+        }));
+      }
       if (followUpsResult.error && !missingTableCodes.includes(followUpsResult.error.code || "")) throw followUpsResult.error;
       if (notificationsResult.error && !missingTableCodes.includes(notificationsResult.error.code || "")) throw notificationsResult.error;
       if (recurringRulesResult.error && !missingTableCodes.includes(recurringRulesResult.error.code || "")) throw recurringRulesResult.error;
@@ -721,7 +740,7 @@ export async function POST(request: Request) {
       accounts: accountContext,
       commitments: commitmentContext,
       transfers: transferContext,
-      ...(followUps.length ? { followUps } : {}),
+      ...(organizerTasks.length ? { organizerTasks } : {}),\n      ...(followUps.length ? { followUps } : {}),
       ...(trackingNotifications.length ? { notifications: trackingNotifications } : {}),
       ...(centralRecurringRules.length ? { recurringRules: centralRecurringRules } : {}),
       ...(automaticRecurringMovements.length ? { automaticRecurringMovements } : {}),
@@ -792,10 +811,10 @@ export async function POST(request: Request) {
       if (error) console.error("[VERA_USAGE_REFUND_FAILED]");
     };
     const modeInstructions = requestedMode === "copilot"
-      ? "MODO COPILOT — INSIGHTS / SOLO LECTURA: analizá, interpretá patrones y recomendá alternativas. No afirmes que creaste, editaste ni modificaste registros. No ejecutes acciones."
+      ? "MODO COPILOT — INSIGHTS / SOLO LECTURA: analizá datos financieros y tareas reales del Organizador incluidas en el contexto. Podés detectar tareas vencidas, prioridades, carga y conflictos de fechas, y recomendar ajustes. No afirmes que creaste, editaste ni modificaste registros. No ejecutes acciones."
       : requestedMode === "planner"
-        ? "MODO PLANNER — HOJA DE RUTA: convertí el pedido en un plan estructurado con etapas, fechas, dependencias y prioridades. Prepará el camino, pero no crees ni modifiques registros. Si faltan datos esenciales, preguntá solo lo necesario."
-        : "MODO AGENT — EJECUCIÓN: ayudá a realizar tareas concretas solicitadas por el usuario. En esta versión, prepará la acción con los datos necesarios y pedí confirmación explícita antes de cualquier cambio; no afirmes que escribiste en la base de datos ni que ejecutaste una acción si no existe una herramienta conectada que confirme el resultado. Nunca realices pagos, transferencias ni cambios financieros sensibles sin confirmación explícita.";
+        ? "MODO PLANNER — HOJA DE RUTA: usá las tareas reales del Organizador incluidas en el contexto para evitar duplicados, reconocer lo ya hecho y organizar lo pendiente. Convertí el pedido en un plan estructurado con etapas, fechas, dependencias y prioridades; diferenciá claramente las tareas existentes de las propuestas nuevas. Prepará el camino, pero no crees ni modifiques registros. Si faltan datos esenciales, preguntá solo lo necesario."
+        : "MODO AGENT — EJECUCIÓN: ayudá a gestionar tareas reales del Organizador, además de las acciones habilitadas. Podés preparar creación, actualización, reprogramación, cambio de prioridad y finalización de tareas; cada cambio requiere una propuesta visible y aprobación explícita. No crees tareas duplicadas si ya existe una equivalente. No afirmes que ejecutaste algo hasta recibir confirmación de la herramienta. Nunca realices pagos, transferencias ni cambios financieros sensibles.";
     const modeMessages = validatedMessages.map((message, index) => index === validatedMessages.length - 1
       ? { ...message, content: `${modeInstructions}\n\nSolicitud del usuario: ${message.content}` }
       : message);
