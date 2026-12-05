@@ -277,7 +277,7 @@ export async function POST(request:Request) {
             if(goal&&contribution) {
               if(goal.currency!==contribution.currency) return NextResponse.json({handled:false,needsClarification:true,message:"La moneda del aporte debe coincidir con la moneda del objetivo. No preparé ninguna acción."});
               const source=interpretation.actions[1].sourceText.toLocaleLowerCase("es");
-              const refersToNewGoal=/\b(ese objetivo|el objetivo|dicho objetivo|al objetivo)\b/i.test(source);
+              const refersToNewGoal=/\b(ese objetivo|el mismo objetivo|el objetivo|dicho objetivo|al objetivo|objetivo reci[eé]n creado|objetivo nuevo|nuevo objetivo)\b/i.test(source);
               if(!refersToNewGoal) return NextResponse.json({handled:false,needsClarification:true,message:"No pude confirmar que el aporte corresponda al objetivo que acabamos de crear. Decime a cuál objetivo va dirigido. No preparé nada."});
               const today=argentinaToday();
               const todayMonth=Number(today.slice(5,7));
