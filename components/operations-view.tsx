@@ -358,7 +358,7 @@ export function OperationsContent({
                     {goals.map((goal) => <option key={goal.id} value={goal.id}>{goal.title} · {money(goal.remaining_amount, goal.currency)} restantes</option>)}
                   </select></label>
                 </div>
-                <p className="sim-form-hint">No necesitás una fecha de finalización: la vista continua muestra 24 meses y podés recorrerla mes a mes. El horizonte elegido solo limita el resumen del escenario. Los aportes a objetivos reducen la liquidez disponible y aumentan el avance de esa meta. No se incluyen intereses, inflación, impuestos ni costos no informados.</p>
+                
                 {formError && <p className="operations-notice" role="alert">{formError}</p>}
                 <div className="operations-form-actions"><button className="operations-primary" type="submit" disabled={scenarios.length >= 3}>Agregar escenario</button></div>
               </form>
@@ -419,7 +419,7 @@ export function OperationsContent({
                       <input className="sim-timeline-slider" type="range" min="0" max="24" step="1" value={timelineMonth} onChange={(event) => setTimelineMonth(Number(event.target.value))} aria-label="Desplazarse por meses de la proyección"/>
                       <div className="sim-timeline-controls"><button type="button" onClick={() => setTimelineMonth((month) => Math.max(0,month-1))} disabled={timelineMonth===0}>Mes anterior</button><button type="button" onClick={() => setTimelineMonth((month) => Math.min(24,month+1))} disabled={timelineMonth===24}>Mes siguiente</button></div>
                     </div>
-                    <div className="sim-vera-link"><div><strong>¿Querés evaluar esta evolución?</strong><span>VERA GOLD puede analizar el recorrido mensual y comparar riesgos.</span></div><a href="/planificacion?section=vera">Analizar con VERA GOLD</a></div>
+                    <div className="sim-vera-link"><div><strong>¿Querés evaluar esta evolución?</strong><span>VERA IA puede analizar el recorrido mensual y comparar riesgos.</span></div><a href="/vera">Analizar con VERA IA</a></div>
                     <div className="sim-bar-comparison">
                       <div><span>Sin operación</span><strong>{money(selectedProjection.baselineBalance, currency)}</strong></div>
                       <div className="sim-bar-track"><span style={{ width: `${Math.max(2, Math.min(100, Math.abs(selectedProjection.baselineBalance) / Math.max(1, Math.abs(selectedProjection.baselineBalance), Math.abs(selectedProjection.scenarioBalance)) * 100))}%` }} /></div>
@@ -459,7 +459,7 @@ export function OperationsContent({
                 <textarea rows={3} value={copilotQuestion} onChange={(event) => setCopilotQuestion(event.target.value)} placeholder="Ej. ¿Cuál alternativa cuida mejor mi liquidez y me permite llegar antes a mi objetivo?" />
               </label>
               {copilotError && <p className="operations-notice" role="alert">{copilotError}</p>}
-              <div className="operations-form-actions"><button className="operations-primary" type="submit" disabled={copilotLoading}>{copilotLoading ? "VERA está analizando…" : "Analizar con VERA GOLD"}</button></div>
+              <div className="operations-form-actions"><button className="operations-primary" type="submit" disabled={copilotLoading}>{copilotLoading ? "VERA está analizando…" : "Analizar con VERA IA"}</button></div>
             </form>
             {copilotReply && <article className="sim-copilot-reply"><p className="operations-eyebrow">ANÁLISIS DE VERA GOLD</p><div>{copilotReply}</div></article>}
             <p className="operations-footer-note">VERA GOLD actúa como copiloto: analiza y recomienda. Cualquier modificación de cuentas, movimientos u objetivos requiere tu aprobación explícita.</p>
