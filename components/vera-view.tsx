@@ -40,20 +40,12 @@ function pickWelcomePhrase(previous?: string) {
 }
 const periodLabels: Record<Period, string> = { daily: "Hoy", weekly: "Últimos 7 días", monthly: "Este mes", yearly: "Este año" };
 
-type VeraMode = "copilot";
+type VeraMode = "copilot" | "planner" | "agent";
 
 const veraCapabilities: Record<VeraMode, { title: string; description: string; examples: string[] }> = {
-  copilot: {
-    title: "Asistencia integral",
-    description: "VERA IA reúne análisis, planificación y gestión en una sola conversación. Consulta tus datos reales, encuentra patrones, organiza próximos pasos y prepara acciones sobre tus módulos. Antes de modificar información, te muestra la propuesta y solicita tu aprobación.",
-    examples: [
-      "¿En qué categorías gasté más este mes?",
-      "Organizá mis tareas de esta semana por prioridad.",
-      "Detectá tareas duplicadas o con fechas superpuestas.",
-      "¿Cómo viene avanzando mi objetivo de ahorro?",
-      "Prepará un plan para ordenar mis gastos del próximo mes."
-    ]
-  }
+  copilot: { title: "Copilot · análisis inteligente", description: "VERA GOLD analiza tus datos reales, detecta patrones y oportunidades, y te recomienda mejoras. Es una experiencia de consulta y análisis: no modifica registros.", examples: ["¿En qué categorías gasté más este mes?", "¿Qué patrones encontrás en mis gastos?", "¿Cómo viene avanzando mi objetivo de ahorro?"] },
+  planner: { title: "Planner · planificación", description: "VERA GOLD organiza tus tareas, prioridades y objetivos en planes claros con etapas, fechas y dependencias. Te ayuda a decidir el camino, sin guardar cambios por su cuenta.", examples: ["Organizá mis tareas de esta semana por prioridad.", "Detectá tareas duplicadas o con fechas superpuestas.", "Prepará un plan para ordenar mis gastos del próximo mes."] },
+  agent: { title: "Agent · ejecución con aprobación", description: "AGENT prepara acciones sobre los módulos habilitados. Siempre vas a poder revisar cada propuesta y aprobarla antes de que se guarde.", examples: ["Creá una tarea para revisar mis gastos del mes.", "Reprogramá mi tarea de seguimiento para el 15 de diciembre de 2026.", "Agregá estos productos a mi lista de compras."] }
 };
 
 function formatFinancialAmount(amount: number, currency: string) {
@@ -172,7 +164,7 @@ export default function VeraView() {
   const [goldDemoPhase, setGoldDemoPhase] = useState<"idle" | "unstable" | "nucleus-gold" | "focus" | "transform" | "complete" | "dismissed">("idle");
   const [showTools, setShowTools] = useState(false);
 
-  const selectedMode: VeraMode = "copilot";
+  const [selectedMode, setSelectedMode] = useState<VeraMode>("copilot");
   const [plusWorkspaceMode, setPlusWorkspaceMode] = useState<"actions" | "planning" | null>(null);
   const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [selectedAttachment, setSelectedAttachment] = useState<File | null>(null);
@@ -529,7 +521,7 @@ export default function VeraView() {
     setSending(true);
     try {
       const accessToken = await getToken();
-      if (isPlus) {
+      if (isPlus && modeOverride === "agent") {
         const actionResponse = await fetch("/api/vera/actions", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
@@ -625,7 +617,7 @@ export default function VeraView() {
       });
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "No pude analizar el archivo.");
-      if (isPlus) {
+      if (isPlus && modeOverride === "agent") {
         const actionResponse = await fetch("/api/vera/actions", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
@@ -718,6 +710,16 @@ export default function VeraView() {
         .vera-core-visual.is-thinking:after{animation-duration:1.7s}
         .vera-head-actions{display:flex;align-items:center;gap:8px}
         .vera-mode-wrap{position:relative;z-index:8;display:flex;justify-content:flex-end;margin:0 16px 7px;min-height:25px}
+.vera-mode-switch{justify-content:center;align-items:stretch;gap:9px;flex-wrap:wrap;margin:0 16px 12px}
+.vera-mode-family{display:flex;align-items:center;gap:9px;padding:6px 9px;border:1px solid rgba(200,169,107,.34);border-radius:12px;background:rgba(31,25,16,.56)}
+.vera-mode-family-label{color:#d8bf83;font-size:10px;font-weight:800;letter-spacing:.09em;white-space:nowrap}
+.vera-mode-family-options{display:flex;gap:4px}
+.vera-mode-family-options button,.vera-agent-entry{border:1px solid transparent;border-radius:8px;background:transparent;color:#c8c0b1;padding:7px 10px;font:inherit;font-size:11px;font-weight:650;cursor:pointer}
+.vera-mode-family-options button.active{background:rgba(200,169,107,.16);border-color:rgba(200,169,107,.36);color:#f4e4bf}
+.vera-agent-entry{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;border-color:rgba(167,139,250,.3);background:rgba(28,21,43,.55);color:#e8ddff;min-width:122px}
+.vera-agent-entry small{font-size:9px;font-weight:500;color:#b6a5d4}
+.vera-agent-entry.active{border-color:rgba(196,181,253,.65);background:rgba(139,92,246,.2);color:#fff}
+@media(max-width:430px){.vera-mode-family{flex:1;justify-content:space-between}.vera-agent-entry{min-width:108px}}
         .vera-mode-trigger{display:inline-flex;align-items:center;gap:8px;min-width:0;justify-content:space-between;padding:4px 8px;border:1px solid rgba(196,181,253,.17);border-radius:8px;background:rgba(20,16,29,.38);color:#f4efff;font:inherit;font-size:11px;cursor:pointer}
         .vera-mode-trigger small{display:block;margin-top:2px;color:#a99dbb;font-size:9px;letter-spacing:.08em;text-align:left}
         .vera-mode-trigger strong{display:block;font-size:12px;text-align:left}
@@ -985,10 +987,17 @@ export default function VeraView() {
               <button className="vera-new-chat" type="button" onClick={newConversation}>＋</button>
             </div>
           </header>
-          <div className="vera-mode-wrap">
-            <div className="vera-mode-trigger" aria-label="Asistente integral VERA IA">
-              <span><strong>VERA IA</strong><small>ANÁLISIS · PLANIFICACIÓN · ACCIÓN</small></span>
+          <div className="vera-mode-wrap vera-mode-switch" aria-label="Elegir espacio de VERA">
+            <div className="vera-mode-family">
+              <span className="vera-mode-family-label">VERA GOLD</span>
+              <div className="vera-mode-family-options">
+                <button type="button" className={selectedMode === "copilot" ? "active" : ""} aria-pressed={selectedMode === "copilot"} onClick={() => setSelectedMode("copilot")}>Copilot</button>
+                <button type="button" className={selectedMode === "planner" ? "active" : ""} aria-pressed={selectedMode === "planner"} onClick={() => setSelectedMode("planner")}>Planner</button>
+              </div>
             </div>
+            <button type="button" className={"vera-agent-entry" + (selectedMode === "agent" ? " active" : "")} aria-pressed={selectedMode === "agent"} onClick={() => setSelectedMode("agent")}>
+              <strong>AGENT</strong><small>Acciones aprobadas</small>
+            </button>
           </div>
           {usage && <div aria-live="polite" style={{ padding: "0 18px 8px", textAlign: "right", fontSize: "11px", color: "#b9a8d7" }}>{usage.remaining} de {usage.maxCredits} mensajes disponibles · {usage.plan === "plus" ? "FINANCE PLUS" : "FREE"}</div>}
           {showCorePanel && <div className="vera-core-panel" id="vera-core-panel" role="status" aria-live="polite">
@@ -1042,13 +1051,13 @@ export default function VeraView() {
             <form onSubmit={handleSubmit}>
               <div className="vera-compose-tools">
                 <button className="vera-tool-trigger" type="button" aria-label="Más opciones" aria-expanded={showTools} onClick={() => setShowTools((current) => !current)} disabled={sending}><span aria-hidden="true">+</span></button>
-                {showTools && <div className="vera-tools-menu" role="group" aria-label="Herramientas de VERA IA">
+                {showTools && <div className="vera-tools-menu" role="group" aria-label="Herramientas de VERA">
                   <button className="vera-tools-close" type="button" aria-label="Cerrar opciones" onClick={() => setShowTools(false)}>×</button>
                   <strong className="vera-tools-title">HERRAMIENTAS GENERALES</strong>
                   {!isPlus ? <div className="vera-tools-locked">Las herramientas avanzadas de VERA forman parte de FINANCE PLUS.</div> : <>
                     <button className="vera-tools-action gold" type="button" onClick={() => { setShowTools(false); attachmentRef.current?.click(); }}><span className="vera-tool-icon" aria-hidden="true">▧</span><span>Analizar imagen o documento</span></button>
                     <button className="vera-tools-action" type="button" onClick={() => { setShowTools(false); void sendMessage("Prepará mi cierre de mes con los movimientos reales registrados. Resumí ingresos, gastos, balance por moneda, categorías principales, variaciones relevantes y pendientes. No modifiques ningún dato.", period, "copilot"); }}><span className="vera-tool-icon" aria-hidden="true">▤</span><span>Cierre de mes</span></button>
-                    <div className="vera-tools-group-title">HERRAMIENTAS DE VERA IA</div>
+                    <div className="vera-tools-group-title">HERRAMIENTAS DE VERA GOLD / AGENT</div>
                     <section className="vera-capability-intro"><strong>{veraCapabilities[selectedMode].title}</strong><p>{veraCapabilities[selectedMode].description}</p></section>
                     <span className="vera-tools-title">EJEMPLOS DE LO QUE PODÉS PEDIR</span><div className="vera-capability-examples">{veraCapabilities[selectedMode].examples.map((example) => <button className="vera-capability-example" type="button" key={example} onClick={() => { setShowTools(false); void sendMessage(example); }}>{example}</button>)}</div>
                   </>}
