@@ -106,14 +106,6 @@ export type VeraFinancialContext = {
     dueDate: string | null;
     workspaceName: string;
   }>;
-  followUps?: Array<{
-    title: string;
-    description: string;
-    status: "pending" | "in_progress" | "snoozed";
-    priority: "low" | "normal" | "high";
-    dueAt: string | null;
-    sourceModule: string | null;
-  }>;
   notifications?: Array<{
     notificationType: string;
     title: string;
