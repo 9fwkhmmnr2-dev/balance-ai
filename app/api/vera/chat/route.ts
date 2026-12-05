@@ -723,7 +723,6 @@ export async function POST(request: Request) {
       commitments: commitmentContext,
       transfers: transferContext,
       ...(organizerTasks.length ? { organizerTasks } : {}),
-      ...(followUps.length ? { followUps } : {}),
       ...(trackingNotifications.length ? { notifications: trackingNotifications } : {}),
       ...(centralRecurringRules.length ? { recurringRules: centralRecurringRules } : {}),
       ...(automaticRecurringMovements.length ? { automaticRecurringMovements } : {}),
