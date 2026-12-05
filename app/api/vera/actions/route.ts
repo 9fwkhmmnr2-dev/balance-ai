@@ -3,7 +3,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { getFinancePlanAccess } from "@/lib/server/gold-access";
 import { checkVeraAiEligibility } from "@/lib/server/vera-ai-eligibility";
-import { interpretVeraAgentIntent } from "@/lib/server/vera-intent";
+import { interpretVeraAgentIntent, type VeraIntentInterpretation } from "@/lib/server/vera-intent";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -142,6 +142,40 @@ function parseCanonicalGoalContribution(value:string, fallbackTitle:string): {am
   if(!refersToNewGoal && (!explicitTitle || normalize(explicitTitle)!==normalize(fallbackTitle))) return null;
   return money;
 }
+function parseDirectGoalAndContribution(text:string): VeraIntentInterpretation | null {
+  // Fallback determinístico para órdenes financieras compuestas inequívocas.
+  // Evita que una clasificación errónea del modelo las degrade a una consulta.
+  if(!/\bcre(?:a|á|ar)\s+(?:un\s+)?objetivo\b/i.test(text) ||
+     !/\b(?:aporte|aportar|hac(?:e|é)r?\s+un\s+aporte)\b/i.test(text)) return null;
+  const goalMatch=text.match(/\bobjetivo(?:\s+de)?\s+(.+?)(?=,\s*(?:antes|para|con\s+fecha)|\s+y\s+(?:hac(?:e|é)|registr(?:a|á)|agreg(?:a|á)|sum(?:a|á))\s+(?:un\s+)?aporte|$)/i);
+  if(!goalMatch?.[1]) return null;
+  const goalPart=goalMatch[1].trim();
+  const goalMoney=canonicalMoney(goalPart);
+  const titleMatch=goalPart.match(/\bpara\s+(?:un|una|el|la)?\s*(.+)$/i);
+  if(!goalMoney || !titleMatch?.[1]) return null;
+  const title=titleMatch[1].replace(/[,.!?]+$/,"").trim().slice(0,80);
+  if(!title) return null;
+  const contributionPart=text.match(/\baporte(?:\s+inicial)?\s+(?:de\s+)?(.+?)(?:\s+a\s+ese\s+objetivo\b|\s+al\s+objetivo\b|$)/i)?.[1];
+  if(!contributionPart) return null;
+  const contributionMoney=canonicalMoney(contributionPart);
+  if(!contributionMoney) return null;
+  if(goalMoney.currency!==contributionMoney.currency) return null;
+  const today=argentinaToday();
+  const month=Number(today.slice(5,7));
+  const year=Number(today.slice(0,4));
+  const explicitDate=parseDate(text);
+  const targetDate=explicitDate || (/\bantes\s+de\s+junio\b/i.test(text) ? `${year+(month>=6?1:0)}-05-31` : null);
+  if(targetDate && !validDate(targetDate)) return null;
+  const contributionSource=text.match(/\b(?:y\s+)?(?:hac(?:e|é)|registr(?:a|á)|agreg(?:a|á))\s+(?:un\s+)?aporte[\s\S]*$/i)?.[0] || text;
+  return {
+    intent:"action",
+    actions:[
+      {sourceText:goalMatch[0],canonicalInstruction:`Crear objetivo ${title} por ${goalMoney.amount} ${goalMoney.currency}${targetDate ? " "+targetDate : ""}`,category:null},
+      {sourceText:contributionSource,canonicalInstruction:`Registrar aporte de ${contributionMoney.amount} ${contributionMoney.currency} al objetivo ese objetivo`,category:null}
+    ],
+    clarification:null
+  };
+}
 function signingSecret() { return process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_JWT_SECRET || process.env.GEMINI_API_KEY || ""; }
 function sign(v: string) { return createHmac("sha256", signingSecret()).update(v).digest("base64url"); }
 function issueToken(proposal: Proposal, userId: string) {
@@ -263,7 +297,7 @@ export async function POST(request:Request) {
     if(body.intent==="propose") {
       if(typeof body.text!=="string" || body.text.trim().length<4 || body.text.length>2000) return NextResponse.json({error:"La instrucción no es válida."},{status:400});
       let text=body.text.trim();
-      const interpretation=body.transactions===undefined ? await interpretVeraAgentIntent(text,argentinaToday()) : null;
+      let interpretation=body.transactions===undefined ? await interpretVeraAgentIntent(text,argentinaToday()) : null;\n      const directGoalContribution=parseDirectGoalAndContribution(text);\n      if(directGoalContribution) interpretation=directGoalContribution;
       if(interpretation?.intent==="query") return NextResponse.json({handled:false,intent:"query"});
       if(interpretation?.intent==="unclear") return NextResponse.json({handled:false,needsClarification:true,message:interpretation.clarification||"Quiero asegurarme de entenderte. ¿Qué acción querés que prepare? No modifiqué ningún dato."});
       let interpretedMovementBatch: MovementCreate[] | null = null;
