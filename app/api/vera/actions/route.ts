@@ -348,47 +348,48 @@ export async function POST(request:Request) {
           else if(goal?.length>1) return NextResponse.json({handled:false,needsClarification:true,message:"Encontré más de un objetivo con ese nombre. Indicá el nombre completo para elegir el correcto."});
         }
       }
-      const taskIntentText=lower.normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-      if(!proposal && /\b(tarea|pendiente)\b/i.test(taskIntentText) && /\b(crea|cree|crear|creame|crearme|agrega|suma|anota|arma|agenda|programa|asigna|asignar|asigname|asignarme)\b/i.test(taskIntentText)) {
+      const taskIntentText=lower.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"");
+      const taskUpdateRequested=/\\b(tarea|pendiente)\\b/i.test(taskIntentText) &&
+        /\\b(cambia|cambiar|cambie|actualiza|actualizar|modifica|modificar|completa|completar|termina|finaliza|cancela|reprograma|pospone|inicia|retoma|reanuda|reabre|reactiva|prioridad)\\b/i.test(taskIntentText);
+      if(!proposal && taskUpdateRequested) {
         const workspaceId=await activeOrganizerWorkspace(supabase,userId);
-        const dueDate=parseDate(text) || (/\bpasado manana\b/i.test(taskIntentText) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+2);return d.toISOString().slice(0,10);})() : /\bmanana\b/i.test(taskIntentText) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);})() : /\bhoy\b/i.test(taskIntentText) ? argentinaToday() : null);
-        const priority=/\b(urgente|prioridad alta|alta prioridad)\b/i.test(taskIntentText)?"high":/\b(prioridad baja|baja prioridad)\b/i.test(taskIntentText)?"low":"normal";
-        const taskWord=text.match(/\b(?:tarea|pendiente)\b/i);
-        const tail=taskWord?text.slice((taskWord.index??0)+taskWord[0].length):"";
-        const title=tail.replace(/^\s*(?:para|de)\s+/i,"").replace(/^[:–-]\s*/,"")
-          .replace(/\b(?:pasado mañana|mañana|hoy|prioridad\s+(?:alta|media|normal|baja)|alta prioridad|baja prioridad)\b/gi," ")
-          .replace(/\b\d{4}-\d{2}-\d{2}\b/g," ")
-          .replace(/\b\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?\b/g," ")
-          .replace(/\s+con\s*$/i,"").replace(/\s+/g," ").replace(/[.,;!?]+$/,"").trim().slice(0,140);
-        if(title) proposal={action:"organizer.task.create",workspaceId,title,description:null,dueDate,priority};
-      }
-      if(!proposal && /\b(tarea|pendiente)\b/i.test(lower) && /\b(complet[aá]|termin[aá]|finaliz[aá]|cancel[aá]|reprogram[aá]|pospon[eé]|cambi[aá] la fecha|renombr[aá]|inici[aá]|retom[aá]|rean[aá]ud[aá]|reabr[ií]|reactiv[aá]|prioridad)\b/i.test(lower)) {
-        const workspaceId=await activeOrganizerWorkspace(supabase,userId);
-        const match=text.match(/\b(?:tarea|pendiente)\s+(?:de\s+)?(.+?)(?=\s+(?:para(?:\s+el)?|mañana|pasado mañana|hoy|con prioridad|prioridad|como|a\s+la\s+fecha)|$)/i);
-        const taskTitle=(match?.[1]||"").replace(/[.,;!?]+$/,"").trim();
-        if(!taskTitle) return NextResponse.json({handled:false,needsClarification:true,message:"Decime el nombre de la tarea que querés actualizar. No cambié nada."});
-        const {data:matches,error:taskLookupError}=await supabase.from("finance_organizer_tasks").select("id,title").eq("workspace_id",workspaceId).eq("user_id",userId).ilike("title",taskTitle).limit(2);
+        const taskMatch=taskIntentText.match(/\\b(?:tarea|pendiente)\\s+(.+?)(?=\\s+(?:para(?:\\s+el)?|manana|pasado manana|hoy|con prioridad|prioridad|como)\\b|$)/i);
+        let taskTitle=(taskMatch?.[1]||"")
+          .replace(/^(?:asociada\\s+a|relacionada\\s+con|llamada|denominada|de nombre|de)\\s+/i,"")
+          .replace(/\\s+de\\s+(?:pendiente|en curso|completada?|finalizada?|cancelada?)\\s+a\\s+(?:pendiente|en curso|completada?|finalizada?|cancelada?)\\s*$/i,"")
+          .replace(/[.,;!?]+$/,"").trim();
+        if(!taskTitle) return NextResponse.json({handled:false,needsClarification:true,message:"Decime cuál es la tarea que querés actualizar. No cambié nada."});
+        const {data:availableTasks,error:taskLookupError}=await supabase.from("finance_organizer_tasks")
+          .select("id,title,status").eq("workspace_id",workspaceId).eq("user_id",userId).limit(100);
         if(taskLookupError) throw taskLookupError;
-        if(!matches?.length) return NextResponse.json({handled:false,needsClarification:true,message:"No encontré una tarea con ese nombre en el espacio activo del Organizador. No cambié nada."});
-        if(matches.length>1) return NextResponse.json({handled:false,needsClarification:true,message:"Encontré más de una tarea parecida. Indicame el título completo para elegir la correcta."});
+        const normalizeTitle=(value:string)=>value.toLocaleLowerCase("es").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+        const normalizedTarget=normalizeTitle(taskTitle);
+        const matches=(availableTasks??[]).filter(task=>{
+          const candidate=normalizeTitle(task.title);
+          return candidate===normalizedTarget || (normalizedTarget.length>=8 && (candidate.includes(normalizedTarget)||normalizedTarget.includes(candidate)));
+        });
+        if(!matches.length) return NextResponse.json({handled:false,needsClarification:true,message:"No encontré una tarea que coincida con «"+taskTitle+"» en el espacio activo del Organizador. No cambié nada."});
+        if(matches.length>1) return NextResponse.json({handled:false,needsClarification:true,message:"Encontré más de una tarea que coincide con ese nombre. Indicame el título completo para elegir la correcta."});
         const update:OrganizerTaskUpdate={action:"organizer.task.update",workspaceId,taskId:matches[0].id,taskTitle:matches[0].title};
-        if(/\b(complet[aá]|termin[aá]|finaliz[aá])\b/i.test(lower)) update.status="completed";
-        else if(/\b(inici[aá]|retom[aá]|rean[aá]ud[aá])\b/i.test(lower)) update.status="in_progress";
-        else if(/\b(reabr[ií]|reactiv[aá])\b/i.test(lower)) update.status="pending";
-        else if(/\bcancel[aá]\b/i.test(lower)) update.status="cancelled";
-        else if(/\b(reprogram[aá]|pospon[eé]|cambi[aá] la fecha)\b/i.test(lower)) {
-          const dueDate=parseDate(text) || (/\bpasado mañana\b/i.test(lower) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+2);return d.toISOString().slice(0,10);})() : /\bmañana\b/i.test(lower) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);})() : /\bhoy\b/i.test(lower) ? argentinaToday() : null);
+        if(/\\b(en curso)\\b/i.test(taskIntentText) || /\\b(inicia|retoma|reanuda)\\b/i.test(taskIntentText)) update.status="in_progress";
+        else if(/\\b(completada?|terminada?|finalizada?)\\b/i.test(taskIntentText) || /\\b(completa|completar|termina|finaliza)\\b/i.test(taskIntentText)) update.status="completed";
+        else if(/\\b(pendiente)\\b/i.test(taskIntentText) && /\\b(a pendiente|como pendiente)\\b/i.test(taskIntentText) || /\\b(reabre|reactiva)\\b/i.test(taskIntentText)) update.status="pending";
+        else if(/\\b(cancelada?|cancela)\\b/i.test(taskIntentText)) update.status="cancelled";
+        else if(/\\b(reprograma|pospone|cambia la fecha)\\b/i.test(taskIntentText)) {
+          const dueDate=parseDate(text) || (/\\bpasado manana\\b/i.test(taskIntentText) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+2);return d.toISOString().slice(0,10);})() : /\\bmanana\\b/i.test(taskIntentText) ? (()=>{const d=new Date(argentinaToday()+"T00:00:00Z");d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);})() : /\\bhoy\\b/i.test(taskIntentText) ? argentinaToday() : null);
           if(!dueDate) return NextResponse.json({handled:false,needsClarification:true,message:"Indicame la nueva fecha de la tarea. No cambié nada."});
           update.dueDate=dueDate;
-        } else if(/\bprioridad\b/i.test(lower)) {
-          if(/\b(alta|urgente)\b/i.test(lower)) update.priority="high";
-          else if(/\b(baja)\b/i.test(lower)) update.priority="low";
-          else if(/\b(normal|media)\b/i.test(lower)) update.priority="normal";
+        } else if(/\\bprioridad\\b/i.test(taskIntentText)) {
+          if(/\\b(alta|urgente)\\b/i.test(taskIntentText)) update.priority="high";
+          else if(/\\b(baja)\\b/i.test(taskIntentText)) update.priority="low";
+          else if(/\\b(normal|media)\\b/i.test(taskIntentText)) update.priority="normal";
           else return NextResponse.json({handled:false,needsClarification:true,message:"Indicame si la prioridad debe ser alta, normal o baja. No cambié nada."});
-        } else if(/\brenombr[aá]\b/i.test(lower)) {
-          const newTitle=text.match(/\bcomo\s+(.+)$/i)?.[1]?.trim().slice(0,140);
+        } else if(/\\brenombra\\b/i.test(taskIntentText)) {
+          const newTitle=text.match(/\\bcomo\\s+(.+)$/i)?.[1]?.trim().slice(0,140);
           if(!newTitle) return NextResponse.json({handled:false,needsClarification:true,message:"Indicame el nuevo título de la tarea. No cambié nada."});
           update.title=newTitle;
+        } else {
+          return NextResponse.json({handled:false,needsClarification:true,message:"Entendí que querés actualizar la tarea, pero necesito saber el nuevo estado, fecha o prioridad. No cambié nada."});
         }
         proposal=update;
       }
@@ -415,7 +416,7 @@ export async function POST(request:Request) {
       const fields=proposal.action==="movement.batch.create" ? proposal.movements.flatMap((movement,index)=>[{label:`Movimiento ${index+1}`,value:movement.type==="income"?"Ingreso":"Gasto"},{label:"Concepto",value:movement.description},{label:"Importe",value:`${movement.amount} ${movement.currency}`},{label:"Categoría",value:movement.category},{label:"Fecha",value:movement.date}]) : proposal.action==="organizer.task.create"
         ? [{label:"Tarea",value:proposal.title},{label:"Fecha límite",value:proposal.dueDate||"Sin fecha"},{label:"Prioridad",value:proposal.priority==="high"?"Alta":proposal.priority==="low"?"Baja":"Normal"},{label:"Espacio",value:"Organizador"}]
         : proposal.action==="organizer.task.update"
-        ? [{label:"Tarea",value:proposal.taskTitle},{label:"Cambio",value:proposal.status==="completed"?"Marcar como completada":proposal.dueDate!==undefined?"Nueva fecha: "+(proposal.dueDate||"Sin fecha"):proposal.title?"Nuevo título: "+proposal.title:"Actualizar tarea"}]
+        ? [{label:"Tarea",value:proposal.taskTitle},{label:"Cambio",value:proposal.status==="completed"?"Marcar como completada":proposal.status==="in_progress"?"Cambiar estado: En curso":proposal.status==="pending"?"Cambiar estado: Pendiente":proposal.status==="cancelled"?"Cancelar tarea":proposal.priority!==undefined?"Cambiar prioridad: "+(proposal.priority==="high"?"Alta":proposal.priority==="low"?"Baja":"Normal"):proposal.dueDate!==undefined?"Nueva fecha: "+(proposal.dueDate||"Sin fecha"):proposal.title?"Nuevo título: "+proposal.title:"Actualizar tarea"}]
         : proposal.action==="movement.create"
         ? [{label:"Concepto",value:proposal.description},{label:"Tipo",value:proposal.type==="income"?"Ingreso":"Gasto"},{label:"Importe",value:`${proposal.amount} ${proposal.currency}`},{label:"Categoría",value:proposal.category},{label:"Cuenta",value:proposal.accountId?"Efectivo":"Sin cuenta asignada"},{label:"Fecha",value:proposal.date}]
         : proposal.action==="goal.create"
