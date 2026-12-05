@@ -66,7 +66,8 @@ export async function interpretVeraAgentIntent(input: string, localDate: string)
     if (!["action", "query", "unclear"].includes(String(parsed.intent))) return null;
     const actions = Array.isArray(parsed.actions) ? parsed.actions.filter((action): action is VeraIntentAction =>
       !!action && typeof action.sourceText === "string" && action.sourceText.trim().length > 0 &&
-      typeof action.canonicalInstruction === "string" && action.canonicalInstruction.trim().length >= 4 &&\n      (action.category === null || (typeof action.category === "string" && action.category.trim().length > 0 && action.category.length <= 60)) &&
+      typeof action.canonicalInstruction === "string" && action.canonicalInstruction.trim().length >= 4 &&
+      (action.category === null || (typeof action.category === "string" && action.category.trim().length > 0 && action.category.length <= 60)) &&
       action.sourceText.length <= 1000 && action.canonicalInstruction.length <= 1000
     ) : [];
     if (parsed.intent === "action" && (!actions.length || actions.length > 20)) return null;
