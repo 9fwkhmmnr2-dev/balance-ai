@@ -180,16 +180,16 @@ function parseDirectGoalAndContribution(text:string): VeraIntentInterpretation |
 }
 function parseCanonicalOrganizerTaskUpdate(value:string): {title:string;status?:"pending"|"in_progress"|"completed"|"cancelled";dueDate?:string|null;priority?:"low"|"normal"|"high"}|null {
   const normalized=value.trim().replace(/[.!?]+$/,"");
-  if(!/^actualizar\\s+tarea\\s+/i.test(normalized)) return null;
-  let rest=normalized.replace(/^actualizar\\s+tarea\\s+/i,"").trim();
+  if(!/^actualizar\s+tarea\s+/i.test(normalized)) return null;
+  let rest=normalized.replace(/^actualizar\s+tarea\s+/i,"").trim();
   const result:{title:string;status?:"pending"|"in_progress"|"completed"|"cancelled";dueDate?:string|null;priority?:"low"|"normal"|"high"}={title:""};
-  const date=rest.match(/\\b(20\\d{2}-\\d{2}-\\d{2})\\b/);
+  const date=rest.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
   if(date){if(!validDate(date[1])) return null;result.dueDate=date[1];rest=rest.replace(date[0]," ");}
-  const status=rest.match(/\\b(?:estado\\s+)?(pendiente|en curso|completada?|terminada?|finalizada?|cancelada?)\\b/i);
+  const status=rest.match(/\b(?:estado\s+)?(pendiente|en curso|completada?|terminada?|finalizada?|cancelada?)\b/i);
   if(status){const v=status[1].toLocaleLowerCase("es");result.status=v==="pendiente"?"pending":v==="en curso"?"in_progress":/cancel/.test(v)?"cancelled":"completed";rest=rest.replace(status[0]," ");}
-  const priority=rest.match(/\\bprioridad\\s+(alta|normal|media|baja)\\b/i);
+  const priority=rest.match(/\bprioridad\s+(alta|normal|media|baja)\b/i);
   if(priority){const v=priority[1].toLocaleLowerCase("es");result.priority=v==="alta"?"high":v==="baja"?"low":"normal";rest=rest.replace(priority[0]," ");}
-  result.title=rest.replace(/\\s+/g," ").replace(/^[,;: -]+|[,;: -]+$/g,"").trim();
+  result.title=rest.replace(/\s+/g," ").replace(/^[,;: -]+|[,;: -]+$/g,"").trim();
   return result.title.length>0 && (result.status!==undefined||result.dueDate!==undefined||result.priority!==undefined)?result:null;
 }
 function parseCanonicalOrganizerTaskCreate(value:string): {title:string;dueDate:string|null;priority:"low"|"normal"|"high"}|null {
@@ -377,7 +377,7 @@ export async function POST(request:Request) {
               const workspaceId=await activeOrganizerWorkspace(supabase,userId);
               const {data:availableTasks,error:taskLookupError}=await supabase.from("finance_organizer_tasks").select("id,title").eq("workspace_id",workspaceId).eq("user_id",userId).limit(100);
               if(taskLookupError) throw taskLookupError;
-              const normalizeTitle=(value:string)=>value.toLocaleLowerCase("es").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/\\b(de|del|la|las|el|los|una|un|para)\\b/g," ").replace(/[^a-z0-9]+/g," ").replace(/\\s+/g," ").trim();
+              const normalizeTitle=(value:string)=>value.toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\\u036f]/g,"").replace(/\b(de|del|la|las|el|los|una|un|para)\b/g," ").replace(/[^a-z0-9]+/g," ").replace(/\s+/g," ").trim();
               const target=normalizeTitle(taskUpdate.title);
               const matches=(availableTasks??[]).filter(task=>normalizeTitle(task.title)===target);
               if(matches.length!==1) return NextResponse.json({handled:false,needsClarification:true,message:matches.length?"Encontré más de una tarea con ese nombre. Indicame el título completo. No preparé nada.":"No encontré la tarea «"+taskUpdate.title+"» en el espacio activo. No preparé nada."});
