@@ -641,10 +641,12 @@ export async function POST(request:Request) {
           if(!matches.length) return NextResponse.json({handled:false,needsClarification:true,message:"No encontré un evento pendiente que coincida con «"+eventUpdate.title+"» en el espacio activo del Organizador. No cambié nada."});
           if(matches.length>1) return NextResponse.json({handled:false,needsClarification:true,message:"Encontré varios eventos que coinciden con «"+eventUpdate.title+"». Indicame el título completo o la fecha actual para elegir uno. No cambié nada."});
           const event=matches[0];
-          if(eventUpdate.dueDate===event.due_date) return NextResponse.json({handled:false,needsClarification:true,message:"Ese evento ya está programado para esa fecha. No hace falta modificarlo."});
-          proposal="cancelled" in eventUpdate
-            ? {action:"organizer.event.update",workspaceId,eventId:event.id,eventTitle:event.title,previousDate:event.due_date,status:"cancelled"}
-            : {action:"organizer.event.update",workspaceId,eventId:event.id,eventTitle:event.title,previousDate:event.due_date,dueDate:eventUpdate.dueDate};
+          if("cancelled" in eventUpdate) {
+            proposal={action:"organizer.event.update",workspaceId,eventId:event.id,eventTitle:event.title,previousDate:event.due_date,status:"cancelled"};
+          } else {
+            if(eventUpdate.dueDate===event.due_date) return NextResponse.json({handled:false,needsClarification:true,message:"Ese evento ya está programado para esa fecha. No hace falta modificarlo."});
+            proposal={action:"organizer.event.update",workspaceId,eventId:event.id,eventTitle:event.title,previousDate:event.due_date,dueDate:eventUpdate.dueDate};
+          }
         }
       }
       if(!proposal && /\b(record[aá]me|agend[aá]|program[aá]|anot[aá]me|cre[aá] (?:un )?(?:evento|recordatorio))\b/i.test(lower)) {
