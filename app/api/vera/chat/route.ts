@@ -474,10 +474,9 @@ export async function POST(request: Request) {
     if (accountMovementError) throw accountMovementError;
     if (preferenceError) throw preferenceError;
 
-    // VERA solo recibe seguimientos y alertas si la persona habilitó
+    // VERA solo recibe tareas y alertas si la persona habilitó
     // asistencia de IA y el intercambio de información entre módulos.
     let organizerTasks: NonNullable<VeraFinancialContext["organizerTasks"]> = [];
-    let followUps: NonNullable<VeraFinancialContext["followUps"]> = [];
     let trackingNotifications: NonNullable<VeraFinancialContext["notifications"]> = [];
     let centralRecurringRules: NonNullable<VeraFinancialContext["recurringRules"]> = [];
     let automaticRecurringMovements: NonNullable<VeraFinancialContext["automaticRecurringMovements"]> = [];
@@ -522,7 +521,6 @@ export async function POST(request: Request) {
           workspaceName: "Personal",
         }));
       }
-      if (followUpsResult.error && !missingTableCodes.includes(followUpsResult.error.code || "")) throw followUpsResult.error;
       if (notificationsResult.error && !missingTableCodes.includes(notificationsResult.error.code || "")) throw notificationsResult.error;
       if (recurringRulesResult.error && !missingTableCodes.includes(recurringRulesResult.error.code || "")) throw recurringRulesResult.error;
       if (automaticMovementsResult.error && !missingTableCodes.includes(automaticMovementsResult.error.code || "")) throw automaticMovementsResult.error;
