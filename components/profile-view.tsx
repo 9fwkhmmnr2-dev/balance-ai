@@ -3,6 +3,11 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
+import AccountSetupReminder from "./account-setup-reminder";
+import LogoutButton from "./logout-button";
+import LegalConsentSettings from "./legal-consent-settings";
+import FinanceAlgorithmPanel from "./finance-algorithm-panel";
+import NotificationPreferences from "./notification-preferences";
 
 type Profile = {
   pay_frequency: string;
@@ -212,9 +217,9 @@ export default function ProfileView() {
     <div>
       <header className="topbar">
         <div>
-          <h1 className="page-title">Mi perfil</h1>
+          <h1 className="page-title">Perfil y configuración</h1>
           <p className="page-subtitle">
-            Tu información personal y financiera.
+            Tu información, preferencias y cuenta de FINANCE.TRACK.
           </p>
           <a className="profile-edit-action" href="/perfil/editar">
             Editar perfil financiero
@@ -346,32 +351,27 @@ export default function ProfileView() {
         </p>
       </section>
 
-      <section className="card">
-        <h2 className="section-title">Resumen financiero de VERA</h2>
-
-        <p style={{ color: "#78716C", fontSize: 13, marginBottom: 16 }}>
-          Análisis de tu actividad financiera de este mes.
-        </p>
-
-        <div className="profile-vera-summary"
-          style={{
-            background: "linear-gradient(120deg, #191A22, #211E2B)",
-            border: "1px solid #40364F",
-            color: "#E7E2EC",
-            borderRadius: 12,
-            padding: 18,
-            lineHeight: 1.8,
-            fontSize: 14
-          }}
-        >
-          {veraSummary}
-        </div>
-
-        <p className="card-note" style={{ marginTop: 14 }}>
-          Versión inicial basada en reglas y movimientos registrados.
-        </p>
+      <section className="card" id="configuracion" style={{ marginBottom: 20 }}>
+        <h2 className="section-title">Configuración</h2>
+        <p className="card-note">Administrá tu cuenta, preferencias y condiciones de uso desde un solo lugar.</p>
       </section>
-
+      <AccountSetupReminder />
+      <section className="card" style={{ marginBottom: 20 }}>
+        <h2 className="section-title" style={{ color: "#F5F3EF" }}>Cuenta y sesión</h2>
+        <p className="card-note" style={{ marginBottom: 14 }}>Cerrá tu sesión de FINANCE.TRACK desde acá.</p>
+        <LogoutButton />
+      </section>
+      <section className="card" style={{ marginBottom: 20 }}>
+        <h2 className="section-title" style={{ color: "#F5F3EF" }}>FINANCE: ALGORITHM</h2>
+        <p className="card-note" style={{ marginBottom: 14 }}>Sistema transversal de señales y coordinación de experiencias de FINANCE.TRACK.</p>
+        <FinanceAlgorithmPanel />
+      </section>
+      <section className="card" style={{ marginBottom: 20 }}>
+        <h2 className="section-title" style={{ color: "#F5F3EF" }}>Notificaciones y comunicación</h2>
+        <p className="card-note" style={{ marginBottom: 14 }}>Elegí qué avisos querés recibir y cómo comunicarte con FINANCE.TRACK.</p>
+        <NotificationPreferences />
+      </section>
+      <LegalConsentSettings />
     </div>
   );
 }
