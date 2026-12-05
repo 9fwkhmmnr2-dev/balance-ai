@@ -68,7 +68,8 @@ export default function DashboardWorkspaceSummary() {
   const overdue = tasks.filter(task=>task.due_date && task.due_date<today);
   const dueSoon = tasks.filter(task=>task.due_date && task.due_date>=today).slice(0,4);
   const upcomingEvents = events.filter(event=>event.due_date>=today).slice(0,4);
-  const visibleTasks = [...overdue,...dueSoon].slice(0,4);
+  const withoutDate = tasks.filter(task => !task.due_date);
+  const visibleTasks = [...overdue,...dueSoon,...withoutDate].slice(0,4);
 
   if (loading || (!goals.length && !tasks.length && !events.length)) return null;
   return <section style={{ display:"grid", gap:12, marginTop:14 }}>
