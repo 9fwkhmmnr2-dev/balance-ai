@@ -98,6 +98,14 @@ export type VeraFinancialContext = {
     projections: Array<{ months: 3 | 6 | 12; baselineLiquidBalance: number | null; purchaseScenarioLiquidBalance: number | null; difference: number | null; differencePercent: number | null }>;
     assumptions: string[];
   };
+  organizerTasks?: Array<{
+    title: string;
+    description: string | null;
+    status: "pending" | "in_progress" | "completed" | "cancelled";
+    priority: "low" | "normal" | "high";
+    dueDate: string | null;
+    workspaceName: string;
+  }>;
   followUps?: Array<{
     title: string;
     description: string;
