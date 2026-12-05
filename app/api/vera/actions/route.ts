@@ -295,9 +295,6 @@ function describeProposal(proposal: Proposal): { label: string; fields: Array<{ 
       fields=[{label:"Tarea",value:proposal.title},{label:"Fecha límite",value:proposal.dueDate||"Sin fecha"},{label:"Prioridad",value:proposal.priority==="high"?"Alta":proposal.priority==="low"?"Baja":"Normal"},{label:"Espacio",value:"Organizador"}];
       break;
     case "organizer.task.update":
-      fields=[{label:"Tarea",value:proposal.taskTitle},{label:"Estado",value:proposal.status==="completed"?"Completada":proposal.status==="in_progress"?"En curso":proposal.status==="pending"?"Pendiente":proposal.status==="cancelled"?"Cancelada":"Sin cambios"},{label:"Fecha límite",value:proposal.dueDate===undefined?"Sin cambios":proposal.dueDate||"Sin fecha"},{label:"Prioridad",value:proposal.priority===undefined?"Sin cambios":proposal.priority==="high"?"Alta":proposal.priority==="low"?"Baja":"Normal"}];
-      break;
-    case "organizer.task.update":
       fields=[{label:"Tarea",value:proposal.taskTitle},{label:"Cambio",value:proposal.status==="completed"?"Marcar como completada":proposal.status==="in_progress"?"Cambiar estado: En curso":proposal.status==="pending"?"Cambiar estado: Pendiente":proposal.status==="cancelled"?"Cancelar tarea":proposal.priority!==undefined?"Cambiar prioridad: "+(proposal.priority==="high"?"Alta":proposal.priority==="low"?"Baja":"Normal"):proposal.dueDate!==undefined?"Nueva fecha: "+(proposal.dueDate||"Sin fecha"):proposal.title?"Nuevo título: "+proposal.title:"Actualizar tarea"}];
       break;
     case "movement.create":
@@ -354,7 +351,7 @@ export async function POST(request:Request) {
       let proposal:Proposal|null=null;
       if(interpretation?.intent==="action") {
         if(interpretation.actions.length>1) {
-          const items:Array<MovementCreate | GoalCreateWithContribution | OrganizerTaskCreate>=[];
+          const items:Array<MovementCreate | GoalCreateWithContribution | OrganizerTaskCreate | OrganizerTaskUpdate>=[];
           for(let i=0;i<interpretation.actions.length;i++) {
             const action=interpretation.actions[i];
             const goal=parseCanonicalGoalCreate(action.canonicalInstruction);
