@@ -59,13 +59,7 @@ function projection(scenario: Scenario | null, refs: ReferenceValues, months: nu
   };
 }
 
-export function OperationsContent({
-  embedded = false,
-  section = "simulator",
-}: {
-  embedded?: boolean;
-  section?: "simulator" | "copilot";
-}) {
+export function OperationsContent({ embedded = false }: { embedded?: boolean }) {
   const currency = useProfileCurrency();
   const [goals, setGoals] = useState<Goal[]>([]);
   const [goalsMessage, setGoalsMessage] = useState("");
@@ -85,10 +79,6 @@ export function OperationsContent({
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [selectedScenarioId, setSelectedScenarioId] = useState("");
   const [formError, setFormError] = useState("");
-  const [copilotQuestion, setCopilotQuestion] = useState("");
-  const [copilotReply, setCopilotReply] = useState("");
-  const [copilotError, setCopilotError] = useState("");
-  const [copilotLoading, setCopilotLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -160,51 +150,6 @@ export function OperationsContent({
   function removeScenario(id: string) {
     setScenarios((current) => current.filter((item) => item.id !== id));
     if (selectedScenarioId === id) setSelectedScenarioId("");
-  }
-
-  async function askCopilot(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setCopilotLoading(true); setCopilotError(""); setCopilotReply("");
-    try {
-      const { data, error } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (error || !token) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
-      const referenceText = [
-        `Moneda de referencia: ${currency}.`,
-        `Saldo neto de referencia: ${references.netBalance || "no informado"}.`,
-        `Saldo disponible de referencia ingresado por el usuario: ${references.balance || "no informado"}.`,
-        `Ingresos mensuales de referencia: ${references.income || "no informado"}.`,
-        `Gastos mensuales de referencia: ${references.expenses || "no informado"}.`,
-        `Aporte mensual al objetivo: ${references.goalContribution || "no informado"}.`,
-        `Horizonte seleccionado: ${horizonMonths} meses; punto de la línea de tiempo: mes ${timelineMonth}.`,
-        `Proyección mensual (mes, saldo base, saldo con escenario): ${timelinePoints.map((point) => `${point.month}: ${Math.round(point.baseline)}, ${Math.round(point.scenario)}`).join("; ")}.`,
-      ].join("\\n");
-      const scenarioText = scenarios.length
-        ? scenarios.map((item, index) => {
-            const result = projection(item, references, item.horizon);
-            return `Escenario ${index + 1}: ${item.title}; tipo ${typeLabels[item.type]}; ${money(item.amount, item.currency)}; ${frequencyLabels[item.frequency]}; impacto estimado al horizonte: ${signed(result.impact, item.currency)}; saldo proyectado: ${money(result.scenarioBalance, item.currency)}.`;
-          }).join("\\n")
-        : "Todavía no hay escenarios creados.";
-      const prompt = [
-        "Actuá como copiloto VERA GOLD dentro del Simulador de operaciones de FINANCE.TRACK.",
-        "Analizá los datos y escenarios hipotéticos que siguen. Diferenciá claramente supuestos de datos reales; no inventes información ni ejecutes operaciones.",
-        referenceText, scenarioText,
-        copilotQuestion.trim() || "Compará los escenarios, explicá el impacto sobre liquidez y capacidad de ahorro, y recomendá qué variables convendría revisar.",
-        "Si faltan datos, indicá qué falta. Cualquier acción real requiere aprobación explícita.",
-      ].join("\\n\\n");
-      const response = await fetch("/api/vera/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify({ period: "monthly", messages: [{ role: "user", content: prompt }] }),
-      });
-      const payload = await response.json();
-      if (!response.ok) throw new Error(payload.error || "VERA GOLD no pudo analizar los escenarios.");
-      setCopilotReply(payload.reply || "VERA GOLD no devolvió un análisis.");
-    } catch (error) {
-      setCopilotError(error instanceof Error ? error.message : "No pudimos conectar con VERA GOLD.");
-    } finally {
-      setCopilotLoading(false);
-    }
   }
 
   async function loadSavedReferences() {
@@ -288,8 +233,7 @@ export function OperationsContent({
   return (
     <div className={`operations-page ${embedded ? "operations-embedded" : ""}`}>
       <main className="operations-main">
-        {section === "simulator" ? (
-          <>
+        <>
             <header className="operations-heading">
               <div>
                 <p className="operations-eyebrow">PLANIFICACIÓN · LABORATORIO FINANCIERO</p>
@@ -443,28 +387,7 @@ export function OperationsContent({
             </section>
             <p className="operations-footer-note">Los escenarios son temporales y no generan movimientos reales. El guardado permanente se incorporará en la próxima etapa. {loadingGoals ? "Cargando objetivos…" : goalsMessage ? `No se pudieron cargar objetivos: ${goalsMessage}` : ""}</p>
           </>
-        ) : (
-          <section className="sim-copilot">
-            <div className="sim-copilot-heading">
-              <div><p className="operations-eyebrow">COPILOTO FINANCIERO</p><h1>VERA GOLD</h1><p>Analiza tus escenarios, explica riesgos y te ayuda a comparar alternativas antes de decidir.</p></div>
-              <span className="sim-copilot-mark">✦</span>
-            </div>
-            <div className="sim-copilot-context">
-              <strong>Contexto que recibirá VERA</strong>
-              <span>{scenarios.length} escenarios · moneda {currency} · horizonte {horizonMonths} meses</span>
-              <small>Al solicitar el análisis, se enviarán los valores de referencia y escenarios que ingresaste. No se ejecutará ninguna operación.</small>
-            </div>
-            <form className="operations-form" onSubmit={askCopilot}>
-              <label>¿Qué querés que analice?
-                <textarea rows={3} value={copilotQuestion} onChange={(event) => setCopilotQuestion(event.target.value)} placeholder="Ej. ¿Cuál alternativa cuida mejor mi liquidez y me permite llegar antes a mi objetivo?" />
-              </label>
-              {copilotError && <p className="operations-notice" role="alert">{copilotError}</p>}
-              <div className="operations-form-actions"><button className="operations-primary" type="submit" disabled={copilotLoading}>{copilotLoading ? "VERA está analizando…" : "Analizar con VERA IA"}</button></div>
-            </form>
-            {copilotReply && <article className="sim-copilot-reply"><p className="operations-eyebrow">ANÁLISIS DE VERA GOLD</p><div>{copilotReply}</div></article>}
-            <p className="operations-footer-note">VERA GOLD actúa como copiloto: analiza y recomienda. Cualquier modificación de cuentas, movimientos u objetivos requiere tu aprobación explícita.</p>
-          </section>
-        )}
+        </>
       </main>
     </div>
   );

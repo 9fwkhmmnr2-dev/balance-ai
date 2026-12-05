@@ -47,7 +47,7 @@ function PlanningContent() {
           <FinancialGoalsView embedded />
         </section>
         <section id="planning-panel-simulator" className="planning-panel" role="tabpanel" aria-labelledby="planning-tab-simulator" hidden={activeTab !== "simulator"}>
-          <OperationsContent embedded section="simulator" />
+          <OperationsContent embedded />
         </section>
       </main>
     </div>
