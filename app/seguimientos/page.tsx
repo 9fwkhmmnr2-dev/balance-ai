@@ -7,6 +7,7 @@ import MobileMenu from "../../components/mobile-menu";
 import FinanceTrackLoader from "../../components/finance-track-loader";
 import { supabase } from "../../lib/supabase";
 import RecurringRulesPanel from "../../components/recurring-rules-panel";
+import TrackingOrganizerOverview from "../../components/tracking-organizer-overview";
 
 type Movement = { id: string; account_id: string | null; type: "income" | "expense"; amount: number; currency: string; movement_date: string; description: string | null; category: string | null; recurring_rule_id: string | null };
 type RecurringRule = { id: string; title: string; event_type: "income" | "expense"; amount: number; currency: string; category: string; frequency: string; next_due_date: string; is_active: boolean };
@@ -16,7 +17,7 @@ type Contribution = { goal_id: string; amount: number; contributed_at: string };
 type Notification = { id: string; title: string; body: string; severity: string; status: string; source_module: string | null; created_at: string };
 type NotificationPreferences = { in_app_enabled: boolean; module_preferences: Record<string, boolean> };
 type Period = "month" | "quarter" | "semester" | "year" | "all";
-type Tab = "overview" | "activity" | "goals" | "notifications" | "recurrences";
+type Tab = "overview" | "activity" | "goals" | "organizer" | "notifications" | "recurrences";
 
 const panel = { background: "#111115", border: "1px solid #303038", borderRadius: 16, padding: 18 };
 const button = { background: "#17171c", color: "#eee", border: "1px solid #383840", borderRadius: 9, padding: "9px 13px", cursor: "pointer" as const };
@@ -259,7 +260,7 @@ function TrackingContent() {
     </section>
 
     <nav style={{ display: "flex", gap: 8, overflowX: "auto", margin: "18px 0" }}>
-      {([{ value: "overview", label: "Resumen" }, { value: "activity", label: "Actividad" }, { value: "goals", label: "Objetivos" }, { value: "notifications", label: `Notificaciones ${unreadCount ? `· ${unreadCount}` : ""}` }, { value: "recurrences", label: "Reglas recurrentes" }] as Array<{ value: Tab; label: string }>).map(item =>
+      {([{ value: "overview", label: "Resumen" }, { value: "activity", label: "Actividad" }, { value: "goals", label: "Objetivos" }, { value: "organizer", label: "Organizador" }, { value: "notifications", label: `Notificaciones ${unreadCount ? `· ${unreadCount}` : ""}` }, { value: "recurrences", label: "Reglas recurrentes" }] as Array<{ value: Tab; label: string }>).map(item =>
         <button key={item.value} onClick={() => setTab(item.value)} style={{ ...button, whiteSpace: "nowrap", borderColor: tab === item.value ? gold : "#383840", color: tab === item.value ? gold : "#eee" }}>{item.label}</button>)}
     </nav>
 
@@ -291,6 +292,8 @@ function TrackingContent() {
     </>}
 
     {tab === "activity" && <section style={panel}><h2 style={{ fontSize: 18, marginTop: 0 }}>Actividad registrada</h2><p style={muted}>{selected.length} movimientos en el período seleccionado.</p>{selected.length === 0 ? <p style={muted}>No hay actividad para mostrar todavía.</p> : [...selected].sort((a,b) => b.movement_date.localeCompare(a.movement_date)).slice(0, 100).map(item => <div key={item.id} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "12px 0", borderBottom: "1px solid #292930" }}><div><strong>{item.description || item.category || (item.type === "income" ? "Ingreso" : "Gasto")}</strong><div style={{ ...muted, fontSize: 12, marginTop: 4 }}>{new Date(item.movement_date + "T12:00:00").toLocaleDateString("es-AR")} · {item.category || "Sin categoría"}</div></div><strong style={{ color: item.type === "income" ? "#9cc9a5" : "#d99a9a", whiteSpace: "nowrap" }}>{item.type === "income" ? "+" : "−"}{formatMoney(Number(item.amount), currency)}</strong></div>)}</section>}
+
+    {tab === "organizer" && <TrackingOrganizerOverview />}
 
     {tab === "goals" && <section style={panel}><h2 style={{ fontSize: 18, marginTop: 0 }}>Evolución de objetivos</h2>{currencyGoals.length === 0 ? <p style={muted}>No hay objetivos activos o pausados registrados en {currency}.</p> : currencyGoals.map(goal => { const saved = contributionTotals.get(goal.id) ?? 0; const target = Number(goal.target_amount) || 0; const progress = target > 0 ? Math.min(100, saved / target * 100) : 0; return <article key={goal.id} style={{ padding: "14px 0", borderBottom: "1px solid #292930" }}><div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}><strong>{goal.title}</strong><small style={muted}>{goal.status}</small></div><div style={{ height: 8, background: "#292930", borderRadius: 8, margin: "12px 0 8px", overflow: "hidden" }}><div style={{ width: `${progress}%`, height: "100%", background: gold }} /></div><div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 13 }}><span>{formatMoney(saved, currency)} aportados</span><strong>{formatMoney(target, currency)}</strong></div><small style={muted}>{progress.toFixed(1)}% del objetivo{goal.target_date ? ` · fecha objetivo ${new Date(goal.target_date + "T12:00:00").toLocaleDateString("es-AR")}` : ""}</small></article>; })}</section>}
 
