@@ -482,7 +482,7 @@ export async function POST(request: Request) {
     let centralRecurringRules: NonNullable<VeraFinancialContext["recurringRules"]> = [];
     let automaticRecurringMovements: NonNullable<VeraFinancialContext["automaticRecurringMovements"]> = [];
     if (preferenceRow?.ai_assistance_consent === true && preferenceRow?.cross_module_data_consent === true) {
-      const [organizerTasksResult, followUpsResult, notificationsResult, recurringRulesResult, automaticMovementsResult] = await Promise.all([
+      const [organizerTasksResult, notificationsResult, recurringRulesResult, automaticMovementsResult] = await Promise.all([
         supabase.from("finance_organizer_tasks")
           .select("title, description, status, priority, due_date")
           .eq("user_id", authData.user.id)
@@ -490,12 +490,6 @@ export async function POST(request: Request) {
           .in("status", ["pending", "in_progress", "completed"])
           .order("updated_at", { ascending: false })
           .limit(50),
-        supabase.from("finance_followups")
-          .select("title, description, status, priority, due_at, source_module")
-          .eq("user_id", authData.user.id)
-          .in("status", ["pending", "in_progress", "snoozed"])
-          .order("due_at", { ascending: true, nullsFirst: false })
-          .limit(12),
         supabase.from("finance_notifications")
           .select("notification_type, title, body, severity, status, source_module, created_at")
           .eq("user_id", authData.user.id)
@@ -532,16 +526,6 @@ export async function POST(request: Request) {
       if (notificationsResult.error && !missingTableCodes.includes(notificationsResult.error.code || "")) throw notificationsResult.error;
       if (recurringRulesResult.error && !missingTableCodes.includes(recurringRulesResult.error.code || "")) throw recurringRulesResult.error;
       if (automaticMovementsResult.error && !missingTableCodes.includes(automaticMovementsResult.error.code || "")) throw automaticMovementsResult.error;
-      if (!followUpsResult.error) {
-        followUps = (followUpsResult.data ?? []).map((item) => ({
-          title: item.title,
-          description: item.description,
-          status: item.status as "pending" | "in_progress" | "snoozed",
-          priority: item.priority as "low" | "normal" | "high",
-          dueAt: item.due_at,
-          sourceModule: item.source_module,
-        }));
-      }
       if (!notificationsResult.error) {
         trackingNotifications = (notificationsResult.data ?? []).map((item) => ({
           notificationType: item.notification_type,
