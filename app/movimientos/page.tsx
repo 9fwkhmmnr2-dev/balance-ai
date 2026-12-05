@@ -7,6 +7,7 @@ import MobileMenu from "../../components/mobile-menu";
 import QuickMovement from "../../components/quick-movement";
 import { supabase } from "../../lib/supabase";
 import { parseLocalizedAmount } from "../../lib/parse-localized-amount";
+import RecurringRulesPanel from "../../components/recurring-rules-panel";
 
 type Movement = {
   id: string;
@@ -250,6 +251,14 @@ function MovementsContent() {
           <div><p className="eyebrow">TU ACTIVIDAD FINANCIERA</p><h1>Movimientos</h1><p>Todo lo que registraste, en un solo lugar.</p></div>
           <button type="button" className="movements-add-link" onClick={() => window.dispatchEvent(new Event("finance:open-quick-movement"))}>Registrar movimiento</button>
         </div>
+
+        <section style={{ margin: "18px 0", padding: 16, background: "#111115", border: "1px solid #303038", borderRadius: 14 }}>
+          <details>
+            <summary style={{ cursor: "pointer", color: "#c5ad78", fontWeight: 600 }}>Movimientos recurrentes y programados</summary>
+            <p style={{ color: "#9b9ba3", fontSize: 13, lineHeight: 1.5 }}>Administrá desde acá los ingresos y gastos que se repiten. Las reglas son previsiones; solo los movimientos generados o registrados afectan tus totales reales.</p>
+            <RecurringRulesPanel />
+          </details>
+        </section>
 
         <section className="movements-summary" aria-label="Resumen de movimientos filtrados">
           <div className="movements-summary-top"><div><p className="eyebrow">RESUMEN DEL FILTRO</p><h2>{filtered.length} {filtered.length === 1 ? "movimiento" : "movimientos"}</h2></div><span>Los totales se separan por moneda</span></div>
