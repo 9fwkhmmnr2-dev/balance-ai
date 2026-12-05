@@ -369,6 +369,8 @@ export async function POST(request:Request) {
             if((sourceIncome&&movement.type!=="income")||(sourceExpense&&movement.type!=="expense")||(!sourceIncome&&!sourceExpense)) return NextResponse.json({handled:false,needsClarification:true,message:"Necesito confirmar si cada movimiento es ingreso o gasto para no invertirlos. No guardé nada."});
             items.push({...movement,category:action.category||movement.category,accountId:null});
           }
+          const modules=new Set(items.map(item=>item.action==="movement.create"?"movements":item.action==="goal.create_with_contribution"?"planning":item.action==="organizer.task.create"?"organizer":"unsupported"));
+          if(modules.size>1) return NextResponse.json({handled:false,needsClarification:true,message:"Por ahora puedo preparar varias acciones juntas cuando pertenecen al mismo módulo. Separá esta solicitud en instrucciones distintas; no preparé ni guardé nada."});
           if(items.length<2) proposal=items[0]||null;
           else proposal={action:"agent.batch.create",items};
         } else {
