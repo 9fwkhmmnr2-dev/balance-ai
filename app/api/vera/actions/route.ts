@@ -246,6 +246,7 @@ export async function POST(request:Request) {
       if(interpretation?.intent==="unclear") return NextResponse.json({handled:false,needsClarification:true,message:interpretation.clarification||"Quiero asegurarme de entenderte. ¿Qué acción querés que prepare? No modifiqué ningún dato."});
       let interpretedMovementBatch: MovementCreate[] | null = null;
       let interpretedMovementCategory: string | null = null;
+      let proposal:Proposal|null=null;
       if(interpretation?.intent==="action") {
         if(interpretation.actions.length>1) {
           if(interpretation.actions.length===2) {
@@ -294,7 +295,6 @@ export async function POST(request:Request) {
           text=normalized;
         }
       }
-      let proposal:Proposal|null=null;
       if(interpretedMovementBatch) proposal={action:"movement.batch.create",movements:interpretedMovementBatch};
       if(body.transactions!==undefined) {
         if(!Array.isArray(body.transactions) || body.transactions.length<1 || body.transactions.length>20) return NextResponse.json({error:"Seleccioná entre 1 y 20 movimientos del documento."},{status:400});
