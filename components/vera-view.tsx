@@ -171,7 +171,6 @@ export default function VeraView() {
   const [period, setPeriod] = useState<Period>("monthly");
   const [sending, setSending] = useState(false);
   const [agentActionBusyIndex, setAgentActionBusyIndex] = useState<number | null>(null);
-  const [plannerFollowupBusyIndex, setPlannerFollowupBusyIndex] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
