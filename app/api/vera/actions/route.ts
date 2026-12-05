@@ -392,7 +392,9 @@ export async function POST(request:Request) {
       }
       if(!proposal && /plan ahorro|lista de compras|canasta/i.test(lower)) return NextResponse.json({handled:false,needsClarification:true,message:"No pude identificar con seguridad el producto o la canasta. Indicame el nombre exacto y la cantidad o el precio que querés cambiar. No modifiqué nada."});
       if(!proposal) {
-        proposal=parseMovement(text);\n        if(proposal?.action==="movement.create" && interpretedMovementCategory) proposal={...proposal,category:interpretedMovementCategory};\n      }
+        proposal=parseMovement(text);
+        if(proposal?.action==="movement.create" && interpretedMovementCategory) proposal={...proposal,category:interpretedMovementCategory};
+      }
       if(proposal?.action==="movement.create" && /\b(efectivo|en efectivo)\b/i.test(lower)) {
         const {data:cashAccounts,error:cashError}=await supabase.from("financial_accounts").select("id,name,type,currency,is_archived").eq("user_id",userId).eq("type","cash").eq("currency",proposal.currency).eq("is_archived",false);
         if(cashError) throw cashError;
