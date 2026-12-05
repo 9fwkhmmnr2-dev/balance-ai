@@ -207,7 +207,7 @@ function parseCanonicalOrganizerTaskCreate(value:string): {title:string;dueDate:
   const title=rest.replace(/\s+/g," ").trim().slice(0,140);
   return title?{title,dueDate,priority}:null;
 }
-function parseCanonicalOrganizerEventUpdate(value:string): {title:string;dueDate?:string;cancelled?:true}|null {
+function parseCanonicalOrganizerEventUpdate(value:string): {title:string;dueDate:string}|{title:string;cancelled:true}|null {
   const normalized=value.trim().replace(/[.!?]+$/,"");
   const cancel=normalized.match(/^cancelar\s+(?:el\s+)?evento\s+(.+)$/i);
   if(cancel) {
@@ -642,7 +642,9 @@ export async function POST(request:Request) {
           if(matches.length>1) return NextResponse.json({handled:false,needsClarification:true,message:"Encontré varios eventos que coinciden con «"+eventUpdate.title+"». Indicame el título completo o la fecha actual para elegir uno. No cambié nada."});
           const event=matches[0];
           if(eventUpdate.dueDate===event.due_date) return NextResponse.json({handled:false,needsClarification:true,message:"Ese evento ya está programado para esa fecha. No hace falta modificarlo."});
-          proposal={action:"organizer.event.update",workspaceId,eventId:event.id,eventTitle:event.title,previousDate:event.due_date,...(eventUpdate.cancelled?{status:"cancelled" as const}:{dueDate:eventUpdate.dueDate})};
+          proposal="cancelled" in eventUpdate
+            ? {action:"organizer.event.update",workspaceId,eventId:event.id,eventTitle:event.title,previousDate:event.due_date,status:"cancelled"}
+            : {action:"organizer.event.update",workspaceId,eventId:event.id,eventTitle:event.title,previousDate:event.due_date,dueDate:eventUpdate.dueDate};
         }
       }
       if(!proposal && /\b(record[aá]me|agend[aá]|program[aá]|anot[aá]me|cre[aá] (?:un )?(?:evento|recordatorio))\b/i.test(lower)) {
