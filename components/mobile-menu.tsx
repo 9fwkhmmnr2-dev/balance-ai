@@ -14,7 +14,7 @@ const navigation: Array<{ label: string; href: string; icon: NavigationIconName 
   { label: "Conversor", href: "/conversor", icon: "exchange" },
   { label: "Plan ahorro", href: "/plan-ahorro", icon: "piggy-bank" },
   { label: "FINANCE WRAPPED", href: "/wrapped", icon: "sparkles" },
-  { label: "Seguimiento", href: "/seguimientos", icon: "chart" },
+  { label: "Notificaciones", href: "/notificaciones", icon: "bell" },
   { label: "VERA IA", href: "/vera", icon: "vera" },
   { label: "Perfil", href: "/perfil", icon: "user" },
   { label: "Configuración", href: "/configuracion", icon: "settings" }
