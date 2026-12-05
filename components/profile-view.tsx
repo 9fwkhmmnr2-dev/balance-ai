@@ -6,7 +6,6 @@ import { supabase } from "../lib/supabase";
 import AccountSetupReminder from "./account-setup-reminder";
 import LogoutButton from "./logout-button";
 import LegalConsentSettings from "./legal-consent-settings";
-import FinanceAlgorithmPanel from "./finance-algorithm-panel";
 import NotificationPreferences from "./notification-preferences";
 
 type Profile = {
@@ -217,7 +216,7 @@ export default function ProfileView() {
     <div>
       <header className="topbar">
         <div>
-          <h1 className="page-title">Perfil y configuración</h1>
+          <h1 className="page-title" style={{ color: "#F5F3EF" }}>Perfil y configuración</h1>
           <p className="page-subtitle">
             Tu información, preferencias y cuenta de FINANCE.TRACK.
           </p>
@@ -352,7 +351,7 @@ export default function ProfileView() {
       </section>
 
       <section className="card" id="configuracion" style={{ marginBottom: 20 }}>
-        <h2 className="section-title">Configuración</h2>
+        <h2 className="section-title" style={{ color: "#F5F3EF" }}>Configuración</h2>
         <p className="card-note">Administrá tu cuenta, preferencias y condiciones de uso desde un solo lugar.</p>
       </section>
       <AccountSetupReminder />
@@ -360,11 +359,6 @@ export default function ProfileView() {
         <h2 className="section-title" style={{ color: "#F5F3EF" }}>Cuenta y sesión</h2>
         <p className="card-note" style={{ marginBottom: 14 }}>Cerrá tu sesión de FINANCE.TRACK desde acá.</p>
         <LogoutButton />
-      </section>
-      <section className="card" style={{ marginBottom: 20 }}>
-        <h2 className="section-title" style={{ color: "#F5F3EF" }}>FINANCE: ALGORITHM</h2>
-        <p className="card-note" style={{ marginBottom: 14 }}>Sistema transversal de señales y coordinación de experiencias de FINANCE.TRACK.</p>
-        <FinanceAlgorithmPanel />
       </section>
       <section className="card" style={{ marginBottom: 20 }}>
         <h2 className="section-title" style={{ color: "#F5F3EF" }}>Notificaciones y comunicación</h2>

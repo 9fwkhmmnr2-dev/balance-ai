@@ -22,7 +22,6 @@ const modules: Array<{ key: keyof Modules; label: string; description: string }>
   { key: "savings", label: "Plan ahorro", description: "Precios, canastas y oportunidades." },
   { key: "operations", label: "Operaciones", description: "Acciones y planes que requieren atención." },
   { key: "organizer", label: "Organizador", description: "Agenda, compromisos y actividad de trabajo." },
-  { key: "algorithm", label: "FINANCE: ALGORITMO", description: "Patrones y alertas detectadas." },
   { key: "system", label: "Cuenta y sistema", description: "Seguridad y avisos importantes del servicio." },
 ];
 const card: CSSProperties = { background: "#111115", border: "1px solid #303038", borderRadius: 14, padding: 16, color: "#f3f0e9" };
@@ -128,7 +127,7 @@ export default function NotificationPreferences() {
     </div>
 
     <div style={card}>
-      <h3 style={{ margin: "0 0 5px", fontSize: 16 }}>Qué módulos pueden avisarte</h3>
+      <h3 style={{ margin: "0 0 5px", fontSize: 16 }}>Qué áreas pueden avisarte</h3>
       <p style={{ margin: "0 0 10px", color: "#aaa7b0", fontSize: 13 }}>Podés activar o silenciar cada origen sin afectar los datos del módulo.</p>
       <div style={{ display: "grid", gap: 2 }}>
         {modules.map(item => <label key={item.key} style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "center", padding: "10px 0", borderBottom: "1px solid #292930" }}>
