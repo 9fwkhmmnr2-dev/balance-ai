@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 type MovementCreate = { action: "movement.create"; description: string; type: "income" | "expense"; amount: number; currency: string; category: string; date: string; accountId: string | null };
 type MovementBatchCreate = { action: "movement.batch.create"; movements: MovementCreate[] };
-type AgentBatchCreate = { action: "agent.batch.create"; items: Array<MovementCreate | GoalCreateWithContribution | OrganizerTaskCreate> };
+type AgentBatchCreate = { action: "agent.batch.create"; items: Array<MovementCreate | GoalCreateWithContribution | OrganizerTaskCreate | OrganizerTaskUpdate> };
 type GoalCreate = { action: "goal.create"; title: string; targetAmount: number; currency: string; targetDate: string | null };
 type GoalContribution = { action: "goal.contribution"; goalId: string; goalTitle: string; amount: number; currency: string; date: string; note: string };
 type GoalCreateWithContribution = { action: "goal.create_with_contribution"; title: string; targetAmount: number; currency: string; targetDate: string | null; contributionAmount: number; contributionCurrency: string; contributionDate: string };
@@ -178,6 +178,20 @@ function parseDirectGoalAndContribution(text:string): VeraIntentInterpretation |
     clarification:null
   };
 }
+function parseCanonicalOrganizerTaskUpdate(value:string): {title:string;status?:"pending"|"in_progress"|"completed"|"cancelled";dueDate?:string|null;priority?:"low"|"normal"|"high"}|null {
+  const normalized=value.trim().replace(/[.!?]+$/,"");
+  if(!/^actualizar\\s+tarea\\s+/i.test(normalized)) return null;
+  let rest=normalized.replace(/^actualizar\\s+tarea\\s+/i,"").trim();
+  const result:{title:string;status?:"pending"|"in_progress"|"completed"|"cancelled";dueDate?:string|null;priority?:"low"|"normal"|"high"}={title:""};
+  const date=rest.match(/\\b(20\\d{2}-\\d{2}-\\d{2})\\b/);
+  if(date){if(!validDate(date[1])) return null;result.dueDate=date[1];rest=rest.replace(date[0]," ");}
+  const status=rest.match(/\\b(?:estado\\s+)?(pendiente|en curso|completada?|terminada?|finalizada?|cancelada?)\\b/i);
+  if(status){const v=status[1].toLocaleLowerCase("es");result.status=v==="pendiente"?"pending":v==="en curso"?"in_progress":/cancel/.test(v)?"cancelled":"completed";rest=rest.replace(status[0]," ");}
+  const priority=rest.match(/\\bprioridad\\s+(alta|normal|media|baja)\\b/i);
+  if(priority){const v=priority[1].toLocaleLowerCase("es");result.priority=v==="alta"?"high":v==="baja"?"low":"normal";rest=rest.replace(priority[0]," ");}
+  result.title=rest.replace(/\\s+/g," ").replace(/^[,;: -]+|[,;: -]+$/g,"").trim();
+  return result.title.length>0 && (result.status!==undefined||result.dueDate!==undefined||result.priority!==undefined)?result:null;
+}
 function parseCanonicalOrganizerTaskCreate(value:string): {title:string;dueDate:string|null;priority:"low"|"normal"|"high"}|null {
   const normalized=value.trim().replace(/[.!?]+$/,"");
   if(!/^crear\s+tarea\s+para\s+/i.test(normalized)) return null;
@@ -211,6 +225,7 @@ function verifyToken(token: string, userId: string): Proposal | null {
        if(item?.action==="movement.create") return typeof item.description==="string" && item.description.length>0 && item.description.length<=120 && ["income","expense"].includes(item.type) && Number.isFinite(item.amount) && item.amount>0 && ["ARS","USD","EUR"].includes(item.currency) && validDate(item.date) && typeof item.category==="string" && item.category.length>0 && item.accountId===null;
        if(item?.action==="goal.create_with_contribution") return typeof item.title==="string" && item.title.trim().length>0 && item.title.length<=80 && Number.isFinite(item.targetAmount) && item.targetAmount>0 && Number.isFinite(item.contributionAmount) && item.contributionAmount>0 && ["ARS","USD","EUR"].includes(item.currency) && item.currency===item.contributionCurrency && (item.targetDate===null || validDate(item.targetDate)) && validDate(item.contributionDate);
        if(item?.action==="organizer.task.create") return /^[0-9a-f-]{36}$/i.test(item.workspaceId) && typeof item.title==="string" && item.title.trim().length>0 && item.title.length<=140 && (item.description===null || (typeof item.description==="string" && item.description.length<=1000)) && (item.dueDate===null || validDate(item.dueDate)) && ["low","normal","high"].includes(item.priority);
+       if(item?.action==="organizer.task.update") return /^[0-9a-f-]{36}$/i.test(item.workspaceId) && /^[0-9a-f-]{36}$/i.test(item.taskId) && typeof item.taskTitle==="string" && item.taskTitle.length>0 && (item.status===undefined || ["pending","in_progress","completed","cancelled"].includes(item.status)) && (item.dueDate===undefined || item.dueDate===null || validDate(item.dueDate)) && (item.priority===undefined || ["low","normal","high"].includes(item.priority)) && (item.status!==undefined || item.dueDate!==undefined || item.priority!==undefined);
        return false;
      }) ? p : null;
      if(p.action==="movement.batch.create") return Array.isArray(p.movements) && p.movements.length>=2 && p.movements.length<=20 && p.movements.every(m=>m && m.action==="movement.create" && m.amount>0 && ["ARS","USD","EUR"].includes(m.currency) && validDate(m.date) && !!m.description && m.description.length<=120 && ["income","expense"].includes(m.type) && !!m.category && m.accountId===null) ? p : null;
@@ -270,7 +285,7 @@ function describeProposal(proposal: Proposal): { label: string; fields: Array<{ 
     });
     return {label:`Preparar ${proposal.items.length} acciones coordinadas`,fields};
   }
-  const label=proposal.action==="movement.batch.create"?`Registrar ${proposal.movements.length} movimientos`:proposal.action==="organizer.task.create"?"Crear tarea en Organizador":proposal.action==="organizer.task.update"?"Actualizar tarea en Organizador":proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create_with_contribution"?"Crear objetivo y registrar aporte inicial":proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":proposal.action==="plan.list.add"?"Agregar producto a Plan ahorro":proposal.action==="plan.list.remove"?"Quitar producto de Plan ahorro":proposal.action==="plan.list.update"?"Actualizar producto de Plan ahorro":proposal.action==="plan.basket.create"?"Guardar simulación de canasta":proposal.action==="plan.basket.update"?"Actualizar canasta guardada":"Crear evento en Organizador";
+  const label=proposal.action==="movement.batch.create"?`Registrar ${proposal.movements.length} movimientos`:proposal.action==="agent.batch.create"&&proposal.items.every(item=>item.action==="organizer.task.update")?`Actualizar ${proposal.items.length} tareas del Organizador`:proposal.action==="organizer.task.create"?"Crear tarea en Organizador":proposal.action==="organizer.task.update"?"Actualizar tarea en Organizador":proposal.action==="movement.create"?(proposal.type==="income"?"Registrar ingreso":"Registrar gasto"):proposal.action==="goal.create_with_contribution"?"Crear objetivo y registrar aporte inicial":proposal.action==="goal.create"?"Crear objetivo":proposal.action==="goal.contribution"?"Registrar aporte a objetivo":proposal.action==="document.movements.import"?"Importar movimientos del documento":proposal.action==="plan.list.add"?"Agregar producto a Plan ahorro":proposal.action==="plan.list.remove"?"Quitar producto de Plan ahorro":proposal.action==="plan.list.update"?"Actualizar producto de Plan ahorro":proposal.action==="plan.basket.create"?"Guardar simulación de canasta":proposal.action==="plan.basket.update"?"Actualizar canasta guardada":"Crear evento en Organizador";
   let fields: Array<{label:string;value:string}>;
   switch(proposal.action) {
     case "movement.batch.create":
@@ -278,6 +293,9 @@ function describeProposal(proposal: Proposal): { label: string; fields: Array<{ 
       break;
     case "organizer.task.create":
       fields=[{label:"Tarea",value:proposal.title},{label:"Fecha límite",value:proposal.dueDate||"Sin fecha"},{label:"Prioridad",value:proposal.priority==="high"?"Alta":proposal.priority==="low"?"Baja":"Normal"},{label:"Espacio",value:"Organizador"}];
+      break;
+    case "organizer.task.update":
+      fields=[{label:"Tarea",value:proposal.taskTitle},{label:"Estado",value:proposal.status==="completed"?"Completada":proposal.status==="in_progress"?"En curso":proposal.status==="pending"?"Pendiente":proposal.status==="cancelled"?"Cancelada":"Sin cambios"},{label:"Fecha límite",value:proposal.dueDate===undefined?"Sin cambios":proposal.dueDate||"Sin fecha"},{label:"Prioridad",value:proposal.priority===undefined?"Sin cambios":proposal.priority==="high"?"Alta":proposal.priority==="low"?"Baja":"Normal"}];
       break;
     case "organizer.task.update":
       fields=[{label:"Tarea",value:proposal.taskTitle},{label:"Cambio",value:proposal.status==="completed"?"Marcar como completada":proposal.status==="in_progress"?"Cambiar estado: En curso":proposal.status==="pending"?"Cambiar estado: Pendiente":proposal.status==="cancelled"?"Cancelar tarea":proposal.priority!==undefined?"Cambiar prioridad: "+(proposal.priority==="high"?"Alta":proposal.priority==="low"?"Baja":"Normal"):proposal.dueDate!==undefined?"Nueva fecha: "+(proposal.dueDate||"Sin fecha"):proposal.title?"Nuevo título: "+proposal.title:"Actualizar tarea"}];
@@ -354,6 +372,18 @@ export async function POST(request:Request) {
               continue;
             }
             const normalized=action.canonicalInstruction;
+            const taskUpdate=parseCanonicalOrganizerTaskUpdate(normalized);
+            if(taskUpdate) {
+              const workspaceId=await activeOrganizerWorkspace(supabase,userId);
+              const {data:availableTasks,error:taskLookupError}=await supabase.from("finance_organizer_tasks").select("id,title").eq("workspace_id",workspaceId).eq("user_id",userId).limit(100);
+              if(taskLookupError) throw taskLookupError;
+              const normalizeTitle=(value:string)=>value.toLocaleLowerCase("es").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/\\b(de|del|la|las|el|los|una|un|para)\\b/g," ").replace(/[^a-z0-9]+/g," ").replace(/\\s+/g," ").trim();
+              const target=normalizeTitle(taskUpdate.title);
+              const matches=(availableTasks??[]).filter(task=>normalizeTitle(task.title)===target);
+              if(matches.length!==1) return NextResponse.json({handled:false,needsClarification:true,message:matches.length?"Encontré más de una tarea con ese nombre. Indicame el título completo. No preparé nada.":"No encontré la tarea «"+taskUpdate.title+"» en el espacio activo. No preparé nada."});
+              items.push({action:"organizer.task.update",workspaceId,taskId:matches[0].id,taskTitle:matches[0].title,...(taskUpdate.status!==undefined?{status:taskUpdate.status}:{}),...(taskUpdate.dueDate!==undefined?{dueDate:taskUpdate.dueDate}:{}),...(taskUpdate.priority!==undefined?{priority:taskUpdate.priority}:{})});
+              continue;
+            }
             const task=parseCanonicalOrganizerTaskCreate(normalized);
             if(task) {
               const workspaceId=await activeOrganizerWorkspace(supabase,userId);
@@ -369,7 +399,7 @@ export async function POST(request:Request) {
             if((sourceIncome&&movement.type!=="income")||(sourceExpense&&movement.type!=="expense")||(!sourceIncome&&!sourceExpense)) return NextResponse.json({handled:false,needsClarification:true,message:"Necesito confirmar si cada movimiento es ingreso o gasto para no invertirlos. No guardé nada."});
             items.push({...movement,category:action.category||movement.category,accountId:null});
           }
-          const modules=new Set(items.map(item=>item.action==="movement.create"?"movements":item.action==="goal.create_with_contribution"?"planning":item.action==="organizer.task.create"?"organizer":"unsupported"));
+          const modules=new Set(items.map(item=>item.action==="movement.create"?"movements":item.action==="goal.create_with_contribution"?"planning":(item.action==="organizer.task.create"||item.action==="organizer.task.update")?"organizer":"unsupported"));
           if(modules.size>1) return NextResponse.json({handled:false,needsClarification:true,message:"Por ahora puedo preparar varias acciones juntas cuando pertenecen al mismo módulo. Separá esta solicitud en instrucciones distintas; no preparé ni guardé nada."});
           if(items.length<2) proposal=items[0]||null;
           else proposal={action:"agent.batch.create",items};
