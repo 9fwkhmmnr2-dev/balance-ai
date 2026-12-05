@@ -530,8 +530,11 @@ export async function POST(request:Request) {
         const {data:contribution,error:contributionError}=await supabase.from("financial_goal_movements").insert({goal_id:goal.id,user_id:userId,type:"income",amount:p.contributionAmount,currency:p.contributionCurrency,goal_amount:p.contributionAmount,exchange_rate:1,rate_source:"same_currency",rate_at:now,category:"Aporte",description:"Aporte inicial registrado por VERA Agent",movement_date:p.contributionDate,status:"posted",source:"manual",verification_status:"not_required"}).select("id").single();
         if(contributionError) {
           const {error:rollbackError}=await supabase.from("financial_goals").delete().eq("id",goal.id).eq("user_id",userId);
-          if(rollbackError) console.error("[VERA_AGENT_GOAL_ROLLBACK]",{code:rollbackError.code??null,message:rollbackError.message??"Unknown error"});
-          throw contributionError;
+          if(rollbackError) {
+            console.error("[VERA_AGENT_GOAL_ROLLBACK]",{code:rollbackError.code??null,message:rollbackError.message??"Unknown error"});
+            return NextResponse.json({error:"El aporte no se pudo registrar y el objetivo quedó creado. Revisá Planificación antes de volver a intentarlo."},{status:500});
+          }
+          return NextResponse.json({error:"No se pudo registrar el aporte. El objetivo se revirtió y no quedó guardado."},{status:500});
         }
         return NextResponse.json({success:true,action:p.action,entityId:goal.id,contributionId:contribution.id,entity:goal},{status:201});
       }
