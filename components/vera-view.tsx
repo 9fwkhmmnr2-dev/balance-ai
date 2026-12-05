@@ -555,7 +555,7 @@ export default function VeraView() {
         if (actionPayload.handled && actionPayload.proposal && actionPayload.proposalToken) {
           const completedMessages = [...nextMessages, {
             role: "model" as const,
-            content: "Preparé esta operación para que la revises. No se guardó nada todavía.",
+            content: actionPayload.proposal.action === "agent.batch.create" ? "Preparé estas acciones para que las revises juntas. No se guardó nada todavía." : "Preparé esta operación para que la revises. No se guardó nada todavía.",
             agentProposal: { ...actionPayload.proposal, proposalToken: actionPayload.proposalToken },
             agentProposalState: "pending" as const,
           }];
@@ -612,7 +612,7 @@ export default function VeraView() {
       const payload = await response.json() as { success?: boolean; error?: string; entityId?: string; action?: string };
       if (!response.ok || !payload.success || !payload.entityId) throw new Error(payload.error || "No se pudo verificar la operación guardada.");
       const completedMessages = messages.map((item, itemIndex) => itemIndex === index
-        ? { ...item, agentProposalState: "done" as const, content: "Operación guardada y verificada correctamente." }
+        ? { ...item, agentProposalState: "done" as const, content: proposal.action === "agent.batch.create" ? "Conjunto de acciones guardado y verificado correctamente." : "Operación guardada y verificada correctamente." }
         : item);
       setMessages(completedMessages);
       await saveConversation(completedMessages, conversationId);
@@ -1028,7 +1028,7 @@ export default function VeraView() {
                   <div className="vera-agent-proposal-kicker">AGENT · REVISIÓN ANTES DE GUARDAR</div>
                   <strong>{message.agentProposal.label}</strong>
                   <dl>{message.agentProposal.fields.map((field) => <div key={field.label}><dt>{field.label}</dt><dd>{field.value}</dd></div>)}</dl>
-                  {message.agentProposalState === "done" ? <p className="vera-agent-proposal-success">Operación guardada y verificada correctamente.</p>
+                  {message.agentProposalState === "done" ? <p className="vera-agent-proposal-success">{message.agentProposal.action === "agent.batch.create" ? "Conjunto de acciones guardado y verificado correctamente." : "Operación guardada y verificada correctamente."}</p>
                     : message.agentProposalState === "cancelled" ? <p className="vera-agent-proposal-note">Operación cancelada. No se guardó.</p>
                     : <div className="vera-agent-proposal-actions">
                       <button type="button" disabled={agentActionBusyIndex === index} onClick={() => void approveAgentProposal(index)}>{agentActionBusyIndex === index ? "Guardando…" : "Aprobar y guardar"}</button>
