@@ -3,6 +3,10 @@
     {
       "path": "/api/cron/financial-goals",
       "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/cron/organizer-tasks",
+      "schedule": "0 * * * *"
     }
   ]
 }
