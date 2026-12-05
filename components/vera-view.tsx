@@ -287,7 +287,7 @@ export default function VeraView() {
         (compact.baskets as unknown[]).pop();
         contextText = JSON.stringify(compact);
       }
-      const prompt = "VERA GOLD: analizá mi Plan ahorro con estos datos reales. Evaluá presupuesto, cantidades, precios y canastas; identificá oportunidades, riesgos y datos faltantes. Prepará recomendaciones priorizadas y un seguimiento sugerido. Diferenciá precios estimados de manuales y ahorro potencial de confirmado. No inventes datos ni modifiques nada.\n\nCONTEXTO TEMPORAL:\n" + contextText;
+      const prompt = "VERA GOLD: analizá mi Plan ahorro con estos datos reales. Evaluá presupuesto, cantidades, precios y canastas; identificá oportunidades, riesgos y datos faltantes. Prepará recomendaciones priorizadas y próximos pasos sugeridos. Diferenciá precios estimados de manuales y ahorro potencial de confirmado. No inventes datos ni modifiques nada.\n\nCONTEXTO TEMPORAL:\n" + contextText;
       setDraft(prompt.slice(0, 3000));
     } catch {
       sessionStorage.removeItem("finance-track:vera:initial-context");
@@ -567,7 +567,7 @@ export default function VeraView() {
         if (actionPayload.intent !== "query") {
           const unsupportedMessages = [...nextMessages, {
             role: "model" as const,
-            content: actionPayload.reply || actionPayload.message || "Todavía no pude identificar una operación compatible. Podés pedirme que registre movimientos, gestione objetivos, organice eventos o administre tu lista de Plan ahorro. No se modificó ningún dato.",
+            content: actionPayload.reply || actionPayload.message || "Todavía no pude identificar una operación compatible. Podés pedirme que registre movimientos, gestione objetivos, cree o actualice tareas del Organizador y administre Plan ahorro. No se modificó ningún dato.",
           }];
           setMessages(unsupportedMessages);
           await saveConversation(unsupportedMessages, conversationId);
