@@ -6,6 +6,7 @@ import MobileMenu from "./mobile-menu";
 import FinancePlusContextPromo from "./finance-plus-context-promo";
 import VeraIsotype from "./vera-isotype";
 import FinanceTrackLoader from "./finance-track-loader";
+import DashboardWorkspaceSummary from "./dashboard-workspace-summary";
 
 type Movement = {
   id: string;
@@ -322,6 +323,8 @@ export default function DashboardStats() {
       </section>
 
 
+
+      <DashboardWorkspaceSummary />
 
       <section className={`vera-insight-card vera-insight-compact vera-membership-card ${isPlus ? "is-plus" : "is-free"}`}>
         <VeraIsotype className="vera-card-isotype" />
