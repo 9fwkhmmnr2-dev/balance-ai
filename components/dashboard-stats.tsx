@@ -7,6 +7,7 @@ import FinancePlusContextPromo from "./finance-plus-context-promo";
 import VeraIsotype from "./vera-isotype";
 import FinanceTrackLoader from "./finance-track-loader";
 import DashboardWorkspaceSummary from "./dashboard-workspace-summary";
+import SmartHomeWidgets from "./smart-home-widgets";
 
 type Movement = {
   id: string;
@@ -240,178 +241,18 @@ export default function DashboardStats() {
   if (error) return <section className="card"><p>{error}</p><button className="text-button" onClick={() => { setLoading(true); void loadData(); }}>Reintentar</button></section>;
 
   return (
-    <div className="dashboard-overview">
-      <header className="dashboard-identity-compact" aria-label="FINANCETRACK">
-        <MobileMenu />
-        <div className="dashboard-identity-brand">FINANCE<span>.</span>TRACK</div>
-        <p>Entendé qué está pasando con tu dinero.</p>
-      </header>
-
-      <section className="dashboard-accounts-section dashboard-accounts-top">
-        <div className="section-heading">
-          <div><p className="eyebrow">PATRIMONIO POR CUENTAS</p><h3>Tu dinero disponible</h3></div>
-          
-        </div>
-        {allActiveAccounts.length === 0 ? <p className="empty-state">Todavía no tenés cuentas activas. Podés agregarlas desde Mis cuentas.</p> : (
-          <div className="dashboard-account-grid">
-            {allActiveAccounts.map((account) => (
-              <article className="dashboard-account-card" key={account.id}>
-                <span>{account.name}</span>
-                <strong>{money(accountBalances[account.id] ?? Number(account.initial_balance), account.currency)}</strong>
-                <small>{account.currency}</small>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="dashboard-balance-card dashboard-balance-compact">
-        <div className="dashboard-balance-heading">
-          <div>
-            <p className="eyebrow">RESUMEN PERSONAL</p>
-            <h2>Tu dinero, en perspectiva.</h2>
-          </div>
-          <label className="currency-picker">Moneda de análisis<select value={currency} onChange={(event) => setCurrency(event.target.value)}>{currencies.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
-
-        </div>
-        <div className="dashboard-balance-controls">
-          <span>Período</span>
-          <div className="dashboard-period-switch" role="group" aria-label="Filtrar dashboard por período">
-            {([[ "daily", "Diario" ], [ "weekly", "Semanal" ], [ "monthly", "Mensual" ], [ "yearly", "Anual" ]] as const).map(([value, label]) => (
-              <button key={value} type="button" className={period === value ? "active" : ""} aria-pressed={period === value} onClick={() => setPeriod(value)}>{label}</button>
-            ))}
-          </div>
-        </div>
-        <div className="dashboard-balance-main">
-          <div>
-            <p className="balance-kicker">BALANCE NETO REGISTRADO · {period === "daily" ? "HOY" : period === "weekly" ? "ESTA SEMANA" : period === "monthly" ? "ESTE MES" : "ESTE AÑO"}</p>
-            <h1>{money(periodNet, currency)}</h1>
-            <p className="balance-caption">{periodNet > 0 ? "Registraste más ingresos que gastos en este período." : periodNet < 0 ? "Tus gastos registrados superan tus ingresos en este período." : "Tus ingresos y gastos registrados están equilibrados en este período."}</p>
-          </div>
-          <div className="balance-period"><span>Balance acumulado</span><strong>{money(allTimeNet, currency)}</strong><small>Desde tus primeros movimientos</small></div>
-        </div>
-      </section>
-
-      <section className="stats-grid dashboard-stat-cards">
-        <article className="card stat-card income-stat-card"><p className="card-label">Ingresos {periodLabel}</p><h3 className="card-value">{money(income, currency)}</h3></article>
-        <article className="card stat-card expense-stat-card"><p className="card-label">Gastos {periodLabel}</p><h3 className="card-value">{money(expenses, currency)}</h3></article>
-        <article className="card stat-card movements-stat-card"><p className="card-label">Movimientos {periodLabel}</p><h3 className="card-value">{periodMovements.length}</h3></article>
-      </section>
-
-
-      <section className="card dashboard-chart-card">
-        <div className="section-heading"><div><p className="eyebrow">COMPARACIÓN</p><h3>Ingresos vs. gastos</h3></div></div>
-        <div className="dashboard-comparison">
-      <div className="dashboard-comparison-row"><div><span>Ingresos</span><strong>{money(income, currency)}</strong></div><div className="dashboard-progress-track"><span className="comparison-income-fill" style={{ width: (income / comparisonMax * 100) + "%" }} /></div></div>
-      <div className="dashboard-comparison-row"><div><span>Gastos</span><strong>{money(expenses, currency)}</strong></div><div className="dashboard-progress-track"><span className="comparison-expense-fill" style={{ width: (expenses / comparisonMax * 100) + "%" }} /></div></div>
-      <div className="dashboard-comparison-result"><span>Resultado del período</span><strong className={periodNet >= 0 ? "amount-income" : "amount-expense"}>{periodNet > 0 ? "+" : periodNet < 0 ? "−" : ""}{money(Math.abs(periodNet), currency)}</strong></div>
-        </div>
-      </section>
-
-      <section className="card dashboard-recent-top">
-        <div className="section-heading">
-          <div><p className="eyebrow">ACTIVIDAD RECIENTE</p><h3>Últimos movimientos</h3></div>
-          <span className="dashboard-section-note">Últimos 5 registros · {currency}</span>
-        </div>
-        {recent.length === 0 ? <p className="empty-state">Todavía no tenés movimientos registrados en {currency}.</p> : recent.map((item) => (
-          <div className="recent-movement" key={item.id}>
-            <span className={`movement-dot ${item.type === "income" ? "dot-income" : "dot-expense"}`} />
-            <div className="recent-description"><strong>{item.description || item.category || "Movimiento"}</strong><small>{item.category || "Sin categoría"} · {shortDate(item.movement_date)}</small></div>
-            <b className={item.type === "income" ? "amount-income" : "amount-expense"}>{item.type === "income" ? "+" : "−"}{money(Number(item.amount), currency)}</b>
-          </div>
-        ))}
-      </section>
-
-
-
-      <DashboardWorkspaceSummary />
-
-      <section className={`vera-insight-card vera-insight-compact vera-membership-card ${isPlus ? "is-plus" : "is-free"}`}>
-        <VeraIsotype className="vera-card-isotype" />
-        <div className="vera-insight-top">
-          <div><p className="eyebrow">VERA · LECTURA RÁPIDA</p><h3>{periodMovements.length === 0 ? "Todavía no hay datos para este período." : periodNet > 0 ? "Tu balance está en positivo." : periodNet < 0 ? "Tus gastos superan tus ingresos." : "Tu balance está equilibrado."}</h3></div>
-          <span className="insight-status">Básico</span>
-        </div>
-        <p>{periodMovements.length === 0 ? "Cuando registres ingresos y gastos, voy a poder mostrarte una lectura basada en tus movimientos." : periodNet > 0 ? "En " + periodLabel + " registraste " + money(periodNet, currency) + " más en ingresos que en gastos." : periodNet < 0 ? "La diferencia entre ingresos y gastos " + periodLabel + " es de " + money(Math.abs(periodNet), currency) + "." : "Tus ingresos y gastos registrados " + periodLabel + " tienen el mismo total."}</p>
-      </section>
-
-      <section className={`card dashboard-financial-status vera-membership-card ${isPlus ? "is-plus" : "is-free"}`}>
-        <VeraIsotype className="vera-card-isotype" />
-        <div className="section-heading"><div><p className="eyebrow">VERA · DIAGNÓSTICO INTEGRAL</p><h3>Salud financiera</h3></div><span className="dashboard-status-tag">Últimos 3 meses · {currency}</span></div>
-        {healthHasEnoughData ? <>
-          <div className="health-score-heading"><strong>{healthGrade}</strong><span>{healthScore}/100</span></div>
-          <div className="health-score-track"><span style={{width: `${healthScore}%`}} /></div>
-          <p>Tu margen neto del período es {healthMargin!.toLocaleString("es-AR",{maximumFractionDigits:1})}%. La calificación combina margen, proporción de gastos, liquidez registrada y continuidad de los movimientos.</p>
-          <div className="dashboard-financial-status-grid">
-            <div><span>Calificación integral</span><strong>{healthGrade}</strong></div>
-            <div><span>Resultado / ingresos</span><strong>{healthMargin!.toLocaleString("es-AR",{maximumFractionDigits:1})}%</strong></div>
-            <div><span>Gastos / ingresos</span><strong>{healthExpenseRatio!.toLocaleString("es-AR",{maximumFractionDigits:1})}%</strong></div>
-            <div><span>Liquidez estimada</span><strong>{liquidityMonths === null ? "Sin base" : `${liquidityMonths.toLocaleString("es-AR",{maximumFractionDigits:1})} meses`}</strong></div>
-          </div>
-          <div className="health-trend-label"><span>Evolución del flujo</span><strong>{growthLabel}</strong></div>
-        </> : <p>Para calificar tu salud financiera necesitamos movimientos de al menos dos meses distintos, ingresos y gastos registrados, y una cuenta activa en {currency}. Por ahora no asignamos una nota para evitar conclusiones incompletas.</p>}
-        <small>Calificación orientativa, no asesoramiento financiero. Se calcula solo con registros de esta moneda y no incluye deudas, activos externos ni compromisos que todavía no estén cargados. Excelente: 90–100; Saludable: 75–89; Estable: 60–74; Ajustada: 40–59; Crítica: 0–39.</small>
-      </section>
-
-      <section className="dashboard-charts-section">
-        <div className="dashboard-charts-heading"><div><p className="eyebrow">ANÁLISIS FINANCIERO</p><h2>Tus números, en perspectiva</h2></div><span>{period === "daily" ? "Hoy" : period === "weekly" ? "Últimos 7 días" : period === "monthly" ? "Mes actual" : "Año actual"} · {currency}</span></div>
-
-        <div className="dashboard-charts-grid">
-          <section className="card dashboard-chart-card">
-            <div className="section-heading"><div><p className="eyebrow">GASTOS</p><h3>Por categoría</h3></div></div>
-            {categoryData.length === 0 ? <p className="empty-state">No hay gastos registrados para este período.</p> : <div className="dashboard-category-list">
-              {categoryData.map((item, index) => <div className="dashboard-category-row" key={item.name}>
-                <div className="dashboard-category-meta"><span><i className={`category-dot category-dot-${index % 5}`} />{item.name}</span><strong>{money(item.amount, currency)}</strong></div>
-                <div className="dashboard-progress-track"><span className={`category-fill category-fill-${index % 5}`} style={{ width: (item.amount / maxCategory * 100) + "%" }} /></div>
-                <small>{expenses > 0 ? Math.round(item.amount / expenses * 100) : 0}% de los gastos del período</small>
-              </div>)}
-            </div>}
-          </section>
-
-          <section className="card dashboard-chart-card">
-            <div className="section-heading"><div><p className="eyebrow">PATRIMONIO</p><h3>Distribución por cuenta</h3></div></div>
-            {activeAccounts.length === 0 ? <p className="empty-state">Agregá una cuenta para ver la distribución.</p> : <div className="dashboard-account-distribution">
-              {activeAccounts.map((account, index) => {
-                const balance = accountBalances[account.id] ?? 0;
-                const share = accountPositiveTotal > 0 ? Math.max(0, balance) / accountPositiveTotal * 100 : 0;
-                return <div className="dashboard-distribution-row" key={account.id}>
-                  <div className="dashboard-category-meta"><span><i className={`category-dot category-dot-${index % 5}`} />{account.name}</span><strong>{money(balance, currency)}</strong></div>
-                  <div className="dashboard-progress-track"><span className={`category-fill category-fill-${index % 5}`} style={{ width: share + "%" }} /></div>
-                  <small>{share.toFixed(1)}% del saldo positivo en tus cuentas</small>
-                </div>;
-              })}
-            </div>}
-          </section>
-
-          <section className="card dashboard-chart-card">
-            <div className="section-heading"><div><p className="eyebrow">EVOLUCIÓN</p><h3>Balance a lo largo del tiempo</h3></div></div>
-            {periodMovements.filter((item) => item.account_id && activeAccountIds.has(item.account_id)).length === 0
-              ? <p className="empty-state">Cuando registres movimientos asociados a tus cuentas, vas a ver cómo evoluciona tu saldo.</p>
-              : <div className="dashboard-evolution-chart">
-                <div className="dashboard-evolution-value">{money(evolutionValues[evolutionValues.length - 1], currency)}</div>
-                <svg viewBox="0 0 300 100" role="img" aria-label="Evolución del saldo de tus cuentas durante el período">
-                  <line x1="8" y1="88" x2="292" y2="88" className="evolution-axis" />
-                  <polyline points={evolutionPoints} className="evolution-line" />
-                  {evolutionValues.map((value, index) => <circle key={index} cx={8 + (index / Math.max(1, evolutionValues.length - 1)) * 284} cy={88 - ((value - evolutionMin) / evolutionRange) * 72} r="2.8" className="evolution-point"><title>{money(value, currency)}</title></circle>)}
-                </svg>
-                <div className="dashboard-evolution-labels"><span>{period === "daily" ? "Inicio del día" : "Inicio del período"}</span><span>{period === "daily" ? "Hoy" : "Actual"}</span></div>
-                <small>Saldo estimado de las cuentas activas; las transferencias entre ellas no alteran el total.</small>
-              </div>}
-          </section>
-
-
-          <section className="card dashboard-chart-card dashboard-timeline-card">
-            <div className="section-heading"><div><p className="eyebrow">TENDENCIA</p><h3>Ingresos y gastos en el tiempo</h3></div><span className="chart-legend"><i className="legend-income" /> Ingresos <i className="legend-expense" /> Gastos</span></div>
-            {periodMovements.length === 0 ? <p className="empty-state">No hay movimientos registrados {periodLabel}.</p> : <div className={`period-chart period-chart-${period}`}>{chartData.map((bucket) => <div className="period-column" key={bucket.key}><div className="period-bars"><span className="weekly-bar income-bar" style={{ height: Math.max(bucket.income / maxBucket * 100, bucket.income > 0 ? 5 : 0) + "%" }} title={"Ingresos: " + money(bucket.income, currency)} /><span className="weekly-bar expense-bar" style={{ height: Math.max(bucket.expenses / maxBucket * 100, bucket.expenses > 0 ? 5 : 0) + "%" }} title={"Gastos: " + money(bucket.expenses, currency)} /></div><span>{bucket.label}</span></div>)}</div>}
-          </section>
-        </div>
-      </section>
-
-      {((period === "monthly" || period === "yearly") && periodMovements.length >= 6 && categoryData.length >= 2) && (
-        <FinancePlusContextPromo plan={isPlus ? "plus" : "free"} />
-      )}
-
-      <p className="dashboard-disclaimer">Los importes se muestran por moneda y se basan únicamente en tus movimientos registrados. Las transferencias entre tus cuentas no se cuentan como ingresos ni gastos.</p>
-    </div>
+    <SmartHomeWidgets
+      currency={currency}
+      periodLabel={periodLabel}
+      periodNet={periodNet}
+      income={income}
+      expenses={expenses}
+      accountTotal={accountTotal}
+      accounts={allActiveAccounts.map((account) => ({ id: account.id, name: account.name, currency: account.currency, balance: accountBalances[account.id] ?? Number(account.initial_balance) }))}
+      recent={recent.map((item) => ({ id: item.id, description: item.description || item.category || "Movimiento", category: item.category || "Sin categoría", date: shortDate(item.movement_date), type: item.type, amount: Number(item.amount) }))}
+      veraTitle={periodMovements.length === 0 ? "Todavía no hay datos para este período." : periodNet > 0 ? "Tu balance está en positivo." : periodNet < 0 ? "Tus gastos superan tus ingresos." : "Tu balance está equilibrado."}
+      veraDescription={periodMovements.length === 0 ? "Cuando registres ingresos y gastos, vas a tener una lectura basada en tus movimientos." : periodNet > 0 ? "En " + periodLabel + " registraste " + money(periodNet, currency) + " más en ingresos que en gastos." : periodNet < 0 ? "La diferencia entre ingresos y gastos " + periodLabel + " es de " + money(Math.abs(periodNet), currency) + "." : "Tus ingresos y gastos registrados " + periodLabel + " tienen el mismo total."}
+      onRefresh={() => { setLoading(true); void loadData(); }}
+    />
   );
 }
