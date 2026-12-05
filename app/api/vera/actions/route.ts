@@ -257,7 +257,11 @@ export async function POST(request:Request) {
               const source=interpretation.actions[1].sourceText.toLocaleLowerCase("es");
               const refersToNewGoal=/\b(ese objetivo|el objetivo|dicho objetivo|al objetivo)\b/i.test(source);
               if(!refersToNewGoal) return NextResponse.json({handled:false,needsClarification:true,message:"No pude confirmar que el aporte corresponda al objetivo que acabamos de crear. Decime a cuál objetivo va dirigido. No preparé nada."});
-              proposal={action:"goal.create_with_contribution",...goal,contributionAmount:contribution.amount,contributionCurrency:contribution.currency,contributionDate:argentinaToday()};
+              const today=argentinaToday();
+              const todayMonth=Number(today.slice(5,7));
+              const deadlineYear=Number(today.slice(0,4))+(todayMonth>=6?1:0);
+              const targetDate=goal.targetDate||(/\bantes de junio\b/i.test(text)?String(deadlineYear)+"-05-31":null);
+              proposal={action:"goal.create_with_contribution",...goal,targetDate,contributionAmount:contribution.amount,contributionCurrency:contribution.currency,contributionDate:today};
             }
           }
           if(!proposal) {
