@@ -3414,3 +3414,12 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
  .ft-home-projection-breakdown span,.ft-home-projection-breakdown strong{font-size:8px}
  .accounts-feature-hint{font-size:10px}
 }
+
+/* Desglose nativo por moneda en Liquidez disponible */
+.ft-home-currency-breakdown{display:grid;gap:4px;padding:2px 0 5px;border-bottom:1px solid rgba(255,255,255,.06)}
+.ft-home-currency-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
+.ft-home-currency-row span{color:#A6A197;font-size:9px}
+.ft-home-currency-row strong{color:#E8E3D9;font-size:9px;text-align:right;overflow-wrap:anywhere}
+.ft-home-liquidity .ft-home-footnote a{color:#D6B879;text-decoration:underline;text-underline-offset:2px}
+.ft-home-liquidity .ft-home-footnote a:hover{color:#E6D2A7}
+@media(max-width:700px){.ft-home-currency-row span,.ft-home-currency-row strong{font-size:8px}}
