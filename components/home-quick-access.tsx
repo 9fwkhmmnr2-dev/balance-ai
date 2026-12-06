@@ -129,7 +129,7 @@ export default function HomeQuickAccess() {
   const wrappedAvailable = new Date().getDate() === 26 || new Date().getDate() === 27;
   const enabledNotifications = notificationsEnabled ? notifications.filter((item) => modulePreferences[notificationModuleKey(item.source_module)] !== false) : [];
   const unreadCount = enabledNotifications.filter((item) => item.status === "unread").length;
-  const visibleNotifications = enabledNotifications.slice(0, 5);
+  const visibleNotifications = enabledNotifications.filter((item) => item.status === "unread").slice(0, 5);
 
   async function markRead(item: NotificationRow) {
     if (item.status !== "unread" || markingId) return;
