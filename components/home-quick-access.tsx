@@ -105,6 +105,7 @@ export default function HomeQuickAccess() {
         const payload = await preferenceResponse.json() as { preferences?: NotificationPreferences };
         setNotificationsEnabled(payload.preferences?.in_app_enabled !== false);
         setModulePreferences({ ...defaultNotificationModules, ...(payload.preferences?.module_preferences ?? {}) });
+        setModulePreferences({ ...defaultNotificationModules, ...(payload.preferences?.module_preferences ?? {}) });
       }
       if (basketResponse?.ok) {
         const payload = await basketResponse.json() as { baskets?: Basket[] };
