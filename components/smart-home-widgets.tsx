@@ -92,11 +92,11 @@ export default function SmartHomeWidgets(props: {
   const usdQuote = quotes.find((quote) => quote.currency === "USD" && quote.id === "oficial");
   const eurQuote = quotes.find((quote) => quote.currency === "EUR" && quote.id === "euro");
   const targetQuote = comparisonCurrency === "USD" ? usdQuote : eurQuote;
-  const quoteUsable = comparisonRate !== null && Number.isFinite(comparisonRate);
   let comparisonRate: number | null = null;
   if (props.currency === "ARS" && targetQuote && !targetQuote.stale) comparisonRate = targetQuote.sell;
   if (props.currency === "USD" && comparisonCurrency === "EUR" && eurQuote && usdQuote && !eurQuote.stale && !usdQuote.stale) comparisonRate = eurQuote.sell / usdQuote.buy;
   if (props.currency === "EUR" && comparisonCurrency === "USD" && eurQuote && usdQuote && !eurQuote.stale && !usdQuote.stale) comparisonRate = usdQuote.sell / eurQuote.buy;
+  const quoteUsable = comparisonRate !== null && Number.isFinite(comparisonRate);
   const comparisonSupported = ["ARS", "USD", "EUR"].includes(props.currency) && props.currency !== comparisonCurrency;
   const comparisonLabel = comparisonRate !== null && Number.isFinite(comparisonRate)
     ? new Intl.NumberFormat("es-AR", { style: "currency", currency: props.currency, maximumFractionDigits: 2 }).format(comparisonRate)
