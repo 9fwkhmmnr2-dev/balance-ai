@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import MobileMenu from "./mobile-menu";
+import HomeQuickAccess from "./home-quick-access";
 
 type Movement = {
   id: string;
@@ -287,6 +288,8 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
         <MobileMenu />
         <div className="ft-home-brand">FINANCE<span>.</span>TRACK<p>Entendé qué está pasando con tu dinero.</p></div>
       </header>
+
+      <HomeQuickAccess />
 
       <section className="ft-home-grid" aria-label="Resumen financiero">
         <article className="ft-home-card ft-home-health">
