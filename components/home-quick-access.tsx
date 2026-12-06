@@ -60,7 +60,7 @@ export default function HomeQuickAccess() {
   const [events, setEvents] = useState<EventRow[]>([]);
   const [notifications, setNotifications] = useState<NotificationRow[]>([]);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
-  const [unreadCount, setUnreadCount] = useState(0);
+  const [modulePreferences, setModulePreferences] = useState<Record<string, boolean>>(defaultNotificationModules);
   const [markingId, setMarkingId] = useState("");
 
   const load = useCallback(async () => {
@@ -100,10 +100,11 @@ export default function HomeQuickAccess() {
       if (notificationResult.error && !["42P01", "PGRST205"].includes(notificationResult.error.code || "")) throw notificationResult.error;
       const notificationRows = (notificationResult.data ?? []) as NotificationRow[];
       setNotifications(notificationRows);
-      setUnreadCount(notificationRows.filter((item) => item.status === "unread").length);
+
       if (preferenceResponse?.ok) {
-        const payload = await preferenceResponse.json() as { preferences?: { in_app_enabled?: boolean } };
+        const payload = await preferenceResponse.json() as { preferences?: NotificationPreferences };
         setNotificationsEnabled(payload.preferences?.in_app_enabled !== false);
+        setModulePreferences({ ...defaultNotificationModules, ...(payload.preferences?.module_preferences ?? {}) });
       }
       if (basketResponse?.ok) {
         const payload = await basketResponse.json() as { baskets?: Basket[] };
@@ -141,7 +142,7 @@ export default function HomeQuickAccess() {
       });
       if (!response.ok) throw new Error("No pudimos actualizar el aviso.");
       setNotifications((current) => current.map((entry) => entry.id === item.id ? { ...entry, status: "read" } : entry));
-      setUnreadCount((count) => Math.max(0, count - 1));
+
     } catch (cause) {
       setLoadError(cause instanceof Error ? cause.message : "No pudimos actualizar el aviso.");
     } finally { setMarkingId(""); }
