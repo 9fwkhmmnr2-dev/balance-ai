@@ -2887,3 +2887,41 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
   .smart-home{height:calc(100dvh - 88px);min-height:360px}
   .smart-home-grid{min-height:0}
 }
+
+
+/* COMFORT · primera colección definitiva de widgets */
+.smart-home-grid{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:auto;align-items:stretch}
+.smart-widget{box-sizing:border-box;align-self:stretch;min-width:0;height:100%;display:flex;flex-direction:column;overflow:hidden}
+.smart-widget-pulse,.smart-widget-activity,.smart-widget-vera{grid-column:1/-1}
+.smart-widget-liquidity,.smart-widget-cashflow,.smart-widget-currency{grid-column:span 1}
+.smart-widget-heading{flex:0 0 auto}
+.smart-widget-caption{overflow-wrap:anywhere}
+.smart-widget-sparkline{display:flex;align-items:center;gap:10px;max-width:240px;margin:2px 0 4px}
+.smart-widget-sparkline svg{width:100%;height:34px;overflow:visible}
+.smart-widget-sparkline span,.smart-widget-quote-date{font-size:10px;color:#96918A;white-space:nowrap}
+.smart-widget-period-control,.smart-widget-currency-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px}
+.smart-widget-period-control label,.smart-widget-currency-controls span{font-size:11px;color:#A6A197}
+.smart-widget-period-control select,.smart-widget-currency-controls select{min-width:0;max-width:58%;padding:7px 9px;border:1px solid rgba(200,169,107,.28);border-radius:8px;background:#211B15;color:#E7D8B7;font-size:11px}
+.smart-widget-flow{gap:11px}
+.smart-widget-flow i{background:#302D28}
+.smart-widget-flow i b.income-bar{background:#5BB98C}
+.smart-widget-flow i b.expense-bar{background:#E06C75}
+.smart-widget-flow strong.amount-income{color:#78C49B}
+.smart-widget-flow strong.amount-expense{color:#E58A91}
+.smart-widget-movement .amount-income{color:#78C49B}
+.smart-widget-movement .amount-expense{color:#E58A91}
+.smart-widget-quote-date{margin:0 0 4px}
+.smart-widget-currency .smart-widget-main-value{font-size:clamp(19px,3vw,27px)}
+.smart-widget-liquidity,.smart-widget-cashflow,.smart-widget-currency{min-height:205px}
+.smart-widget-pulse,.smart-widget-activity,.smart-widget-vera{min-height:0}
+.smart-widget a{margin-top:auto;padding-top:12px}
+.smart-widget-empty{overflow-wrap:anywhere}
+@media(max-width:700px){
+ .smart-home-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+ .smart-widget{height:100%;padding:13px}
+ .smart-widget-liquidity,.smart-widget-cashflow,.smart-widget-currency{min-height:220px}
+ .smart-widget-pulse,.smart-widget-activity,.smart-widget-vera{grid-column:1/-1}
+ .smart-widget-heading h2{font-size:13px}
+ .smart-widget-period-control,.smart-widget-currency-controls{align-items:flex-start;flex-direction:column;gap:6px}
+ .smart-widget-period-control select,.smart-widget-currency-controls select{max-width:100%;width:100%}
+}

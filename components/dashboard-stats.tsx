@@ -176,6 +176,11 @@ export default function DashboardStats() {
           }));
   const maxBucket = Math.max(1, ...chartData.flatMap((bucket) => [bucket.income, bucket.expenses]));
   const recent = selected.slice(0, 5);
+  const sevenDayTrend = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(today); day.setDate(today.getDate() - (6 - index));
+    const key = dateKey(day);
+    return selected.filter((item) => item.movement_date?.slice(0, 10) === key).reduce((sum, item) => sum + (item.type === "income" ? 1 : -1) * Number(item.amount), 0);
+  });
   const periodLabel = ({ daily: "hoy", weekly: "esta semana", monthly: "este mes", yearly: "este año" } as const)[period];
 
   const categoryData = useMemo(() => {
@@ -243,6 +248,7 @@ export default function DashboardStats() {
   return (
     <SmartHomeWidgets
       currency={currency}
+      period={period}
       periodLabel={periodLabel}
       periodNet={periodNet}
       income={income}
@@ -250,6 +256,8 @@ export default function DashboardStats() {
       accountTotal={accountTotal}
       accounts={allActiveAccounts.map((account) => ({ id: account.id, name: account.name, currency: account.currency, balance: accountBalances[account.id] ?? Number(account.initial_balance) }))}
       recent={recent.map((item) => ({ id: item.id, description: item.description || item.category || "Movimiento", category: item.category || "Sin categoría", date: shortDate(item.movement_date), type: item.type, amount: Number(item.amount) }))}
+      trend={sevenDayTrend}
+      onPeriodChange={setPeriod}
       veraTitle={periodMovements.length === 0 ? "Todavía no hay datos para este período." : periodNet > 0 ? "Tu balance está en positivo." : periodNet < 0 ? "Tus gastos superan tus ingresos." : "Tu balance está equilibrado."}
       veraDescription={periodMovements.length === 0 ? "Cuando registres ingresos y gastos, vas a tener una lectura basada en tus movimientos." : periodNet > 0 ? "En " + periodLabel + " registraste " + money(periodNet, currency) + " más en ingresos que en gastos." : periodNet < 0 ? "La diferencia entre ingresos y gastos " + periodLabel + " es de " + money(Math.abs(periodNet), currency) + "." : "Tus ingresos y gastos registrados " + periodLabel + " tienen el mismo total."}
       onRefresh={() => { setLoading(true); void loadData(); }}
