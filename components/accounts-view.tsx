@@ -163,7 +163,7 @@ export default function AccountsView() {
   }, [activeAccounts, balances]);
 
   async function toggleFeatured(account: Account) {
-    const currentlyFeatured = featuredIds.includes(account.id);
+    const currentlyFeatured = account.is_featured === true || featuredIds.includes(account.id);
     setNotice("");
     const { data: auth, error: authError } = await supabase.auth.getUser();
     if (authError || !auth.user) { setNotice("Tu sesión venció. Volvé a iniciar sesión."); return; }
