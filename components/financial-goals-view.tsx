@@ -17,6 +17,7 @@ type Goal = {
   currency: string;
   target_date: string | null;
   status: "active" | "paused" | "completed";
+  is_priority: boolean;
   saved_amount: number;
   remaining_amount: number;
   progress_percent: number;
@@ -146,6 +147,20 @@ export default function FinancialGoalsView({ embedded = false }: { embedded?: bo
   }, [request]);
 
   useEffect(() => { void loadGoals(); }, [loadGoals]);
+
+  async function toggleGoalPriority(goal: Goal) {
+    setSaving(true);
+    setNotice("");
+    try {
+      await request("PATCH", { action: "priority", id: goal.id, isPriority: !goal.is_priority });
+      setNotice(goal.is_priority ? "Prioridad quitada." : "Objetivo prioritario actualizado.");
+      await loadGoals();
+    } catch (err) {
+      setNotice(err instanceof Error ? err.message : "No pudimos actualizar la prioridad.");
+    } finally {
+      setSaving(false);
+    }
+  }
   const isAnyGoalModalOpen = Boolean(recurringGoal || correctionGoal || contributionGoal);
   useEffect(() => {
     if (!isAnyGoalModalOpen) return;
@@ -403,7 +418,7 @@ export default function FinancialGoalsView({ embedded = false }: { embedded?: bo
             <div className="goals-list-heading"><div><p className="goals-eyebrow">TU PROGRESO</p><h2>Objetivos activos y pausados</h2></div><span>{goals.length} {goals.length === 1 ? "objetivo" : "objetivos"}</span></div>
             {goals.map((goal) => (
               <article className="goal-card" key={goal.id}>
-                <div className="goal-card-top"><div><h3>{goal.title}</h3><p>{goal.target_date ? `Fecha objetivo: ${new Date(goal.target_date + "T12:00:00").toLocaleDateString("es-AR")}` : "Sin fecha límite"}</p></div><div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}><span className={`goal-status goal-status-${goal.status}`}>{goal.status === "active" ? "En curso" : goal.status === "paused" ? "En pausa" : "Completado"}</span><button type="button" className="goals-secondary" onClick={() => { setEditingGoalId(goal.id); setEditGoalTitle(goal.title); setEditGoalAmount(String(goal.target_amount)); setEditGoalDate(goal.target_date ?? ""); setNotice(""); }}>Editar</button></div></div>
+                <div className="goal-card-top"><div><h3>{goal.title}</h3><p>{goal.target_date ? `Fecha objetivo: ${new Date(goal.target_date + "T12:00:00").toLocaleDateString("es-AR")}` : "Sin fecha límite"}</p></div><div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}><span className={`goal-status goal-status-${goal.status}`}>{goal.status === "active" ? "En curso" : goal.status === "paused" ? "En pausa" : "Completado"}</span>{goal.status === "active" && <button type="button" className={`goals-priority-toggle${goal.is_priority ? " is-active" : ""}`} aria-pressed={goal.is_priority} aria-label={goal.is_priority ? "Quitar prioridad del objetivo" : "Marcar como objetivo prioritario"} title={goal.is_priority ? "Objetivo prioritario · quitar" : "Marcar como prioritario"} disabled={saving} onClick={() => void toggleGoalPriority(goal)}>{goal.is_priority ? "★ Prioritario" : "☆ Priorizar"}</button>}<button type="button" className="goals-secondary" onClick={() => { setEditingGoalId(goal.id); setEditGoalTitle(goal.title); setEditGoalAmount(String(goal.target_amount)); setEditGoalDate(goal.target_date ?? ""); setNotice(""); }}>Editar</button></div></div>
                 {editingGoalId === goal.id && <form className="goals-form" onSubmit={saveGoalEdit}>
                   <label>Nombre del objetivo<input required maxLength={80} value={editGoalTitle} onChange={(event) => setEditGoalTitle(event.target.value)} /></label>
                   <div className="goals-form-row">
