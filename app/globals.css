@@ -3384,3 +3384,8 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
  .ft-home-health-trend{grid-column:1}
  .ft-home-liquidity,.ft-home-flow{min-height:0}
 }
+
+.ft-home-recurring-status{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:2px 0;min-width:0}
+.ft-home-recurring-status span{font-size:9px;color:#A6A197;overflow-wrap:anywhere}
+.ft-home-recurring-status strong{font-size:9px;color:#E8E3D9;text-align:right}
+.ft-home-recurring-status small{grid-column:1/-1;font-size:8px;color:#858078}
