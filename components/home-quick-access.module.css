@@ -1,6 +1,6 @@
 .root{position:relative;z-index:30;width:100%;min-width:0;margin:0 0 2px}
 .buttons{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.button,.buttonActive{min-width:0;min-height:40px;padding:7px 9px;border:1px solid rgba(214,184,121,.18);border-radius:11px;background:rgba(22,21,19,.82);color:#C8C1B4;display:flex;align-items:center;justify-content:center;gap:7px;font-family:inherit;font-size:11px;font-weight:600;line-height:1.15;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
+.button,.buttonActive{min-width:0;min-height:36px;padding:6px 8px;border:1px solid rgba(214,184,121,.18);border-radius:11px;background:rgba(22,21,19,.82);color:#C8C1B4;display:flex;align-items:center;justify-content:center;gap:7px;font-family:inherit;font-size:11px;font-weight:600;line-height:1.15;cursor:pointer;transition:border-color .15s,background .15s,color .15s}
 .buttonActive{border-color:rgba(214,184,121,.58);background:rgba(214,184,121,.1);color:#E6D2A7}
 .iconWrap{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 17px;width:17px;height:17px}
 .iconWrap svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -45,5 +45,5 @@
 .readButton:disabled,.panelActions button:disabled{opacity:.5;cursor:wait}
 .links{display:flex;gap:14px;flex-wrap:wrap;padding-top:2px}
 .error{margin:8px 0 0;color:#D58C83;font-size:10px}
-@media(max-width:600px){.buttons{gap:5px}.button,.buttonActive{min-height:39px;padding:6px 3px;gap:5px;font-size:9px;border-radius:9px}.iconWrap,.iconWrap svg{width:15px;height:15px;flex-basis:15px}.panel{padding:11px;border-radius:13px;max-height:62vh}.panelHeader h2{font-size:14px}.basket li{font-size:8px}}
+@media(max-width:600px){.buttons{gap:5px}.button,.buttonActive{min-height:35px;padding:5px 3px;gap:5px;font-size:9px;border-radius:9px}.iconWrap,.iconWrap svg{width:15px;height:15px;flex-basis:15px}.panel{padding:11px;border-radius:13px;max-height:62vh}.panelHeader h2{font-size:14px}.basket li{font-size:8px}}
 @media(max-width:370px){.button,.buttonActive{flex-direction:column;gap:3px;padding:5px 2px;font-size:8px}.buttons{gap:4px}}
