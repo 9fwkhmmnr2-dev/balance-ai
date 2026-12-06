@@ -340,7 +340,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
         </article>
 
         <article className={"ft-home-card ft-home-vera " + (isPlus ? "ft-home-vera-plus" : "ft-home-vera-free")}>
-          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">VERA · " + (isPlus ? "FINANCE PLUS" : "LECTURA FINANCIERA") + "</span><h2>Lectura y acción</h2></div><a href="/vera">Abrir VERA</a></div>
+          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">{"VERA · " + (isPlus ? "FINANCE PLUS" : "LECTURA FINANCIERA")}</span><h2>Lectura y acción</h2></div><a href="/vera">Abrir VERA</a></div>
           <div className="ft-home-vera-block"><span>{isPlus ? "Análisis ampliado" : "Observación"}</span><p>{veraInsight}</p></div>
           <div className="ft-home-vera-action"><div><span>{isPlus ? "VERA PLUS" : "VERA"}</span><p>{veraDetail}</p></div><a href="/vera">{isPlus ? "Profundizar análisis" : "Consultar a VERA"}</a></div>
           <small className="ft-home-footnote">Los datos se basan en tus registros. Cualquier cambio requiere tu aprobación.</small>
