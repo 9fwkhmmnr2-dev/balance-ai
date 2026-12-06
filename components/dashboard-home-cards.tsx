@@ -88,7 +88,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
   const today = dateKey(now);
   const monthStart = dateKey(new Date(now.getFullYear(), now.getMonth(), 1));
   const monthEnd = dateKey(new Date(now.getFullYear(), now.getMonth() + 1, 0));
-  const currentMonth = useMemo(() => movements.filter((item) => !item.voided_at && item.currency === currency && item.movement_date >= monthStart && item.movement_date <= today), [movements, monthStart, today]);
+  const currentMonth = useMemo(() => movements.filter((item) => !item.voided_at && item.currency === currency && item.movement_date >= monthStart && item.movement_date <= today), [movements, currency, monthStart, today]);
   const income = currentMonth.filter((item) => item.type === "income").reduce((sum, item) => sum + Number(item.amount), 0);
   const expenses = currentMonth.filter((item) => item.type === "expense").reduce((sum, item) => sum + Number(item.amount), 0);
   const net = income - expenses;
@@ -97,7 +97,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (29 - index));
     const key = dateKey(day);
     return movements.filter((item) => !item.voided_at && item.currency === currency && item.movement_date === key).reduce((sum, item) => sum + (item.type === "income" ? 1 : -1) * Number(item.amount), 0);
-  }), [movements, today]);
+  }), [movements, currency, today]);
 
   const lastSevenStart = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6));
   const previousSevenStart = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13));
