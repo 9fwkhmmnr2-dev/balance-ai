@@ -72,7 +72,6 @@ function Sparkline({ values }: { values: number[] }) {
 
 export default function DashboardHomeCards({ currency, movements, accounts }: { currency: string; movements: Movement[]; accounts: Account[] }) {
   const [fxQuotes, setFxQuotes] = useState<Quote[]>([]);
-  const [quoteStatus, setQuoteStatus] = useState<"loading" | "ready" | "unavailable">("loading");
   const [goal, setGoal] = useState<Goal | null>(null);
   const [goalSaved, setGoalSaved] = useState(0);
   const [goalSavings, setGoalSavings] = useState(0);
@@ -118,13 +117,6 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
       .sort((a, b) => (b.amount - b.previous) - (a.amount - a.previous))[0] ?? null;
   }, [movements, currency, lastSevenStart, previousSevenStart, previousSevenEnd, today]);
 
-  const liquidityByCurrency = useMemo(() => {
-    const map = new Map<string, number>();
-    accounts.forEach((account) => map.set(account.currency, (map.get(account.currency) ?? 0) + Number(account.balance)));
-    return Array.from(map, ([code, amount]) => ({ code, amount })).sort((a, b) => a.code === "ARS" ? -1 : b.code === "ARS" ? 1 : a.code.localeCompare(b.code));
-  }, [accounts]);
-  const arsTotal = liquidityByCurrency.find((item) => item.code === "ARS")?.amount ?? 0;
-  const arsAccounts = accounts.filter((account) => account.currency === "ARS").length;
   const selectedCurrencyLiquidity = accounts.filter((account) => account.currency === currency).reduce((sum, account) => sum + Math.max(0, Number(account.balance)), 0);
   const featuredAccounts = useMemo(() => {
     const ranked = accounts.map((account) => ({
@@ -153,9 +145,10 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
       if (converted === null) { partial = true; continue; }
       const related = movements.filter((item) => !item.voided_at && item.recurring_rule_id === rule.id);
       const confirmedDates = new Set(related.map((item) => item.recurring_period_date || item.movement_date));
-      let occurrence = rule.next_due_date < today ? today : rule.next_due_date;
+      let occurrence = rule.next_due_date;
       let guard = 0;
-      while (occurrence <= monthEnd && guard < 100) {
+      while (occurrence < today && guard < 100) { occurrence = addRecurringDate(occurrence, rule.frequency, rule.start_date); guard += 1; }
+      while (occurrence <= monthEnd && guard < 200) {
         if (!confirmedDates.has(occurrence)) {
           if (rule.event_type === "income") recurringIncome += converted;
           else recurringExpense += converted;
@@ -259,7 +252,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
       const payload = await response.json() as { quotes?: Quote[] };
       if (!response.ok) throw new Error("Cotización no disponible");
       const validQuotes = (payload.quotes ?? []).filter((item) => !item.stale);
-      if (active) { setFxQuotes(payload.quotes ?? []); setQuoteStatus(validQuotes.length > 0 ? "ready" : "unavailable"); }
+      if (active) setFxQuotes(payload.quotes ?? []);
     }).catch(() => { if (active) setQuoteStatus("unavailable"); });
     return () => { active = false; };
   }, []);
