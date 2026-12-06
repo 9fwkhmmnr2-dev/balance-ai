@@ -71,7 +71,7 @@ export async function GET(request: Request) {
     diagnosticStage = "financial_goals";
     const { data: goals, error: goalsError } = await supabase
       .from("financial_goals")
-      .select("id, title, target_amount, currency, target_date, status, created_at, updated_at")
+      .select("id, title, target_amount, currency, target_date, status, is_priority, created_at, updated_at")
       .eq("user_id", userId)
       .neq("status", "archived")
       .order("created_at", { ascending: false });
@@ -203,6 +203,18 @@ export async function POST(request: Request) {
     const body: unknown = await request.json();
     if (!body || typeof body !== "object") return NextResponse.json({ error: "La solicitud no es válida." }, { status: 400 });
     const input = body as Record<string, unknown>;
+
+    if (input.action === "priority") {
+      if (typeof input.id !== "string" || typeof input.isPriority !== "boolean") {
+        return NextResponse.json({ error: "La prioridad del objetivo no es válida." }, { status: 400 });
+      }
+      const { error } = await supabase.rpc("set_financial_goal_priority", {
+        p_goal_id: input.id,
+        p_is_priority: input.isPriority,
+      });
+      if (error) throw error;
+      return NextResponse.json({ success: true, is_priority: input.isPriority });
+    }
 
     if (input.action === "recurring_rule") {
       if (typeof input.goalId !== "string" || (input.type !== "income" && input.type !== "expense") ||
