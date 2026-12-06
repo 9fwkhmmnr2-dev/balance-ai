@@ -21,7 +21,7 @@ type Account = {
 };
 type Movement = { account_id: string | null; type: "income" | "expense"; amount: number; currency: string; voided_at: string | null };
 type Transfer = { from_account_id: string; to_account_id: string; amount: number };
-type FxQuote = { id: string; currency: string; sell: number; stale: boolean };
+type FxQuote = { id: string; currency: string; buy: number; sell: number; stale: boolean };
 
 const accountTypes: { value: AccountType; label: string }[] = [
   { value: "cash", label: "Efectivo" },
@@ -54,9 +54,9 @@ function money(value: number, currency: string) {
 
 function toProfileCurrency(value: number, from: string, target: string, quotes: FxQuote[]) {
   if (from === target) return value;
-  const arsRate = (code: string) => code === "ARS" ? 1 : quotes.find((quote) => quote.currency === code && !quote.stale)?.sell ?? null;
-  const fromRate = arsRate(from);
-  const targetRate = arsRate(target);
+  const rate = (code: string, side: "buy" | "sell") => code === "ARS" ? 1 : quotes.find((quote) => quote.currency === code && !quote.stale)?.[side] ?? null;
+  const fromRate = rate(from, "buy");
+  const targetRate = rate(target, "sell");
   if (fromRate === null || targetRate === null) return null;
   return value * fromRate / targetRate;
 }
