@@ -98,3 +98,16 @@
 .goal-progress-caption strong,.goal-history summary,.goal-actions button,.goal-recurring-list>summary,.goal-recurring-actions button,.goal-pending-actions button{color:#C8A96B}
 .goal-status{background:#3A3327;color:#E0CCA0}
 .goals-notice{color:#E0CCA0}
+
+
+/* Objetivo prioritario · estado compacto y accesible */
+.goals-priority-toggle{
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  min-height:32px;padding:6px 10px;border-radius:9px;
+  border:1px solid rgba(200,169,107,.28);background:rgba(200,169,107,.06);
+  color:#B9B1A2;font:600 11px inherit;cursor:pointer;transition:all .18s ease;
+}
+.goals-priority-toggle.is-active{
+  border-color:rgba(214,184,121,.62);background:rgba(214,184,121,.13);color:#E6D2A7;
+}
+.goals-priority-toggle:disabled{opacity:.55;cursor:wait}
