@@ -24,6 +24,7 @@ type Account = {
   currency: string;
   initial_balance: number;
   is_archived: boolean;
+  is_featured: boolean | null;
 };
 type Transfer = { from_account_id: string; to_account_id: string; amount: number };
 
@@ -44,7 +45,7 @@ export default function DashboardStats() {
       const [{ data: profile, error: profileError }, { data: movementRows, error: movementError }, { data: accountRows, error: accountError }, { data: transferRows, error: transferError }] = await Promise.all([
         supabase.from("financial_profiles").select("currency").eq("user_id", userId).maybeSingle(),
         supabase.from("movements").select("id, account_id, type, amount, currency, movement_date, description, category, recurring_rule_id, recurring_period_date, voided_at").eq("user_id", userId).order("movement_date", { ascending: false }).order("created_at", { ascending: false }),
-        supabase.from("financial_accounts").select("id, name, currency, initial_balance, is_archived").eq("user_id", userId).order("created_at", { ascending: true }),
+        supabase.from("financial_accounts").select("id, name, currency, initial_balance, is_archived, is_featured").eq("user_id", userId).order("created_at", { ascending: true }),
         supabase.from("account_transfers").select("from_account_id, to_account_id, amount").eq("user_id", userId)
       ]);
       if (profileError) throw profileError;
@@ -91,10 +92,11 @@ export default function DashboardStats() {
     id: account.id,
     name: account.name,
     currency: account.currency,
+    is_featured: account.is_featured,
     balance: accountBalances[account.id] ?? (Number(account.initial_balance) || 0)
   })), [accounts, accountBalances]);
 
-  const selectedMovements = useMemo(() => movements.filter((movement) => movement.currency === currency), [movements, currency]);
+  const selectedMovements = useMemo(() => movements, [movements]);
 
   if (loading) return <FinanceTrackLoader message="Preparando tu panorama financiero" />;
   if (error) return <section className="card"><p>{error}</p><button className="text-button" onClick={() => { setLoading(true); void loadData(); }}>Reintentar</button></section>;
