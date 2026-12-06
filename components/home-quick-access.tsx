@@ -79,7 +79,7 @@ export default function HomeQuickAccess() {
       }));
       const transferItems: ActivityItem[] = ((transferResult.data ?? []) as TransferRow[]).map((item) => ({
         id: "t-" + item.id, kind: "transfer", title: "Transferencia entre cuentas",
-        detail: (accountNames.get(item.from_account_id) || "Cuenta de origen") + " → " + (accountNames.get(item.to_account_id) || "Cuenta de destino") + " · " + dateLabel(item.created_at),
+        detail: (accountNames.get(item.from_account_id) || "Cuenta de origen") + " · Hacia " + (accountNames.get(item.to_account_id) || "Cuenta de destino") + " · " + dateLabel(item.created_at),
         amount: Number(item.amount), currency: item.currency, date: item.created_at
       }));
       setActivities([...movementItems, ...transferItems].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8));
@@ -163,7 +163,7 @@ export default function HomeQuickAccess() {
           </>}
         </div>}
         {active === "activity" && !loading && <div className={styles.content}>
-          {!activities.length ? <div className={styles.emptyState}><p>Todavía no hay movimientos ni transferencias registrados.</p><a href="/movimientos">Ir a Movimientos</a></div> : activities.map((item) => <article className={styles.activity} key={item.id}><div className={styles.rowBetween}><strong>{item.title}</strong><b className={item.positive ? styles.positive : item.kind === "movement" ? styles.negative : ""}>{item.kind === "movement" ? (item.positive ? "+" : "−") : "↔ "}{money(item.amount, item.currency)}</b></div><small>{item.kind === "transfer" ? "Transferencia" : item.detail}</small>{item.kind === "transfer" && <small>{item.detail}</small>}</article>)}
+          {!activities.length ? <div className={styles.emptyState}><p>Todavía no hay movimientos ni transferencias registrados.</p><a href="/movimientos">Ir a Movimientos</a></div> : activities.map((item) => <article className={styles.activity} key={item.id}><div className={styles.rowBetween}><strong>{item.title}</strong><b className={item.positive ? styles.positive : item.kind === "movement" ? styles.negative : ""}>{item.kind === "movement" ? (item.positive ? "+" : "−") : ""}{money(item.amount, item.currency)}</b></div><small>{item.kind === "transfer" ? "Transferencia" : item.detail}</small>{item.kind === "transfer" && <small>{item.detail}</small>}</article>)}
           <div className={styles.links}><a href="/movimientos">Ver movimientos</a><a href="/transferencias">Transferencias</a></div>
         </div>}
         {active === "calendar" && !loading && <div className={styles.content}>
