@@ -3297,3 +3297,90 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
  .ft-home-header .mobile-nav-item{display:flex;align-items:center;gap:12px;min-height:44px;width:100%;white-space:normal;color:#E8E3D9}
  .ft-home-header .mobile-nav-item.active{background:#282231;color:#D6C3EF}
 }
+
+
+/* Inicio · Salud Financiera */
+.ft-home-health{grid-column:1/-1}
+.ft-home-health-layout{display:grid;grid-template-columns:104px minmax(0,1fr) 178px;align-items:center;gap:16px;min-width:0}
+.ft-home-health-score{width:96px;height:96px;border:1px solid rgba(255,255,255,.14);border-radius:50%;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;align-content:center;gap:2px;background:rgba(255,255,255,.025)}
+.ft-home-health-score strong{font-size:34px;line-height:1;color:#D8D3C8;letter-spacing:-.06em}
+.ft-home-health-score>span{font-size:11px;color:#8E897F;align-self:center;margin-top:8px}
+.ft-home-health-score small{flex:0 0 100%;text-align:center;font-size:9px;color:#A6A197;margin-top:5px}
+.ft-home-health-score.is-good{border-color:rgba(130,184,154,.55)}
+.ft-home-health-score.is-good strong{color:#91C5A3}
+.ft-home-health-score.is-medium{border-color:rgba(190,181,160,.5)}
+.ft-home-health-score.is-medium strong{color:#C8BEA7}
+.ft-home-health-score.is-attention{border-color:rgba(213,140,131,.55)}
+.ft-home-health-score.is-attention strong{color:#D58C83}
+.ft-home-health-score.is-incomplete strong{color:#A6A197}
+.ft-home-health-details{display:flex;flex-direction:column;gap:8px;min-width:0}
+.ft-home-health-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ft-home-health-summary>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.ft-home-health-summary span{font-size:9px;color:#928D83}
+.ft-home-health-summary strong{font-size:12px;overflow-wrap:anywhere}
+.ft-home-health-components{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px}
+.ft-home-health-component{display:grid;grid-template-columns:minmax(0,1fr) 58px 22px;align-items:center;gap:5px;min-width:0}
+.ft-home-health-component>span{font-size:9px;color:#B9B4AA;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ft-home-health-component>div{height:4px;background:#302D28;border-radius:8px;overflow:hidden}
+.ft-home-health-component>div i{display:block;height:100%;border-radius:8px;background:#BDB4A1}
+.ft-home-health-component>div i.is-good{background:#82B89A}
+.ft-home-health-component>div i.is-medium{background:#BDB4A1}
+.ft-home-health-component>div i.is-attention{background:#D58C83}
+.ft-home-health-component>strong{font-size:9px;color:#D5D0C6;text-align:right}
+.ft-home-health-trend{display:flex;flex-direction:column;gap:3px;align-items:stretch;justify-content:center;min-width:0}
+.ft-home-health-trend small{font-size:9px;color:#858078}
+.ft-home-health-trend .ft-home-sparkline{width:100%;height:34px}
+.ft-home-liquidity,.ft-home-flow{min-height:248px}
+.ft-home-liquidity-total{color:#E6D2A7}
+.ft-home-quote{margin-top:auto}
+.ft-home-flow-surplus{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0 7px;border-top:1px solid rgba(255,255,255,.07);border-bottom:1px solid rgba(255,255,255,.07)}
+.ft-home-flow-surplus span{font-size:10px;color:#B9B4AA}
+.ft-home-flow-surplus strong{font-size:12px}
+.ft-home-donut-section{display:flex;align-items:center;gap:10px;min-width:0;margin-top:1px}
+.ft-home-donut{width:72px;height:72px;flex:0 0 72px;border-radius:50%;display:grid;place-items:center}
+.ft-home-donut>div{width:52px;height:52px;border-radius:50%;background:#141311;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+.ft-home-donut>div strong{font-size:9px;color:#E8E3D9;max-width:48px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ft-home-donut>div small{font-size:8px;color:#928D83}
+.ft-home-donut-details{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:5px}
+.ft-home-chart-toggle{display:flex;gap:4px}
+.ft-home-chart-toggle button{padding:4px 8px;border-radius:7px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.025);color:#9C978E;font-size:9px;cursor:pointer}
+.ft-home-chart-toggle button.active{border-color:rgba(200,169,107,.45);background:rgba(200,169,107,.1);color:#E6D2A7}
+.ft-home-donut-legend{display:grid;gap:3px;min-width:0}
+.ft-home-donut-legend>div{display:grid;grid-template-columns:6px minmax(0,1fr) auto;align-items:center;gap:5px;min-width:0}
+.ft-home-donut-legend i{width:6px;height:6px;border-radius:50%}
+.ft-home-donut-legend span{font-size:9px;color:#B9B4AA;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ft-home-donut-legend strong{font-size:9px;color:#E8E3D9}
+.ft-home-chart-empty{font-size:9px;color:#858078;line-height:1.3}
+.ft-home-vera{background:linear-gradient(145deg,#171715,#10100F)}
+.ft-home-vera-free{border-color:rgba(145,112,194,.48)}
+.ft-home-vera-free .ft-home-vera-block{border-color:rgba(170,143,210,.22)}
+.ft-home-vera-free .ft-home-vera-block span,.ft-home-vera-free .ft-home-vera-action span{color:#B9A1D7}
+.ft-home-vera-plus{border-color:rgba(214,184,121,.48)}
+.ft-home-vera-plus .ft-home-vera-block{border-color:rgba(214,184,121,.22)}
+.ft-home-vera-plus .ft-home-vera-block span,.ft-home-vera-plus .ft-home-vera-action span{color:#D6B879}
+.ft-home-vera-plus .ft-home-vera-action>a{border-color:rgba(214,184,121,.38);color:#E6D2A7}
+@media(max-width:700px){
+ .ft-home-health-layout{grid-template-columns:82px minmax(0,1fr);gap:10px}
+ .ft-home-health-score{width:78px;height:78px}
+ .ft-home-health-score strong{font-size:28px}
+ .ft-home-health-trend{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px}
+ .ft-home-health-trend .ft-home-sparkline{height:25px}
+ .ft-home-health-summary{gap:5px}
+ .ft-home-health-summary span{font-size:8px}
+ .ft-home-health-summary strong{font-size:10px}
+ .ft-home-health-components{grid-template-columns:1fr;gap:4px}
+ .ft-home-health-component{grid-template-columns:minmax(0,1fr) 54px 20px}
+ .ft-home-health-component>span,.ft-home-health-component>strong{font-size:8px}
+ .ft-home-liquidity,.ft-home-flow{min-height:250px}
+ .ft-home-donut{width:62px;height:62px;flex-basis:62px}
+ .ft-home-donut>div{width:45px;height:45px}
+ .ft-home-donut>div strong{font-size:8px;max-width:40px}
+ .ft-home-donut-legend span,.ft-home-donut-legend strong{font-size:8px}
+ .ft-home-chart-toggle button{font-size:8px;padding:4px 7px}
+}
+@media(max-width:370px){
+ .ft-home-health-layout{grid-template-columns:1fr}
+ .ft-home-health-score{width:74px;height:74px}
+ .ft-home-health-trend{grid-column:1}
+ .ft-home-liquidity,.ft-home-flow{min-height:0}
+}
