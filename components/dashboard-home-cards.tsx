@@ -162,9 +162,9 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
 
   return (
     <div className="ft-home">
-      <header className="ft-home-header">
+      <header className="ft-home-header dashboard-identity-compact">
         <MobileMenu />
-        <div><div className="ft-home-brand">FINANCE<span>.</span>TRACK</div><p>Entendé qué está pasando con tu dinero.</p></div>
+        <div className="ft-home-brand">FINANCE<span>.</span>TRACK<p>Entendé qué está pasando con tu dinero.</p></div>
       </header>
 
       <section className="ft-home-grid" aria-label="Resumen financiero">

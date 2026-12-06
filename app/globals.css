@@ -3281,3 +3281,19 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
  .ft-home-card{padding:14px}
  .ft-home-goal-stats{flex-direction:row;align-items:center}
 }
+
+
+/* FINANCE.TRACK · Integración del menú en el encabezado nativo */
+.ft-home-header .mobile-menu{width:100%;background:transparent;border:0;border-bottom:0}
+.ft-home-header .mobile-menu-bar{min-height:40px;padding:0;background:transparent}
+.ft-home-header .mobile-brand{color:#F0EEE8}
+.ft-home-header .mobile-menu-button{background:rgba(214,184,121,.07);border-color:rgba(214,184,121,.3);color:#D6B879}
+.ft-home-header .ft-home-brand{display:block}
+.ft-home-header .ft-home-brand p{margin:5px 0 0;color:#99958C;font-size:12px}
+@media(max-width:600px){
+ .ft-home-header .ft-home-brand{display:none}
+ .ft-home-header .mobile-menu{position:relative;z-index:120}
+ .ft-home-header .mobile-menu-panel{position:fixed;top:86px;left:14px;right:14px;z-index:1000;max-height:calc(100dvh - 104px);overflow-y:auto;overscroll-behavior:contain;padding:10px!important;border:1px solid #40364F;border-radius:13px;background:#17151E;box-shadow:0 18px 45px rgba(0,0,0,.48)}
+ .ft-home-header .mobile-nav-item{display:flex;align-items:center;gap:12px;min-height:44px;width:100%;white-space:normal;color:#E8E3D9}
+ .ft-home-header .mobile-nav-item.active{background:#282231;color:#D6C3EF}
+}
