@@ -23,7 +23,7 @@ type GoalMovement = { goal_id: string; type: "income" | "expense"; amount: numbe
 type RecurringRule = { id: string; event_type: "income" | "expense"; amount: number | string; currency: string; frequency: "weekly" | "biweekly" | "monthly" | "yearly"; start_date: string; next_due_date: string; end_date: string | null; is_active: boolean };
 type Task = { id: string; title: string; due_date: string | null; status: string };
 type CalendarEvent = { id: string; title: string; due_date: string; amount: number; currency: string };
-type Quote = { id: string; currency: string; sell: number; lastScrapedAt: string; stale: boolean; marketClosed: boolean };
+type Quote = { id: string; currency: string; buy: number; sell: number; lastScrapedAt: string; stale: boolean; marketClosed: boolean };
 
 const dateKey = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
 const money = (amount: number, currency: string) => {
@@ -35,9 +35,9 @@ const optionalTable = (code?: string) => code === "42P01" || code === "PGRST205"
 
 function toProfileCurrency(value: number, from: string, target: string, quotes: Quote[]) {
   if (from === target) return value;
-  const arsRate = (code: string) => code === "ARS" ? 1 : quotes.find((quote) => quote.currency === code && !quote.stale)?.sell ?? null;
-  const fromRate = arsRate(from);
-  const targetRate = arsRate(target);
+  const rate = (code: string, side: "buy" | "sell") => code === "ARS" ? 1 : quotes.find((quote) => quote.currency === code && !quote.stale)?.[side] ?? null;
+  const fromRate = rate(from, "buy");
+  const targetRate = rate(target, "sell");
   if (fromRate === null || targetRate === null) return null;
   return value * fromRate / targetRate;
 }
