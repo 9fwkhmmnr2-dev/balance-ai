@@ -2925,3 +2925,8 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
  .smart-widget-period-control,.smart-widget-currency-controls{align-items:flex-start;flex-direction:column;gap:6px}
  .smart-widget-period-control select,.smart-widget-currency-controls select{max-width:100%;width:100%}
 }
+
+/* COMFORT · equilibrio de la grilla de seis widgets */
+.smart-widget{overflow:visible}
+.smart-widget-activity{grid-column:span 1}
+@media(max-width:700px){.smart-widget-activity{grid-column:span 1}}
