@@ -136,8 +136,6 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
         if (!confirmedDates.has(nextDate)) {
           expected += Number(rule.amount);
           pendingCount += 1;
-        } else {
-          expected += Number(rule.amount);
         }
         nextDate = addRecurringDate(nextDate, rule.frequency, rule.start_date);
         guard += 1;
