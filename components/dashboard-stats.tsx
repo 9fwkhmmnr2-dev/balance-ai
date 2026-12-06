@@ -88,7 +88,7 @@ export default function DashboardStats() {
     id: account.id,
     name: account.name,
     currency: account.currency,
-    balance: accountBalances[account.id] ?? Number(account.initial_balance) || 0
+    balance: accountBalances[account.id] ?? (Number(account.initial_balance) || 0)
   })), [accounts, accountBalances]);
 
   const selectedMovements = useMemo(() => movements.filter((movement) => movement.currency === currency), [movements, currency]);
