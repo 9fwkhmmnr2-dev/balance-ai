@@ -14,6 +14,18 @@ type TaskRow = { id: string; title: string; due_date: string | null; status: str
 type EventRow = { id: string; title: string; event_type: "income" | "expense"; amount: number; currency: string; category: string; due_date: string; status: string };
 type NotificationRow = { id: string; title: string; body: string; severity: string; status: string; source_module: string | null; created_at: string };
 type ActivityItem = { id: string; kind: "movement" | "transfer"; title: string; detail: string; amount: number; currency: string; date: string; positive?: boolean };
+type NotificationPreferences = { in_app_enabled?: boolean; module_preferences?: Record<string, boolean> };
+const defaultNotificationModules: Record<string, boolean> = { objectives: true, accounts: true, movements: true, savings: true, operations: true, organizer: true, system: true };
+function notificationModuleKey(source: string | null) {
+  const value = (source ?? "system").toLocaleLowerCase();
+  if (value.includes("goal") || value.includes("objet")) return "objectives";
+  if (value.includes("account") || value.includes("cuenta")) return "accounts";
+  if (value.includes("movement") || value.includes("movim")) return "movements";
+  if (value.includes("saving") || value.includes("ahorro")) return "savings";
+  if (value.includes("operation") || value.includes("operac")) return "operations";
+  if (value.includes("organizer") || value.includes("organiz")) return "organizer";
+  return "system";
+}
 
 const todayKey = () => {
   const now = new Date();
@@ -113,7 +125,9 @@ export default function HomeQuickAccess() {
     ...events.map((item) => ({ id: "event-" + item.id, title: item.title, date: item.due_date, kind: item.event_type === "income" ? "Cobro" : "Pago", detail: item.category + " · " + money(Number(item.amount), item.currency) }))
   ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6), [tasks, events]);
   const wrappedAvailable = new Date().getDate() === 26 || new Date().getDate() === 27;
-  const visibleNotifications = notificationsEnabled ? notifications.slice(0, 5) : [];
+  const enabledNotifications = notificationsEnabled ? notifications.filter((item) => modulePreferences[notificationModuleKey(item.source_module)] !== false) : [];
+  const unreadCount = enabledNotifications.filter((item) => item.status === "unread").length;
+  const visibleNotifications = enabledNotifications.slice(0, 5);
 
   async function markRead(item: NotificationRow) {
     if (item.status !== "unread" || markingId) return;
@@ -143,7 +157,7 @@ export default function HomeQuickAccess() {
   return (
     <section className={styles.root} aria-label="Accesos rápidos">
       <div className={styles.buttons}>
-        {buttons.map((button) => <button key={button.id} type="button" className={active === button.id ? styles.buttonActive : styles.button} onClick={() => setActive((current) => current === button.id ? null : button.id)} aria-expanded={active === button.id} aria-controls="home-quick-panel">
+        {buttons.map((button) => <button key={button.id} type="button" className={active === button.id ? styles.buttonActive : styles.button} onClick={() => { if (active !== button.id) void load(); setActive((current) => current === button.id ? null : button.id); }} aria-expanded={active === button.id} aria-controls="home-quick-panel">
           <span className={styles.iconWrap}><AccessIcon name={button.id} />{button.count ? <i>{button.count > 9 ? "9+" : button.count}</i> : null}</span>
           <span>{button.label}</span>
         </button>)}
