@@ -2780,3 +2780,110 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
 .smart-home-option button.is-enabled{background:rgba(214,184,121,.12);color:#E4CB94}.smart-home-option button:disabled{opacity:.4}
 @media(max-width:700px){.smart-home{height:calc(100dvh - 112px);max-height:none}.smart-home-header{padding:4px 0 14px}.smart-home-brand{font-size:16px}.smart-home-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.smart-widget-L,.smart-widget-M{grid-column:span 2}.smart-widget-S{grid-column:span 1;padding:12px}.smart-widget{padding:14px}.smart-home-editor{max-height:48%}.smart-home-footer{padding-top:9px}}
 @media(max-height:650px){.smart-home{height:calc(100dvh - 88px)}.smart-home-header{padding-bottom:10px}.smart-home-header>p{margin-top:5px}.smart-home-footer{padding-top:7px}}
+
+
+/* COMFORT · tamaños definidos por FINANCE.TRACK y contención del Inicio */
+.smart-home{
+  height:calc(100dvh - 104px);
+  min-height:420px;
+  overflow:visible;
+}
+.smart-home-grid{
+  flex:1 1 0;
+  height:100%;
+  min-height:0;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-auto-rows:max-content;
+  align-content:start;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  padding:2px 5px 18px 1px;
+}
+.smart-widget{
+  grid-column:span 1;
+  min-width:0;
+  min-height:unset;
+  height:auto;
+  overflow:visible;
+  align-self:start;
+}
+.smart-widget-pulse,
+.smart-widget-activity,
+.smart-widget-vera{grid-column:1 / -1}
+.smart-widget-liquidity,
+.smart-widget-cashflow,
+.smart-widget-accounts{grid-column:span 1}
+.smart-widget-heading h2,
+.smart-widget-caption,
+.smart-widget-vera-title,
+.smart-widget-movement strong,
+.smart-widget-movement small{
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+.smart-widget-movement{min-width:0}
+.smart-widget-movement>b{flex:0 0 auto;max-width:48%;overflow-wrap:anywhere;text-align:right;white-space:normal}
+.smart-home-editor{min-width:0;max-width:100%;max-height:46%;overflow-y:auto}
+.smart-home-option{min-width:0}
+.smart-home-option>div{flex:1 1 auto}
+.smart-home-option small{line-height:1.4;overflow-wrap:anywhere}
+.smart-home-customize{flex:0 0 42px}
+@media(max-width:700px){
+  .smart-home{
+    width:100%;
+    height:calc(100dvh - 112px);
+    min-height:420px;
+    max-height:none;
+    padding-bottom:8px;
+  }
+  .smart-home-grid{
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:9px;
+    min-height:0;
+  }
+  .smart-widget-pulse,
+  .smart-widget-activity,
+  .smart-widget-vera{grid-column:1 / -1}
+  .smart-widget-liquidity,
+  .smart-widget-cashflow,
+  .smart-widget-accounts{grid-column:span 1}
+  .smart-widget{padding:13px;overflow:visible}
+  .smart-widget-heading{gap:7px}
+  .smart-widget-heading h2{font-size:13px;line-height:1.3}
+  .smart-widget-main-value{font-size:clamp(18px,5vw,25px)}
+  .smart-widget-movement{gap:7px}
+  .smart-widget-movement>b{font-size:10px;max-width:52%}
+  .smart-home-editor{max-height:48%;padding:12px}
+  .smart-home-footer{gap:8px;flex-wrap:wrap}
+  /* El menú se despliega por encima del tablero y no queda recortado por el contenedor. */
+  .dashboard-identity-compact .mobile-menu{position:relative;z-index:120}
+  .dashboard-identity-compact .mobile-menu-panel{
+    position:fixed;
+    top:86px;
+    left:14px;
+    right:14px;
+    z-index:1000;
+    max-height:calc(100dvh - 104px);
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    padding:10px!important;
+    border:1px solid #40364F;
+    border-radius:13px;
+    background:#17151E;
+    box-shadow:0 18px 45px rgba(0,0,0,.48);
+  }
+  .dashboard-identity-compact .mobile-nav-item{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    min-height:44px;
+    width:100%;
+    white-space:normal;
+  }
+}
+@media(max-height:650px){
+  .smart-home{height:calc(100dvh - 88px);min-height:360px}
+  .smart-home-grid{min-height:0}
+}

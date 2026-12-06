@@ -6,16 +6,15 @@ import MobileMenu from "./mobile-menu";
 type Account = { id: string; name: string; currency: string; balance: number };
 type Movement = { id: string; description: string; category: string; date: string; type: "income" | "expense"; amount: number };
 type WidgetId = "pulse" | "liquidity" | "cashflow" | "activity" | "vera" | "accounts";
-type WidgetSize = "S" | "M" | "L";
-type Widget = { id: WidgetId; enabled: boolean; size: WidgetSize };
+type Widget = { id: WidgetId; enabled: boolean };
 
 const defaults: Widget[] = [
-  { id: "pulse", enabled: true, size: "L" },
-  { id: "liquidity", enabled: true, size: "M" },
-  { id: "cashflow", enabled: true, size: "M" },
-  { id: "activity", enabled: true, size: "L" },
-  { id: "vera", enabled: true, size: "M" },
-  { id: "accounts", enabled: false, size: "M" }
+  { id: "pulse", enabled: true },
+  { id: "liquidity", enabled: true },
+  { id: "cashflow", enabled: true },
+  { id: "activity", enabled: true },
+  { id: "vera", enabled: true },
+  { id: "accounts", enabled: false }
 ];
 const definitions: Record<WidgetId, { title: string; module: string; description: string }> = {
   pulse: { title: "Pulso financiero", module: "Inicio", description: "Tu resultado neto del período" },
@@ -44,8 +43,11 @@ export default function SmartHomeWidgets(props: {
       if (!saved) return;
       const parsed = JSON.parse(saved) as { widgets?: Widget[] };
       if (Array.isArray(parsed.widgets)) {
-        const valid = parsed.widgets.filter((item) => definitions[item.id] && ["S", "M", "L"].includes(item.size));
-        const normalized = defaults.map((item) => valid.find((candidate) => candidate.id === item.id) ?? item);
+        const valid = parsed.widgets.filter((item) => item && definitions[item.id] && typeof item.enabled === "boolean");
+        const normalized = defaults.map((item) => {
+          const savedWidget = valid.find((candidate) => candidate.id === item.id);
+          return savedWidget ? { id: item.id, enabled: savedWidget.enabled } : item;
+        });
         setWidgets(normalized);
       }
     } catch { /* Se conserva la configuración predeterminada si el dato local no es válido. */ }
@@ -60,9 +62,6 @@ export default function SmartHomeWidgets(props: {
       if (!target?.enabled && current.filter((item) => item.enabled && definitions[item.id].module === definitions[id].module).length >= 2) return current;
       return current.map((item) => item.id === id ? { ...item, enabled: !item.enabled } : item);
     });
-  }
-  function resize(id: WidgetId, size: WidgetSize) {
-    setWidgets((current) => current.map((item) => item.id === id ? { ...item, size } : item));
   }
   const maxCashflow = Math.max(1, props.income, props.expenses);
 
@@ -92,7 +91,7 @@ export default function SmartHomeWidgets(props: {
       </section>}
 
       <div className="smart-home-grid">
-        {enabled.map((widget) => <article className={`smart-widget smart-widget-${widget.size.toLowerCase()} smart-widget-${widget.id}`} key={widget.id}>
+        {enabled.map((widget) => <article className={`smart-widget smart-widget-${widget.id}`} key={widget.id}>
           <div className="smart-widget-heading"><div><span>{definitions[widget.id].module}</span><h2>{definitions[widget.id].title}</h2></div><button type="button" aria-label={`Quitar ${definitions[widget.id].title}`} onClick={() => toggle(widget.id)}>−</button></div>
           {widget.id === "pulse" && <><p className="smart-widget-kicker">BALANCE NETO · {props.periodLabel.toUpperCase()}</p><strong className="smart-widget-main-value">{formatMoney(props.periodNet, props.currency)}</strong><p className="smart-widget-caption">{props.periodNet > 0 ? "Tu resultado está en positivo." : props.periodNet < 0 ? "Tus gastos superan tus ingresos." : "Ingresos y gastos equilibrados."}</p><a href="/movimientos">Ver movimientos <span>↗</span></a></>}
           {widget.id === "liquidity" && <><p className="smart-widget-kicker">DISPONIBLE EN {props.currency}</p><strong className="smart-widget-main-value">{formatMoney(props.accountTotal, props.currency)}</strong><p className="smart-widget-caption">{props.accounts.filter((account) => account.currency === props.currency).length} cuentas activas en esta moneda</p><a href="/cuentas">Ir a Mis cuentas <span>↗</span></a></>}
@@ -100,7 +99,6 @@ export default function SmartHomeWidgets(props: {
           {widget.id === "activity" && <>{props.recent.length === 0 ? <p className="smart-widget-empty">Todavía no hay movimientos registrados.</p> : props.recent.slice(0, 3).map((item) => <div className="smart-widget-movement" key={item.id}><div><strong>{item.description}</strong><small>{item.category} · {item.date}</small></div><b className={item.type === "income" ? "amount-income" : "amount-expense"}>{item.type === "income" ? "+" : "−"}{formatMoney(item.amount, props.currency)}</b></div>)}<a href="/movimientos">Ver todos <span>↗</span></a></>}
           {widget.id === "vera" && <><p className="smart-widget-vera-title">{props.veraTitle}</p><p className="smart-widget-caption">{props.veraDescription}</p><a href="/vera">Abrir VERA <span>↗</span></a></>}
           {widget.id === "accounts" && <>{props.accounts.length === 0 ? <p className="smart-widget-empty">Todavía no hay cuentas activas.</p> : props.accounts.slice(0, 4).map((account) => <div className="smart-widget-movement" key={account.id}><div><strong>{account.name}</strong><small>{account.currency}</small></div><b>{formatMoney(account.balance, account.currency)}</b></div>)}<a href="/cuentas">Ver cuentas <span>↗</span></a></>}
-          <div className="smart-widget-size" aria-label="Tamaño del widget">{(["S", "M", "L"] as WidgetSize[]).map((size) => <button type="button" key={size} className={widget.size === size ? "active" : ""} onClick={() => resize(widget.id, size)}>{size}</button>)}</div>
         </article>)}
       </div>
       <footer className="smart-home-footer"><span>{enabled.length} widgets activos</span><button type="button" onClick={props.onRefresh}>Actualizar datos</button></footer>
