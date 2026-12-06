@@ -77,7 +77,7 @@ export default function DashboardStats() {
     const balances: Record<string, number> = {};
     accounts.forEach((account) => { balances[account.id] = Number(account.initial_balance) || 0; });
     movements.forEach((movement) => {
-      if (!movement.account_id || balances[movement.account_id] === undefined) return;
+      if (movement.voided_at || !movement.account_id || balances[movement.account_id] === undefined) return;
       balances[movement.account_id] += (movement.type === "income" ? 1 : -1) * Number(movement.amount);
     });
     transfers.forEach((transfer) => {
