@@ -33,13 +33,26 @@ const money = (amount: number, currency: string) => {
 const dateLabel = (value: string | null) => value ? new Date(value + "T12:00:00").toLocaleDateString("es-AR", { day: "numeric", month: "short" }) : "Sin fecha";
 const optionalTable = (code?: string) => code === "42P01" || code === "PGRST205";
 
+function quoteRate(code: string, side: "buy" | "sell", quotes: Quote[]) {
+  if (code === "ARS") return { value: 1, stale: false };
+  const candidates = quotes
+    .filter((quote) => quote.currency === code && Number.isFinite(quote[side]) && quote[side] > 0)
+    .sort((a, b) => Date.parse(b.lastScrapedAt) - Date.parse(a.lastScrapedAt));
+  const selected = candidates.find((quote) => !quote.stale) ?? candidates[0];
+  return selected ? { value: selected[side], stale: selected.stale } : null;
+}
+
 function toProfileCurrency(value: number, from: string, target: string, quotes: Quote[]) {
   if (from === target) return value;
-  const rate = (code: string, side: "buy" | "sell") => code === "ARS" ? 1 : quotes.find((quote) => quote.currency === code && !quote.stale)?.[side] ?? null;
-  const fromRate = rate(from, "buy");
-  const targetRate = rate(target, "sell");
-  if (fromRate === null || targetRate === null) return null;
-  return value * fromRate / targetRate;
+  const fromRate = quoteRate(from, "buy", quotes);
+  const targetRate = quoteRate(target, "sell", quotes);
+  if (!fromRate || !targetRate) return null;
+  return value * fromRate.value / targetRate.value;
+}
+
+function usesStaleQuote(from: string, target: string, quotes: Quote[]) {
+  if (from === target) return false;
+  return Boolean(quoteRate(from, "buy", quotes)?.stale || quoteRate(target, "sell", quotes)?.stale);
 }
 
 function addRecurringDate(value: string, frequency: RecurringRule["frequency"], startDate: string) {
@@ -117,7 +130,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
       .sort((a, b) => (b.amount - b.previous) - (a.amount - a.previous))[0] ?? null;
   }, [movements, currency, lastSevenStart, previousSevenStart, previousSevenEnd, today]);
 
-  const selectedCurrencyLiquidity = accounts.filter((account) => account.currency === currency).reduce((sum, account) => sum + Math.max(0, Number(account.balance)), 0);
+  const selectedCurrencyLiquidity = accounts.reduce((sum, account) => sum + (toProfileCurrency(Math.max(0, Number(account.balance)), account.currency, currency, fxQuotes) ?? 0), 0);
   const featuredAccounts = useMemo(() => {
     const ranked = accounts.map((account) => ({
       account,
@@ -135,7 +148,10 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
     for (const account of accounts) {
       const converted = toProfileCurrency(Math.max(0, Number(account.balance)), account.currency, currency, fxQuotes);
       if (converted === null) partial = true;
-      else current += converted;
+      else {
+        current += converted;
+        if (usesStaleQuote(account.currency, currency, fxQuotes)) partial = true;
+      }
     }
     let recurringIncome = 0;
     let recurringExpense = 0;
@@ -143,6 +159,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
       if (!rule.is_active || rule.start_date > monthEnd || (rule.end_date && rule.end_date < today)) continue;
       const converted = toProfileCurrency(Number(rule.amount), rule.currency, currency, fxQuotes);
       if (converted === null) { partial = true; continue; }
+      if (usesStaleQuote(rule.currency, currency, fxQuotes)) partial = true;
       const related = movements.filter((item) => !item.voided_at && item.recurring_rule_id === rule.id);
       const confirmedDates = new Set(related.map((item) => item.recurring_period_date || item.movement_date));
       let occurrence = rule.next_due_date;
@@ -206,7 +223,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
   const savingsScore = hasActiveGoal && savingsCoverage !== null ? Math.max(0, Math.min(100, Math.round((savingsCoverage / 3) * 100))) : null;
   const commitmentScore = recurringMetrics.expected > 0 ? Math.max(0, Math.min(100, Math.round((recurringMetrics.confirmed / recurringMetrics.expected) * 100))) : null;
   const liquidityCoverage = expenses > 0 ? selectedCurrencyLiquidity / expenses : null;
-  const liquidityScore = liquidityCoverage !== null && accounts.some((account) => account.currency === currency)
+  const liquidityScore = liquidityCoverage !== null && accounts.length > 0
     ? Math.max(0, Math.min(100, Math.round((liquidityCoverage / 3) * 100))) : null;
   const stabilityScore = historyWithData.length >= 2
     ? Math.round((historyWithData.filter((item) => item.total >= 0).length / historyWithData.length) * 100) : null;
