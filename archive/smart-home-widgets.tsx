@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import MobileMenu from "./mobile-menu";
+import MobileMenu from "../components/mobile-menu";
 
 type Account = { id: string; name: string; currency: string; balance: number };
 type Movement = { id: string; description: string; category: string; date: string; type: "income" | "expense"; amount: number };
