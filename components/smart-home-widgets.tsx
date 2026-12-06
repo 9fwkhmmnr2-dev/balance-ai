@@ -68,13 +68,11 @@ export default function SmartHomeWidgets(props: {
 
   return (
     <div className="smart-home">
-      <header className="smart-home-header">
-        <div className="smart-home-brand-row">
-          <MobileMenu />
-          <div className="smart-home-brand">FINANCE<span>.</span>TRACK</div>
-          <button className="smart-home-customize" type="button" aria-label="Personalizar Inicio" onClick={() => setEditorOpen((open) => !open)}><span><i/><i/><i/><i/></span></button>
-        </div>
-        <p>Tu panorama financiero, a tu manera.</p>
+      <header className="dashboard-identity-compact" aria-label="FINANCETRACK">
+        <MobileMenu />
+        <div className="dashboard-identity-brand">FINANCE<span>.</span>TRACK</div>
+        <p>Entendé qué está pasando con tu dinero.</p>
+        <button className="smart-home-customize" type="button" aria-label="Personalizar Inicio" onClick={() => setEditorOpen((open) => !open)}><span><i/><i/><i/><i/></span></button>
       </header>
 
       {editorOpen && <section className="smart-home-editor">
