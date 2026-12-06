@@ -170,7 +170,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
     ? Math.round((historyWithData.filter((item) => item.total >= 0).length / historyWithData.length) * 100) : null;
   const healthComponents = [
     { label: "Balance mensual", score: balanceScore, weight: 25 },
-    { label: "Ahorro acumulado", score: savingsScore, weight: 25 },
+    { label: "Ahorro en objetivos", score: savingsScore, weight: 25 },
     { label: "Compromisos", score: commitmentScore, weight: 20 },
     { label: "Liquidez", score: liquidityScore, weight: 20 },
     { label: "Estabilidad", score: stabilityScore, weight: 10 },
@@ -329,6 +329,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
           <div className="ft-home-flow-row"><span>Gastos</span><strong className="is-negative">{money(expenses, currency)}</strong></div>
           <div className="ft-home-flow-bar"><i className="expense" style={{ width: (expenses / Math.max(1, income, expenses) * 100) + "%" }} /></div>
           <div className="ft-home-flow-surplus"><span>Excedente del mes</span><strong className={net >= 0 ? "is-positive" : "is-negative"}>{money(net, currency)}</strong></div>
+          {recurringMetrics.expected > 0 && <div className="ft-home-recurring-status"><span>Recurrentes confirmados / previstos</span><strong>{money(recurringMetrics.confirmed, currency)} / {money(recurringMetrics.expected, currency)}</strong><small>Compromisos con vencimiento hasta hoy</small></div>}
           <div className="ft-home-donut-section">
             <div className="ft-home-donut" style={{ background: chartGradient }}><div><strong>{chartTotal > 0 ? money(chartTotal, currency) : "—"}</strong><small>{chartMode === "expense" ? "Gastos" : "Ingresos"}</small></div></div>
             <div className="ft-home-donut-details">
