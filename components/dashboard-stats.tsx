@@ -14,6 +14,9 @@ type Movement = {
   movement_date: string;
   description: string;
   category: string;
+  recurring_rule_id: string | null;
+  recurring_period_date: string | null;
+  voided_at: string | null;
 };
 type Account = {
   id: string;
@@ -40,7 +43,7 @@ export default function DashboardStats() {
       const userId = auth.user.id;
       const [{ data: profile, error: profileError }, { data: movementRows, error: movementError }, { data: accountRows, error: accountError }, { data: transferRows, error: transferError }] = await Promise.all([
         supabase.from("financial_profiles").select("currency").eq("user_id", userId).maybeSingle(),
-        supabase.from("movements").select("id, account_id, type, amount, currency, movement_date, description, category").eq("user_id", userId).order("movement_date", { ascending: false }).order("created_at", { ascending: false }),
+        supabase.from("movements").select("id, account_id, type, amount, currency, movement_date, description, category, recurring_rule_id, recurring_period_date, voided_at").eq("user_id", userId).order("movement_date", { ascending: false }).order("created_at", { ascending: false }),
         supabase.from("financial_accounts").select("id, name, currency, initial_balance, is_archived").eq("user_id", userId).order("created_at", { ascending: true }),
         supabase.from("account_transfers").select("from_account_id, to_account_id, amount").eq("user_id", userId)
       ]);
