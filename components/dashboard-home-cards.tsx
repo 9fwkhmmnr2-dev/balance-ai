@@ -251,9 +251,8 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
     fetch("/api/currency-quotes", { cache: "no-store" }).then(async (response) => {
       const payload = await response.json() as { quotes?: Quote[] };
       if (!response.ok) throw new Error("Cotización no disponible");
-      const validQuotes = (payload.quotes ?? []).filter((item) => !item.stale);
       if (active) setFxQuotes(payload.quotes ?? []);
-    }).catch(() => { if (active) setQuoteStatus("unavailable"); });
+    }).catch(() => { if (active) setFxQuotes([]); });
     return () => { active = false; };
   }, []);
 
