@@ -130,6 +130,16 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
       .sort((a, b) => (b.amount - b.previous) - (a.amount - a.previous))[0] ?? null;
   }, [movements, currency, lastSevenStart, previousSevenStart, previousSevenEnd, today]);
 
+  const currencyBreakdown = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const account of accounts) {
+      const balance = Math.max(0, Number(account.balance) || 0);
+      if (balance <= 0) continue;
+      totals.set(account.currency, (totals.get(account.currency) ?? 0) + balance);
+    }
+    return Array.from(totals, ([code, amount]) => ({ code, amount }))
+      .sort((a, b) => a.code.localeCompare(b.code));
+  }, [accounts]);
   const selectedCurrencyLiquidity = accounts.reduce((sum, account) => sum + (toProfileCurrency(Math.max(0, Number(account.balance)), account.currency, currency, fxQuotes) ?? 0), 0);
   const featuredAccounts = useMemo(() => {
     const ranked = accounts.map((account) => ({
@@ -379,7 +389,11 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
             <button type="button" className={liquidityMode === "monthEnd" ? "active" : ""} aria-pressed={liquidityMode === "monthEnd"} onClick={() => setLiquidityMode("monthEnd")}>Fin de mes</button>
           </div>
           <div className="ft-home-liquidity-total">{money(liquidityMode === "today" ? liquidityProjection.current : liquidityProjection.projected, currency)}</div>
-          <p className="ft-home-card-note">{liquidityMode === "today" ? "Liquidez actual consolidada en " + currency : "Proyección al " + dateLabel(monthEnd) + " según reglas recurrentes activas."}</p>
+          <p className="ft-home-card-note">{liquidityMode === "today" ? "Liquidez actual · " + currency : "Proyección al " + dateLabel(monthEnd) + " · " + currency}</p>
+          <div className="ft-home-currency-breakdown" aria-label="Distribución de liquidez por moneda">
+            {currencyBreakdown.map((item) => <div className="ft-home-currency-row" key={item.code}><span>{item.code}</span><strong>{money(item.amount, item.code)}</strong></div>)}
+            {currencyBreakdown.length === 0 && <small className="ft-home-footnote">No hay saldos disponibles para distribuir.</small>}
+          </div>
           <div className="ft-home-featured-accounts">
             {featuredAccounts.map((account) => <div className="ft-home-featured-account" key={account.id}><span title={account.name}>{account.name}</span><strong>{money(Number(account.balance), account.currency)}</strong></div>)}
             {featuredAccounts.length === 0 && <small className="ft-home-footnote">Agregá cuentas para consultar tu liquidez.</small>}
@@ -389,7 +403,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
             <div><span>Gastos recurrentes</span><strong className="is-negative">− {money(liquidityProjection.recurringExpense, currency)}</strong></div>
           </div>}
           {liquidityProjection.partial && <small className="ft-home-footnote">Proyección parcial: faltan cotizaciones vigentes para convertir alguna moneda.</small>}
-          <small className="ft-home-footnote">Las cuentas destacadas se administran desde Mis cuentas. Los importes convertidos son estimaciones de referencia.</small>
+          <small className="ft-home-footnote">Podés cambiar tus cuentas destacadas desde <a href="/cuentas">Mis cuentas</a>.</small>
         </article>
 
         <article className="ft-home-card ft-home-flow">
