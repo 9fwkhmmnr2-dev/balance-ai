@@ -3389,3 +3389,28 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
 .ft-home-recurring-status span{font-size:9px;color:#A6A197;overflow-wrap:anywhere}
 .ft-home-recurring-status strong{font-size:9px;color:#E8E3D9;text-align:right}
 .ft-home-recurring-status small{grid-column:1/-1;font-size:8px;color:#858078}
+
+
+/* Liquidez · cuentas destacadas y simulación de cierre mensual */
+.ft-home-liquidity-switch{display:flex;gap:4px;align-self:flex-start;padding:3px;border:1px solid rgba(255,255,255,.08);border-radius:9px;background:rgba(255,255,255,.025)}
+.ft-home-liquidity-switch button{border:0;border-radius:6px;padding:5px 9px;background:transparent;color:#9C978E;font-size:9px;font-weight:600;cursor:pointer}
+.ft-home-liquidity-switch button.active{background:rgba(200,169,107,.14);color:#E6D2A7}
+.ft-home-featured-accounts{display:grid;gap:5px;min-width:0}
+.ft-home-featured-account{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;padding-top:5px;border-top:1px solid rgba(255,255,255,.055)}
+.ft-home-featured-account span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#B9B4AA;font-size:9px}
+.ft-home-featured-account strong{flex:0 0 auto;color:#E8E3D9;font-size:9px;text-align:right}
+.ft-home-projection-breakdown{display:grid;gap:4px;padding-top:6px;border-top:1px solid rgba(255,255,255,.07)}
+.ft-home-projection-breakdown>div{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.ft-home-projection-breakdown span,.ft-home-projection-breakdown strong{font-size:9px}
+.ft-home-projection-breakdown span{color:#A6A197}
+.ft-home-projection-breakdown strong{white-space:nowrap}
+.account-feature-star{display:inline-flex;align-items:center;justify-content:center;width:29px;height:29px;margin-left:auto;border:1px solid rgba(214,184,121,.22);border-radius:9px;background:rgba(255,255,255,.025);color:#8F897E;font-size:19px;line-height:1;cursor:pointer}
+.account-feature-star.is-featured{border-color:rgba(214,184,121,.48);background:rgba(214,184,121,.1);color:#D6B879}
+.account-feature-star:focus-visible{outline:2px solid #D6B879;outline-offset:2px}
+.accounts-feature-hint{max-width:620px;margin-top:5px;color:#8F897E;font-size:11px;line-height:1.45}
+@media(max-width:700px){
+ .ft-home-liquidity-switch button{padding:5px 8px;font-size:8px}
+ .ft-home-featured-account span,.ft-home-featured-account strong{font-size:8px}
+ .ft-home-projection-breakdown span,.ft-home-projection-breakdown strong{font-size:8px}
+ .accounts-feature-hint{font-size:10px}
+}
