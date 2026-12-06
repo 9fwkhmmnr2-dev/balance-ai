@@ -19,7 +19,7 @@ type Account = {
   is_featured: boolean | null;
   created_at: string;
 };
-type Movement = { account_id: string | null; type: "income" | "expense"; amount: number; currency: string };
+type Movement = { account_id: string | null; type: "income" | "expense"; amount: number; currency: string; voided_at: string | null };
 type Transfer = { from_account_id: string; to_account_id: string; amount: number };
 type FxQuote = { id: string; currency: string; sell: number; stale: boolean };
 
@@ -88,7 +88,7 @@ export default function AccountsView() {
 
       const [{ data: accountRows, error: accountError }, { data: movementRows, error: movementError }, { data: transferRows, error: transferError }] = await Promise.all([
         supabase.from("financial_accounts").select("id, name, type, currency, initial_balance, is_archived, is_featured, created_at").eq("user_id", auth.user.id).order("created_at", { ascending: true }),
-        supabase.from("movements").select("account_id, type, amount, currency").eq("user_id", auth.user.id).not("account_id", "is", null),
+        supabase.from("movements").select("account_id, type, amount, currency, voided_at").eq("user_id", auth.user.id).not("account_id", "is", null),
         supabase.from("account_transfers").select("from_account_id, to_account_id, amount").eq("user_id", auth.user.id)
       ]);
       if (accountError) {
@@ -132,7 +132,7 @@ export default function AccountsView() {
     const result: Record<string, number> = {};
     accounts.forEach((account) => { result[account.id] = Number(account.initial_balance); });
     movements.forEach((movement) => {
-      if (!movement.account_id || result[movement.account_id] === undefined) return;
+      if (movement.voided_at || !movement.account_id || result[movement.account_id] === undefined) return;
       result[movement.account_id] += (movement.type === "income" ? 1 : -1) * Number(movement.amount);
     });
     transfers.forEach((transfer) => {
