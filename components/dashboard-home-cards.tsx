@@ -17,7 +17,7 @@ type Movement = {
   recurring_period_date: string | null;
   voided_at: string | null;
 };
-type Account = { id: string; name: string; currency: string; balance: number };
+type Account = { id: string; name: string; currency: string; balance: number; is_featured: boolean | null };
 type Goal = { id: string; title: string; target_amount: number; currency: string; target_date: string | null; status: string; is_priority: boolean };
 type GoalMovement = { goal_id: string; type: "income" | "expense"; amount: number | string; goal_amount: number | string; status: string };
 type RecurringRule = { id: string; event_type: "income" | "expense"; amount: number | string; currency: string; frequency: "weekly" | "biweekly" | "monthly" | "yearly"; start_date: string; next_due_date: string; end_date: string | null; is_active: boolean };
@@ -32,6 +32,15 @@ const money = (amount: number, currency: string) => {
 };
 const dateLabel = (value: string | null) => value ? new Date(value + "T12:00:00").toLocaleDateString("es-AR", { day: "numeric", month: "short" }) : "Sin fecha";
 const optionalTable = (code?: string) => code === "42P01" || code === "PGRST205";
+
+function toProfileCurrency(value: number, from: string, target: string, quotes: Quote[]) {
+  if (from === target) return value;
+  const arsRate = (code: string) => code === "ARS" ? 1 : quotes.find((quote) => quote.currency === code && !quote.stale)?.sell ?? null;
+  const fromRate = arsRate(from);
+  const targetRate = arsRate(target);
+  if (fromRate === null || targetRate === null) return null;
+  return value * fromRate / targetRate;
+}
 
 function addRecurringDate(value: string, frequency: RecurringRule["frequency"], startDate: string) {
   const date = new Date(value + "T12:00:00");
@@ -62,7 +71,7 @@ function Sparkline({ values }: { values: number[] }) {
 }
 
 export default function DashboardHomeCards({ currency, movements, accounts }: { currency: string; movements: Movement[]; accounts: Account[] }) {
-  const [quote, setQuote] = useState<Quote | null>(null);
+  const [fxQuotes, setFxQuotes] = useState<Quote[]>([]);
   const [quoteStatus, setQuoteStatus] = useState<"loading" | "ready" | "unavailable">("loading");
   const [goal, setGoal] = useState<Goal | null>(null);
   const [goalSaved, setGoalSaved] = useState(0);
@@ -71,6 +80,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
   const [recurringRules, setRecurringRules] = useState<RecurringRule[]>([]);
   const [isPlus, setIsPlus] = useState(false);
   const [chartMode, setChartMode] = useState<"expense" | "income">("expense");
+  const [liquidityMode, setLiquidityMode] = useState<"today" | "monthEnd">("today");
   const [nextTask, setNextTask] = useState<Task | null>(null);
   const [nextEvent, setNextEvent] = useState<CalendarEvent | null>(null);
   const [contextLoaded, setContextLoaded] = useState(false);
@@ -79,7 +89,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
   const today = dateKey(now);
   const monthStart = dateKey(new Date(now.getFullYear(), now.getMonth(), 1));
   const monthEnd = dateKey(new Date(now.getFullYear(), now.getMonth() + 1, 0));
-  const currentMonth = useMemo(() => movements.filter((item) => !item.voided_at && item.movement_date >= monthStart && item.movement_date <= today), [movements, monthStart, today]);
+  const currentMonth = useMemo(() => movements.filter((item) => !item.voided_at && item.currency === currency && item.movement_date >= monthStart && item.movement_date <= today), [movements, monthStart, today]);
   const income = currentMonth.filter((item) => item.type === "income").reduce((sum, item) => sum + Number(item.amount), 0);
   const expenses = currentMonth.filter((item) => item.type === "expense").reduce((sum, item) => sum + Number(item.amount), 0);
   const net = income - expenses;
@@ -87,7 +97,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
   const trend = useMemo(() => Array.from({ length: 30 }, (_, index) => {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (29 - index));
     const key = dateKey(day);
-    return movements.filter((item) => !item.voided_at && item.movement_date === key).reduce((sum, item) => sum + (item.type === "income" ? 1 : -1) * Number(item.amount), 0);
+    return movements.filter((item) => !item.voided_at && item.currency === currency && item.movement_date === key).reduce((sum, item) => sum + (item.type === "income" ? 1 : -1) * Number(item.amount), 0);
   }), [movements, today]);
 
   const lastSevenStart = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6));
@@ -96,7 +106,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
   const categoryChange = useMemo(() => {
     const sums = (from: string, to: string) => {
       const map = new Map<string, number>();
-      movements.filter((item) => !item.voided_at && item.type === "expense" && item.movement_date >= from && item.movement_date <= to).forEach((item) => {
+      movements.filter((item) => !item.voided_at && item.currency === currency && item.type === "expense" && item.movement_date >= from && item.movement_date <= to).forEach((item) => {
         const key = item.category?.trim() || "Sin categoría";
         map.set(key, (map.get(key) ?? 0) + Number(item.amount));
       });
@@ -106,7 +116,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
     const previous = sums(previousSevenStart, previousSevenEnd);
     return Array.from(current, ([name, amount]) => ({ name, amount, previous: previous.get(name) ?? 0 }))
       .sort((a, b) => (b.amount - b.previous) - (a.amount - a.previous))[0] ?? null;
-  }, [movements, lastSevenStart, previousSevenStart, previousSevenEnd, today]);
+  }, [movements, currency, lastSevenStart, previousSevenStart, previousSevenEnd, today]);
 
   const liquidityByCurrency = useMemo(() => {
     const map = new Map<string, number>();
@@ -116,6 +126,46 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
   const arsTotal = liquidityByCurrency.find((item) => item.code === "ARS")?.amount ?? 0;
   const arsAccounts = accounts.filter((account) => account.currency === "ARS").length;
   const selectedCurrencyLiquidity = accounts.filter((account) => account.currency === currency).reduce((sum, account) => sum + Math.max(0, Number(account.balance)), 0);
+  const featuredAccounts = useMemo(() => {
+    const ranked = accounts.map((account) => ({
+      account,
+      converted: toProfileCurrency(Number(account.balance), account.currency, currency, fxQuotes)
+    }));
+    const compare = (a: typeof ranked[number], b: typeof ranked[number]) =>
+      (b.converted ?? Number.NEGATIVE_INFINITY) - (a.converted ?? Number.NEGATIVE_INFINITY);
+    const manual = ranked.filter((item) => item.account.is_featured === true).sort(compare);
+    const automatic = ranked.filter((item) => item.account.is_featured === null).sort(compare);
+    return [...manual, ...automatic].slice(0, 3).map((item) => item.account);
+  }, [accounts, currency, fxQuotes]);
+  const liquidityProjection = useMemo(() => {
+    let current = 0;
+    let partial = false;
+    for (const account of accounts) {
+      const converted = toProfileCurrency(Math.max(0, Number(account.balance)), account.currency, currency, fxQuotes);
+      if (converted === null) partial = true;
+      else current += converted;
+    }
+    let recurringIncome = 0;
+    let recurringExpense = 0;
+    for (const rule of recurringRules) {
+      if (!rule.is_active || rule.start_date > monthEnd || (rule.end_date && rule.end_date < today)) continue;
+      const converted = toProfileCurrency(Number(rule.amount), rule.currency, currency, fxQuotes);
+      if (converted === null) { partial = true; continue; }
+      const related = movements.filter((item) => !item.voided_at && item.recurring_rule_id === rule.id);
+      const confirmedDates = new Set(related.map((item) => item.recurring_period_date || item.movement_date));
+      let occurrence = rule.next_due_date < today ? today : rule.next_due_date;
+      let guard = 0;
+      while (occurrence <= monthEnd && guard < 100) {
+        if (!confirmedDates.has(occurrence)) {
+          if (rule.event_type === "income") recurringIncome += converted;
+          else recurringExpense += converted;
+        }
+        occurrence = addRecurringDate(occurrence, rule.frequency, rule.start_date);
+        guard += 1;
+      }
+    }
+    return { current, projected: current + recurringIncome - recurringExpense, recurringIncome, recurringExpense, partial };
+  }, [accounts, currency, fxQuotes, recurringRules, movements, today, monthEnd]);
 
   const recurringMetrics = useMemo(() => {
     const rules = recurringRules.filter((rule) => rule.is_active && rule.event_type === "expense" && rule.currency === currency && rule.start_date <= today && (!rule.end_date || rule.end_date >= monthStart));
@@ -208,8 +258,8 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
     fetch("/api/currency-quotes", { cache: "no-store" }).then(async (response) => {
       const payload = await response.json() as { quotes?: Quote[] };
       if (!response.ok) throw new Error("Cotización no disponible");
-      const usd = (payload.quotes ?? []).find((item) => item.currency === "USD" && item.id === "oficial" && !item.stale);
-      if (active) { setQuote(usd ?? null); setQuoteStatus(usd ? "ready" : "unavailable"); }
+      const validQuotes = (payload.quotes ?? []).filter((item) => !item.stale);
+      if (active) { setFxQuotes(payload.quotes ?? []); setQuoteStatus(validQuotes.length > 0 ? "ready" : "unavailable"); }
     }).catch(() => { if (active) setQuoteStatus("unavailable"); });
     return () => { active = false; };
   }, []);
@@ -315,12 +365,22 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
 
         <article className="ft-home-card ft-home-liquidity">
           <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">MIS CUENTAS</span><h2>Liquidez disponible</h2></div><a href="/cuentas">Cuentas</a></div>
-          <div className="ft-home-liquidity-total">{arsAccounts > 0 ? money(arsTotal, "ARS") : "Sin cuentas ARS"}</div>
-          <p className="ft-home-card-note">{arsAccounts} {arsAccounts === 1 ? "cuenta activa en pesos" : "cuentas activas en pesos"} · Los saldos de otras monedas se muestran por separado.</p>
-          {liquidityByCurrency.filter((item) => item.code !== "ARS").slice(0, 2).map((item) => <div className="ft-home-currency-line" key={item.code}><span>{item.code}</span><strong>{money(item.amount, item.code)}</strong></div>)}
-          <div className="ft-home-quote"><span>Referencia oficial · vendedor</span><strong>{quoteStatus === "ready" && quote ? "1 USD = " + money(quote.sell, "ARS") : quoteStatus === "loading" ? "Consultando…" : "Cotización no disponible"}</strong></div>
-          {quote?.lastScrapedAt && <small className="ft-home-quote-date">Actualizada {new Date(quote.lastScrapedAt).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}{quote.marketClosed ? " · Último dato disponible" : ""}</small>}
-          <small className="ft-home-footnote">La cotización es solo de referencia; no convierte ni modifica tus saldos.</small>
+          <div className="ft-home-liquidity-switch" role="group" aria-label="Período de liquidez">
+            <button type="button" className={liquidityMode === "today" ? "active" : ""} aria-pressed={liquidityMode === "today"} onClick={() => setLiquidityMode("today")}>Hoy</button>
+            <button type="button" className={liquidityMode === "monthEnd" ? "active" : ""} aria-pressed={liquidityMode === "monthEnd"} onClick={() => setLiquidityMode("monthEnd")}>Fin de mes</button>
+          </div>
+          <div className="ft-home-liquidity-total">{money(liquidityMode === "today" ? liquidityProjection.current : liquidityProjection.projected, currency)}</div>
+          <p className="ft-home-card-note">{liquidityMode === "today" ? "Liquidez actual consolidada en " + currency : "Proyección al " + dateLabel(monthEnd) + " según reglas recurrentes activas."}</p>
+          <div className="ft-home-featured-accounts">
+            {featuredAccounts.map((account) => <div className="ft-home-featured-account" key={account.id}><span title={account.name}>{account.name}</span><strong>{money(Number(account.balance), account.currency)}</strong></div>)}
+            {featuredAccounts.length === 0 && <small className="ft-home-footnote">Agregá cuentas para consultar tu liquidez.</small>}
+          </div>
+          {liquidityMode === "monthEnd" && <div className="ft-home-projection-breakdown">
+            <div><span>Ingresos recurrentes</span><strong className="is-positive">+ {money(liquidityProjection.recurringIncome, currency)}</strong></div>
+            <div><span>Gastos recurrentes</span><strong className="is-negative">− {money(liquidityProjection.recurringExpense, currency)}</strong></div>
+          </div>}
+          {liquidityProjection.partial && <small className="ft-home-footnote">Proyección parcial: faltan cotizaciones vigentes para convertir alguna moneda.</small>}
+          <small className="ft-home-footnote">Las cuentas destacadas se administran desde Mis cuentas. Los importes convertidos son estimaciones de referencia.</small>
         </article>
 
         <article className="ft-home-card ft-home-flow">
