@@ -16,10 +16,12 @@ type Account = {
   currency: Currency;
   initial_balance: number;
   is_archived: boolean;
+  is_featured: boolean | null;
   created_at: string;
 };
 type Movement = { account_id: string | null; type: "income" | "expense"; amount: number; currency: string };
 type Transfer = { from_account_id: string; to_account_id: string; amount: number };
+type FxQuote = { id: string; currency: string; sell: number; stale: boolean };
 
 const accountTypes: { value: AccountType; label: string }[] = [
   { value: "cash", label: "Efectivo" },
@@ -50,10 +52,20 @@ function money(value: number, currency: string) {
   }
 }
 
+function toProfileCurrency(value: number, from: string, target: string, quotes: FxQuote[]) {
+  if (from === target) return value;
+  const arsRate = (code: string) => code === "ARS" ? 1 : quotes.find((quote) => quote.currency === code && !quote.stale)?.sell ?? null;
+  const fromRate = arsRate(from);
+  const targetRate = arsRate(target);
+  if (fromRate === null || targetRate === null) return null;
+  return value * fromRate / targetRate;
+}
+
 export default function AccountsView() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [movements, setMovements] = useState<Movement[]>([]);
   const [transfers, setTransfers] = useState<Transfer[]>([]);
+  const [fxQuotes, setFxQuotes] = useState<FxQuote[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -75,7 +87,7 @@ export default function AccountsView() {
       if (authError || !auth.user) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
 
       const [{ data: accountRows, error: accountError }, { data: movementRows, error: movementError }, { data: transferRows, error: transferError }] = await Promise.all([
-        supabase.from("financial_accounts").select("id, name, type, currency, initial_balance, is_archived, created_at").eq("user_id", auth.user.id).order("created_at", { ascending: true }),
+        supabase.from("financial_accounts").select("id, name, type, currency, initial_balance, is_archived, is_featured, created_at").eq("user_id", auth.user.id).order("created_at", { ascending: true }),
         supabase.from("movements").select("account_id, type, amount, currency").eq("user_id", auth.user.id).not("account_id", "is", null),
         supabase.from("account_transfers").select("from_account_id, to_account_id, amount").eq("user_id", auth.user.id)
       ]);
@@ -95,6 +107,14 @@ export default function AccountsView() {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/currency-quotes", { cache: "no-store" }).then(async (response) => {
+      if (!response.ok) return;
+      const payload = await response.json() as { quotes?: FxQuote[] };
+      setFxQuotes(payload.quotes ?? []);
+    }).catch(() => setFxQuotes([]));
   }, []);
 
   useEffect(() => {
@@ -124,11 +144,35 @@ export default function AccountsView() {
 
   const activeAccounts = accounts.filter((account) => !account.is_archived);
   const visibleAccounts = accounts.filter((account) => showArchived || !account.is_archived);
+  const featuredIds = useMemo(() => {
+    const ranked = activeAccounts.map((account) => ({
+      account,
+      converted: toProfileCurrency(balances[account.id] ?? Number(account.initial_balance), account.currency, profileCurrency, fxQuotes)
+    }));
+    const compare = (a: typeof ranked[number], b: typeof ranked[number]) =>
+      (b.converted ?? Number.NEGATIVE_INFINITY) - (a.converted ?? Number.NEGATIVE_INFINITY) ||
+      a.account.created_at.localeCompare(b.account.created_at);
+    const manual = ranked.filter((item) => item.account.is_featured === true).sort(compare);
+    const automatic = ranked.filter((item) => item.account.is_featured === null).sort(compare);
+    return [...manual, ...automatic].slice(0, 3).map((item) => item.account.id);
+  }, [activeAccounts, balances, profileCurrency, fxQuotes]);
   const totals = useMemo(() => {
     const values: Record<string, number> = {};
     activeAccounts.forEach((account) => { values[account.currency] = (values[account.currency] ?? 0) + (balances[account.id] ?? 0); });
     return Object.entries(values).sort(([a], [b]) => a.localeCompare(b));
   }, [activeAccounts, balances]);
+
+  async function toggleFeatured(account: Account) {
+    const currentlyFeatured = featuredIds.includes(account.id);
+    setNotice("");
+    const { data: auth, error: authError } = await supabase.auth.getUser();
+    if (authError || !auth.user) { setNotice("Tu sesión venció. Volvé a iniciar sesión."); return; }
+    const { error: updateError } = await supabase.from("financial_accounts")
+      .update({ is_featured: !currentlyFeatured, updated_at: new Date().toISOString() })
+      .eq("id", account.id).eq("user_id", auth.user.id);
+    if (updateError) setNotice("No pudimos actualizar la cuenta destacada. Intentá nuevamente.");
+    else await loadAccounts();
+  }
 
   function resetForm() {
     setName("");
@@ -256,9 +300,9 @@ export default function AccountsView() {
           {totals.length === 0 ? <p className="accounts-muted">Todavía no agregaste cuentas.</p> : <div className="accounts-total-grid">{totals.map(([code, value]) => <article className="accounts-total-card" key={code}><span>{code}</span><strong>{money(value, code)}</strong></article>)}</div>}
         </section>
 
-        <div className="accounts-list-heading"><div><p className="eyebrow">TU ORGANIZACIÓN</p><h2>{showArchived ? "Todas las cuentas" : "Cuentas activas"}</h2></div><button className="accounts-text-button" onClick={() => setShowArchived((value) => !value)}>{showArchived ? "Ocultar archivadas" : "Ver archivadas"}</button></div>
+        <div className="accounts-list-heading"><div><p className="eyebrow">TU ORGANIZACIÓN</p><h2>{showArchived ? "Todas las cuentas" : "Cuentas activas"}</h2><p className="accounts-feature-hint">★ Destacá hasta 3 cuentas para mostrarlas en Inicio. La selección automática prioriza los saldos más altos convertidos a {profileCurrency}.</p></div><button className="accounts-text-button" onClick={() => setShowArchived((value) => !value)}>{showArchived ? "Ocultar archivadas" : "Ver archivadas"}</button></div>
 
-        {visibleAccounts.length === 0 ? <section className="accounts-empty"><h3>{showArchived ? "No hay cuentas para mostrar" : "Todavía no tenés cuentas"}</h3><p>Agregá efectivo, una billetera virtual, una cuenta bancaria o tus ahorros para empezar a organizar tus saldos.</p><button className="accounts-add-button" onClick={() => { resetForm(); setModalOpen(true); }}>Agregar primera cuenta</button></section> : <div className="accounts-grid">{visibleAccounts.map((account) => <article className={`account-card ${account.is_archived ? "archived" : ""}`} key={account.id}><div className="account-card-top"><span className="account-type-icon"><AccountTypeIcon type={account.type} /></span><span className="account-type-label">{typeLabel(account.type)}</span></div><h3>{account.name}</h3><p className="account-balance-label">Saldo actual</p><strong className="account-balance">{money(balances[account.id] ?? Number(account.initial_balance), account.currency)}</strong><div className="account-card-bottom">{account.is_archived ? <><span>Archivada</span><button onClick={() => void restoreAccount(account)}>Restaurar</button><button className="account-delete-button" disabled={deletingId === account.id} onClick={() => void deleteAccount(account)}>{deletingId === account.id ? "Eliminando..." : "Eliminar"}</button></> : <><span>{account.currency}</span><button onClick={() => void archiveAccount(account)}>Archivar</button><button className="account-delete-button" disabled={deletingId === account.id} onClick={() => void deleteAccount(account)}>{deletingId === account.id ? "Eliminando..." : "Eliminar"}</button></>}</div></article>)}</div>}
+        {visibleAccounts.length === 0 ? <section className="accounts-empty"><h3>{showArchived ? "No hay cuentas para mostrar" : "Todavía no tenés cuentas"}</h3><p>Agregá efectivo, una billetera virtual, una cuenta bancaria o tus ahorros para empezar a organizar tus saldos.</p><button className="accounts-add-button" onClick={() => { resetForm(); setModalOpen(true); }}>Agregar primera cuenta</button></section> : <div className="accounts-grid">{visibleAccounts.map((account) => <article className={`account-card ${account.is_archived ? "archived" : ""}`} key={account.id}><div className="account-card-top"><span className="account-type-icon"><AccountTypeIcon type={account.type} /></span><span className="account-type-label">{typeLabel(account.type)}</span>{!account.is_archived && <button type="button" className={"account-feature-star " + (featuredIds.includes(account.id) ? "is-featured" : "")} onClick={() => void toggleFeatured(account)} aria-label={featuredIds.includes(account.id) ? "Quitar de cuentas destacadas" : "Destacar cuenta"} aria-pressed={featuredIds.includes(account.id)} title={featuredIds.includes(account.id) ? "Cuenta destacada" : "Destacar cuenta"}>{featuredIds.includes(account.id) ? "★" : "☆"}</button>}</div><h3>{account.name}</h3><p className="account-balance-label">Saldo actual</p><strong className="account-balance">{money(balances[account.id] ?? Number(account.initial_balance), account.currency)}</strong><div className="account-card-bottom">{account.is_archived ? <><span>Archivada</span><button onClick={() => void restoreAccount(account)}>Restaurar</button><button className="account-delete-button" disabled={deletingId === account.id} onClick={() => void deleteAccount(account)}>{deletingId === account.id ? "Eliminando..." : "Eliminar"}</button></> : <><span>{account.currency}</span><button onClick={() => void archiveAccount(account)}>Archivar</button><button className="account-delete-button" disabled={deletingId === account.id} onClick={() => void deleteAccount(account)}>{deletingId === account.id ? "Eliminando..." : "Eliminar"}</button></>}</div></article>)}</div>}
       </>}
 
       {notice && <p className="accounts-notice" role="status">{notice}</p>}
