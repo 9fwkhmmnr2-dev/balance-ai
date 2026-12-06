@@ -12,10 +12,14 @@ type Movement = {
   movement_date: string;
   description: string;
   category: string;
+  recurring_rule_id: string | null;
+  recurring_period_date: string | null;
+  voided_at: string | null;
 };
 type Account = { id: string; name: string; currency: string; balance: number };
-type Goal = { id: string; title: string; target_amount: number; currency: string; target_date: string | null };
-type GoalMovement = { goal_id: string; type: "income" | "expense"; amount: number | string; status: string };
+type Goal = { id: string; title: string; target_amount: number; currency: string; target_date: string | null; status: string; is_priority: boolean };
+type GoalMovement = { goal_id: string; type: "income" | "expense"; amount: number | string; goal_amount: number | string; status: string };
+type RecurringRule = { id: string; event_type: "income" | "expense"; amount: number | string; currency: string; frequency: "weekly" | "biweekly" | "monthly" | "yearly"; start_date: string; next_due_date: string; end_date: string | null; is_active: boolean };
 type Task = { id: string; title: string; due_date: string | null; status: string };
 type CalendarEvent = { id: string; title: string; due_date: string; amount: number; currency: string };
 type Quote = { id: string; currency: string; sell: number; lastScrapedAt: string; stale: boolean; marketClosed: boolean };
@@ -28,17 +32,32 @@ const money = (amount: number, currency: string) => {
 const dateLabel = (value: string | null) => value ? new Date(value + "T12:00:00").toLocaleDateString("es-AR", { day: "numeric", month: "short" }) : "Sin fecha";
 const optionalTable = (code?: string) => code === "42P01" || code === "PGRST205";
 
+function addRecurringDate(value: string, frequency: RecurringRule["frequency"], startDate: string) {
+  const date = new Date(value + "T12:00:00");
+  if (frequency === "weekly") date.setDate(date.getDate() + 7);
+  else if (frequency === "biweekly") date.setDate(date.getDate() + 14);
+  else if (frequency === "yearly") date.setFullYear(date.getFullYear() + 1);
+  else {
+    const targetDay = new Date(startDate + "T12:00:00").getDate();
+    date.setDate(1);
+    date.setMonth(date.getMonth() + 1);
+    const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+    date.setDate(Math.min(targetDay, lastDay));
+  }
+  return dateKey(date);
+}
+
 function Sparkline({ values }: { values: number[] }) {
-  if (values.length < 2) return <div className="ft-home-spark-empty">La tendencia aparecerá cuando haya más registros.</div>;
+  if (values.length < 2) return <div className="ft-home-spark-empty">La tendencia aparecerá con más registros.</div>;
   const min = Math.min(0, ...values);
   const max = Math.max(1, ...values);
   const range = Math.max(1, max - min);
   const points = values.map((value, index) => {
-    const x = 2 + (index / (values.length - 1)) * 296;
-    const y = 34 - ((value - min) / range) * 29;
+    const x = 2 + (index / (values.length - 1)) * 196;
+    const y = 30 - ((value - min) / range) * 25;
     return x + "," + y;
   }).join(" ");
-  return <svg className="ft-home-sparkline" viewBox="0 0 300 38" role="img" aria-label="Tendencia diaria del balance neto de los últimos 30 días"><polyline points={points} fill="none" stroke="#C8A96B" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+  return <svg className="ft-home-sparkline" viewBox="0 0 200 34" role="img" aria-label="Tendencia diaria del balance neto"><polyline points={points} fill="none" stroke="#C8A96B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
 export default function DashboardHomeCards({ currency, movements, accounts }: { currency: string; movements: Movement[]; accounts: Account[] }) {
@@ -46,6 +65,11 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
   const [quoteStatus, setQuoteStatus] = useState<"loading" | "ready" | "unavailable">("loading");
   const [goal, setGoal] = useState<Goal | null>(null);
   const [goalSaved, setGoalSaved] = useState(0);
+  const [goalSavings, setGoalSavings] = useState(0);
+  const [hasActiveGoal, setHasActiveGoal] = useState(false);
+  const [recurringRules, setRecurringRules] = useState<RecurringRule[]>([]);
+  const [isPlus, setIsPlus] = useState(false);
+  const [chartMode, setChartMode] = useState<"expense" | "income">("expense");
   const [nextTask, setNextTask] = useState<Task | null>(null);
   const [nextEvent, setNextEvent] = useState<CalendarEvent | null>(null);
   const [contextLoaded, setContextLoaded] = useState(false);
@@ -53,7 +77,8 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
   const now = new Date();
   const today = dateKey(now);
   const monthStart = dateKey(new Date(now.getFullYear(), now.getMonth(), 1));
-  const currentMonth = useMemo(() => movements.filter((item) => item.movement_date >= monthStart && item.movement_date <= today), [movements, monthStart, today]);
+  const monthEnd = dateKey(new Date(now.getFullYear(), now.getMonth() + 1, 0));
+  const currentMonth = useMemo(() => movements.filter((item) => !item.voided_at && item.movement_date >= monthStart && item.movement_date <= today), [movements, monthStart, today]);
   const income = currentMonth.filter((item) => item.type === "income").reduce((sum, item) => sum + Number(item.amount), 0);
   const expenses = currentMonth.filter((item) => item.type === "expense").reduce((sum, item) => sum + Number(item.amount), 0);
   const net = income - expenses;
@@ -61,27 +86,8 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
   const trend = useMemo(() => Array.from({ length: 30 }, (_, index) => {
     const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (29 - index));
     const key = dateKey(day);
-    return movements.filter((item) => item.movement_date === key).reduce((sum, item) => sum + (item.type === "income" ? 1 : -1) * Number(item.amount), 0);
+    return movements.filter((item) => !item.voided_at && item.movement_date === key).reduce((sum, item) => sum + (item.type === "income" ? 1 : -1) * Number(item.amount), 0);
   }), [movements, today]);
-
-  const comparison = useMemo(() => {
-    const previousStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-    const previousEndDay = Math.min(now.getDate(), new Date(now.getFullYear(), now.getMonth(), 0).getDate());
-    const start = dateKey(previousStart);
-    const end = dateKey(new Date(previousStart.getFullYear(), previousStart.getMonth(), previousEndDay));
-    return movements.filter((item) => item.movement_date >= start && item.movement_date <= end)
-      .reduce((sum, item) => sum + (item.type === "income" ? 1 : -1) * Number(item.amount), 0);
-  }, [movements, today]);
-  const comparisonText = useMemo(() => {
-    if (currentMonth.length === 0) return "Cuando registres movimientos, vas a poder comparar tu ritmo con el mes anterior.";
-    if (comparison > 0 && net >= 0) {
-      const change = ((net - comparison) / Math.abs(comparison)) * 100;
-      return "Venís " + (change >= 0 ? change.toFixed(0) + "% mejor" : Math.abs(change).toFixed(0) + "% por debajo") + " que a esta altura del mes pasado.";
-    }
-    if (net > comparison) return "Tu resultado mejoró respecto del mismo tramo del mes pasado.";
-    if (net < comparison) return "Tu resultado está por debajo del mismo tramo del mes pasado.";
-    return "Tu resultado está al mismo nivel que el mismo tramo del mes pasado.";
-  }, [comparison, currentMonth.length, net]);
 
   const lastSevenStart = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6));
   const previousSevenStart = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 13));
@@ -89,7 +95,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
   const categoryChange = useMemo(() => {
     const sums = (from: string, to: string) => {
       const map = new Map<string, number>();
-      movements.filter((item) => item.type === "expense" && item.movement_date >= from && item.movement_date <= to).forEach((item) => {
+      movements.filter((item) => !item.voided_at && item.type === "expense" && item.movement_date >= from && item.movement_date <= to).forEach((item) => {
         const key = item.category?.trim() || "Sin categoría";
         map.set(key, (map.get(key) ?? 0) + Number(item.amount));
       });
@@ -107,6 +113,96 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
     return Array.from(map, ([code, amount]) => ({ code, amount })).sort((a, b) => a.code === "ARS" ? -1 : b.code === "ARS" ? 1 : a.code.localeCompare(b.code));
   }, [accounts]);
   const arsTotal = liquidityByCurrency.find((item) => item.code === "ARS")?.amount ?? 0;
+  const arsAccounts = accounts.filter((account) => account.currency === "ARS").length;
+  const selectedCurrencyLiquidity = accounts.filter((account) => account.currency === currency).reduce((sum, account) => sum + Math.max(0, Number(account.balance)), 0);
+
+  const recurringMetrics = useMemo(() => {
+    const rules = recurringRules.filter((rule) => rule.is_active && rule.event_type === "expense" && rule.currency === currency && rule.start_date <= today && (!rule.end_date || rule.end_date >= monthStart));
+    let expected = 0;
+    let confirmed = 0;
+    let pendingCount = 0;
+    for (const rule of rules) {
+      const related = currentMonth.filter((item) => item.type === "expense" && item.recurring_rule_id === rule.id);
+      const confirmedDates = new Set(related.map((item) => item.recurring_period_date || item.movement_date));
+      const confirmedAmount = related.reduce((sum, item) => sum + Number(item.amount), 0);
+      confirmed += confirmedAmount;
+      let nextDate = rule.next_due_date;
+      let guard = 0;
+      while (nextDate < monthStart && guard < 80) {
+        nextDate = addRecurringDate(nextDate, rule.frequency, rule.start_date);
+        guard += 1;
+      }
+      while (nextDate <= today && nextDate <= monthEnd && guard < 100) {
+        if (!confirmedDates.has(nextDate)) {
+          expected += Number(rule.amount);
+          pendingCount += 1;
+        } else {
+          expected += Number(rule.amount);
+        }
+        nextDate = addRecurringDate(nextDate, rule.frequency, rule.start_date);
+        guard += 1;
+      }
+      expected += related.reduce((sum, item) => sum + Number(item.amount), 0);
+    }
+    return { expected, confirmed, pendingCount, ruleCount: rules.length };
+  }, [recurringRules, currentMonth, currency, today, monthStart, monthEnd]);
+
+  const history = useMemo(() => {
+    const months: Array<{ total: number; hasData: boolean }> = [];
+    for (let offset = 3; offset >= 1; offset -= 1) {
+      const start = dateKey(new Date(now.getFullYear(), now.getMonth() - offset, 1));
+      const end = dateKey(new Date(now.getFullYear(), now.getMonth() - offset + 1, 0));
+      const rows = movements.filter((item) => !item.voided_at && item.currency === currency && item.movement_date >= start && item.movement_date <= end);
+      const total = rows.reduce((sum, item) => sum + (item.type === "income" ? 1 : -1) * Number(item.amount), 0);
+      months.push({ total, hasData: rows.length > 0 });
+    }
+    return months;
+  }, [movements, currency, today]);
+  const historyWithData = history.filter((item) => item.hasData);
+  const balanceScore = income > 0 ? Math.max(0, Math.min(100, Math.round(55 + ((net / income) * 150)))) : null;
+  const savingsCoverage = expenses > 0 ? goalSavings / expenses : null;
+  const savingsScore = hasActiveGoal && savingsCoverage !== null ? Math.max(0, Math.min(100, Math.round((savingsCoverage / 3) * 100))) : null;
+  const commitmentScore = recurringMetrics.expected > 0 ? Math.max(0, Math.min(100, Math.round((recurringMetrics.confirmed / recurringMetrics.expected) * 100))) : null;
+  const liquidityCoverage = expenses > 0 ? selectedCurrencyLiquidity / expenses : null;
+  const liquidityScore = liquidityCoverage !== null && accounts.some((account) => account.currency === currency)
+    ? Math.max(0, Math.min(100, Math.round((liquidityCoverage / 3) * 100))) : null;
+  const stabilityScore = historyWithData.length >= 2
+    ? Math.round((historyWithData.filter((item) => item.total >= 0).length / historyWithData.length) * 100) : null;
+  const healthComponents = [
+    { label: "Balance mensual", score: balanceScore, weight: 25 },
+    { label: "Ahorro acumulado", score: savingsScore, weight: 25 },
+    { label: "Compromisos", score: commitmentScore, weight: 20 },
+    { label: "Liquidez", score: liquidityScore, weight: 20 },
+    { label: "Estabilidad", score: stabilityScore, weight: 10 },
+  ].filter((item): item is { label: string; score: number; weight: number } => item.score !== null);
+  const healthWeight = healthComponents.reduce((sum, item) => sum + item.weight, 0);
+  const healthScore = income + expenses > 0 && healthWeight > 0
+    ? Math.round(healthComponents.reduce((sum, item) => sum + item.score * item.weight, 0) / healthWeight) : null;
+  const healthTone = healthScore === null ? "is-incomplete" : healthScore >= 80 ? "is-good" : healthScore >= 60 ? "is-medium" : "is-attention";
+  const healthLabel = healthScore === null ? "Datos insuficientes" : healthScore >= 80 ? "Salud favorable" : healthScore >= 60 ? "En observación" : "Requiere atención";
+
+  const chartRows = useMemo(() => {
+    const map = new Map<string, number>();
+    currentMonth.filter((item) => item.type === chartMode).forEach((item) => {
+      const key = item.category?.trim() || "Sin categoría";
+      map.set(key, (map.get(key) ?? 0) + Number(item.amount));
+    });
+    const sorted = Array.from(map, ([name, amount]) => ({ name, amount })).sort((a, b) => b.amount - a.amount);
+    if (sorted.length <= 4) return sorted;
+    const top = sorted.slice(0, 3);
+    top.push({ name: "Otros", amount: sorted.slice(3).reduce((sum, item) => sum + item.amount, 0) });
+    return top;
+  }, [currentMonth, chartMode]);
+  const chartTotal = chartRows.reduce((sum, item) => sum + item.amount, 0);
+  const chartPalette = ["#C8A96B", "#8F79B5", "#82B89A", "#7F8B98"];
+  let chartCursor = 0;
+  const chartGradient = chartTotal > 0
+    ? "conic-gradient(" + chartRows.map((item, index) => {
+      const start = chartCursor;
+      chartCursor += (item.amount / chartTotal) * 100;
+      return chartPalette[index % chartPalette.length] + " " + start + "% " + chartCursor + "%";
+    }).join(",") + ")"
+    : "conic-gradient(#393631 0% 100%)";
 
   useEffect(() => {
     let active = true;
@@ -126,39 +222,66 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
         const { data: auth } = await supabase.auth.getUser();
         if (!auth.user) return;
         const userId = auth.user.id;
-        const [goalResult, taskResult, eventResult] = await Promise.all([
-          supabase.from("financial_goals").select("id,title,target_amount,currency,target_date").eq("user_id", userId).eq("status", "active").order("updated_at", { ascending: false }).limit(1),
+        const [goalsResult, taskResult, eventResult, recurringResult, goalMovementResult] = await Promise.all([
+          supabase.from("financial_goals").select("id,title,target_amount,currency,target_date,status,is_priority").eq("user_id", userId).eq("status", "active"),
           supabase.from("finance_organizer_tasks").select("id,title,due_date,status").eq("user_id", userId).in("status", ["pending", "in_progress"]).order("due_date", { ascending: true, nullsFirst: false }).limit(1),
-          supabase.from("finance_organizer_calendar_events").select("id,title,due_date,amount,currency").eq("user_id", userId).eq("status", "pending").gte("due_date", today).order("due_date", { ascending: true }).limit(1)
+          supabase.from("finance_organizer_calendar_events").select("id,title,due_date,amount,currency").eq("user_id", userId).eq("status", "pending").gte("due_date", today).order("due_date", { ascending: true }).limit(1),
+          supabase.from("finance_recurring_rules").select("id,event_type,amount,currency,frequency,start_date,next_due_date,end_date,is_active").eq("user_id", userId).eq("is_active", true),
+          supabase.from("financial_goal_movements").select("goal_id,type,amount,goal_amount,status").eq("user_id", userId),
         ]);
-        if (goalResult.error && !optionalTable(goalResult.error.code)) throw goalResult.error;
+        if (goalsResult.error && !optionalTable(goalsResult.error.code)) throw goalsResult.error;
         if (taskResult.error && !optionalTable(taskResult.error.code)) throw taskResult.error;
         if (eventResult.error && !optionalTable(eventResult.error.code)) throw eventResult.error;
-        const selectedGoal = (goalResult.data ?? [])[0] as Goal | undefined;
+        if (recurringResult.error && !optionalTable(recurringResult.error.code)) throw recurringResult.error;
+        if (goalMovementResult.error && !optionalTable(goalMovementResult.error.code)) throw goalMovementResult.error;
+        const activeGoals = (goalsResult.data ?? []) as Goal[];
+        const selectedGoal = activeGoals.find((item) => item.is_priority) ?? null;
+        const goalMovements = (goalMovementResult.data ?? []) as GoalMovement[];
+        const goalCurrencyById = new Map(activeGoals.map((item) => [item.id, item.currency]));
+        const savings = goalMovements.filter((item) => item.status === "posted" && goalCurrencyById.get(item.goal_id) === currency)
+          .reduce((sum, item) => sum + (item.type === "income" ? 1 : -1) * Number(item.goal_amount ?? item.amount), 0);
+        const selectedSaved = selectedGoal ? goalMovements.filter((item) => item.goal_id === selectedGoal.id && item.status === "posted")
+          .reduce((sum, item) => sum + (item.type === "income" ? 1 : -1) * Number(item.goal_amount ?? item.amount), 0) : 0;
         if (active) {
-          setGoal(selectedGoal ?? null);
+          setGoal(selectedGoal);
+          setGoalSaved(Math.max(0, selectedSaved));
+          setGoalSavings(Math.max(0, savings));
+          setHasActiveGoal(activeGoals.some((item) => item.currency === currency));
           setNextTask(((taskResult.data ?? [])[0] as Task | undefined) ?? null);
           setNextEvent(((eventResult.data ?? [])[0] as CalendarEvent | undefined) ?? null);
+          setRecurringRules((recurringResult.data ?? []) as RecurringRule[]);
         }
-        if (selectedGoal) {
-          const savedResult = await supabase.from("financial_goal_movements").select("goal_id,type,amount,status").eq("user_id", userId).eq("goal_id", selectedGoal.id);
-          if (savedResult.error && !optionalTable(savedResult.error.code)) throw savedResult.error;
-          const saved = ((savedResult.data ?? []) as GoalMovement[]).filter((item) => item.status === "posted")
-            .reduce((sum, item) => sum + (item.type === "income" ? 1 : -1) * Number(item.amount), 0);
-          if (active) setGoalSaved(Math.max(0, saved));
+        const { data: session } = await supabase.auth.getSession();
+        const token = session.session?.access_token;
+        if (token) {
+          const planResponse = await fetch("/api/user-plan", { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+          if (planResponse.ok) {
+            const plan = await planResponse.json() as { plan?: string; active?: boolean };
+            if (active) setIsPlus(plan.plan === "premium" && plan.active === true);
+          }
         }
       } catch {
-        // Los módulos principales siguen funcionando aunque falten tablas auxiliares.
+        // El tablero sigue mostrando los datos financieros principales si falta un módulo auxiliar.
       } finally {
         if (active) setContextLoaded(true);
       }
     })();
     return () => { active = false; };
-  }, [today]);
+  }, [today, currency]);
 
   const goalProgress = goal && Number(goal.target_amount) > 0 ? Math.min(100, Math.max(0, goalSaved / Number(goal.target_amount) * 100)) : 0;
   const wrappedWindow = now.getDate() === 26 || now.getDate() === 27;
   const commitments = [nextTask, nextEvent].filter(Boolean).length;
+  const veraInsight = currentMonth.length === 0
+    ? "Todavía no hay movimientos registrados suficientes para elaborar una lectura mensual."
+    : net < 0
+      ? "Tus gastos superan tus ingresos registrados por " + money(Math.abs(net), currency) + " en lo que va del mes."
+      : net > 0
+        ? "Tu excedente registrado es de " + money(net, currency) + ". Es el margen que queda después de los gastos cargados."
+        : "Tus ingresos y gastos registrados están equilibrados durante este mes.";
+  const veraDetail = isPlus
+    ? goal ? "Tu objetivo prioritario es " + goal.title + " y lleva un avance del " + goalProgress.toFixed(0) + "%." : "Podés profundizar el análisis de tus movimientos, patrones y objetivos con VERA PLUS."
+    : categoryChange ? "La categoría con mayor cambio reciente es " + categoryChange.name + ". Revisá su evolución para entender qué pasó." : "Registrá tus gastos por categoría para detectar cambios y oportunidades de mejora.";
 
   return (
     <div className="ft-home">
@@ -168,44 +291,64 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
       </header>
 
       <section className="ft-home-grid" aria-label="Resumen financiero">
-        <article className="ft-home-card ft-home-pulse">
-          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">INICIO · BALANCE NETO DEL MES</span><h2>Pulso financiero</h2></div><a href="/movimientos">Ver movimientos</a></div>
-          <div className="ft-home-pulse-content">
-            <div><strong className={net > 0 ? "is-positive" : net < 0 ? "is-negative" : ""}>{money(net, currency)}</strong><p>{net > 0 ? "Tu resultado está en positivo." : net < 0 ? "Tus gastos registrados superan tus ingresos." : "Tus ingresos y gastos registrados están equilibrados."}</p><small>{comparisonText}</small></div>
-            <Sparkline values={trend} />
+        <article className="ft-home-card ft-home-health">
+          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">INICIO · DIAGNÓSTICO</span><h2>Salud Financiera</h2></div><a href="/movimientos">Ver movimientos</a></div>
+          <div className="ft-home-health-layout">
+            <div className={"ft-home-health-score " + healthTone}>
+              <strong>{healthScore === null ? "—" : healthScore}</strong><span>/100</span><small>{healthLabel}</small>
+            </div>
+            <div className="ft-home-health-details">
+              <div className="ft-home-health-summary">
+                <div><span>Ingresos del mes</span><strong className="is-positive">{money(income, currency)}</strong></div>
+                <div><span>Gastos del mes</span><strong className="is-negative">{money(expenses, currency)}</strong></div>
+                <div><span>Excedente</span><strong className={net >= 0 ? "is-positive" : "is-negative"}>{money(net, currency)}</strong></div>
+              </div>
+              <div className="ft-home-health-components">
+                {healthComponents.map((item) => <div className="ft-home-health-component" key={item.label}><span>{item.label}</span><div><i className={item.score >= 80 ? "is-good" : item.score >= 60 ? "is-medium" : "is-attention"} style={{ width: item.score + "%" }} /></div><strong>{item.score}</strong></div>)}
+              </div>
+              <small className="ft-home-footnote">{healthScore === null ? "Necesitamos más movimientos y datos configurados para calcular el diagnóstico." : healthComponents.length < 5 ? "Índice parcial: algunas dimensiones todavía no tienen datos suficientes." : "Índice orientativo basado en movimientos, ahorro, reglas recurrentes y saldos disponibles."}</small>
+            </div>
+            <div className="ft-home-health-trend"><Sparkline values={trend} /><small>Tendencia de los últimos 30 días</small></div>
           </div>
-          <span className="ft-home-footnote">Tendencia diaria de los últimos 30 días · Datos registrados</span>
         </article>
 
         <article className="ft-home-card ft-home-liquidity">
-          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">MIS CUENTAS · CONVERSOR</span><h2>Liquidez y pulso cambiario</h2></div><a href="/cuentas">Cuentas</a></div>
-          <div className="ft-home-liquidity-total">{liquidityByCurrency.length === 0 ? "Sin cuentas activas" : money(arsTotal, "ARS")}</div>
-          <p className="ft-home-card-note">{accounts.length} cuentas activas · Saldos separados por moneda, sin conversiones estimadas.</p>
+          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">MIS CUENTAS</span><h2>Liquidez disponible</h2></div><a href="/cuentas">Cuentas</a></div>
+          <div className="ft-home-liquidity-total">{arsAccounts > 0 ? money(arsTotal, "ARS") : "Sin cuentas ARS"}</div>
+          <p className="ft-home-card-note">{arsAccounts} {arsAccounts === 1 ? "cuenta activa en pesos" : "cuentas activas en pesos"} · Los saldos de otras monedas se muestran por separado.</p>
           {liquidityByCurrency.filter((item) => item.code !== "ARS").slice(0, 2).map((item) => <div className="ft-home-currency-line" key={item.code}><span>{item.code}</span><strong>{money(item.amount, item.code)}</strong></div>)}
-          <div className="ft-home-quote"><span>USD / ARS · Oficial vendedor</span><strong>{quoteStatus === "ready" && quote ? money(quote.sell, "ARS") : quoteStatus === "loading" ? "Consultando…" : "Cotización no disponible"}</strong></div>
+          <div className="ft-home-quote"><span>Referencia oficial · vendedor</span><strong>{quoteStatus === "ready" && quote ? "1 USD = " + money(quote.sell, "ARS") : quoteStatus === "loading" ? "Consultando…" : "Cotización no disponible"}</strong></div>
           {quote?.lastScrapedAt && <small className="ft-home-quote-date">Actualizada {new Date(quote.lastScrapedAt).toLocaleString("es-AR", { dateStyle: "short", timeStyle: "short" })}{quote.marketClosed ? " · Último dato disponible" : ""}</small>}
+          <small className="ft-home-footnote">La cotización es solo de referencia; no convierte ni modifica tus saldos.</small>
         </article>
 
         <article className="ft-home-card ft-home-flow">
-          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">MOVIMIENTOS</span><h2>Flujo mensual</h2></div><a href="/movimientos">Analizar</a></div>
+          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">MOVIMIENTOS · MES ACTUAL</span><h2>Flujo mensual</h2></div><a href="/movimientos">Analizar</a></div>
           <div className="ft-home-flow-row"><span>Ingresos</span><strong className="is-positive">{money(income, currency)}</strong></div>
           <div className="ft-home-flow-bar"><i className="income" style={{ width: (income / Math.max(1, income, expenses) * 100) + "%" }} /></div>
           <div className="ft-home-flow-row"><span>Gastos</span><strong className="is-negative">{money(expenses, currency)}</strong></div>
           <div className="ft-home-flow-bar"><i className="expense" style={{ width: (expenses / Math.max(1, income, expenses) * 100) + "%" }} /></div>
-          <p className="ft-home-card-note">{income > 0 ? "Llevás gastado el " + (expenses / income * 100).toFixed(0) + "% de tus ingresos registrados." : "Registrá ingresos para calcular qué proporción representan tus gastos."}</p>
-          {categoryChange && <div className="ft-home-category-change"><span>{categoryChange.name}</span><strong>{categoryChange.previous > 0 ? (categoryChange.amount >= categoryChange.previous ? "+" : "") + ((categoryChange.amount - categoryChange.previous) / categoryChange.previous * 100).toFixed(0) + "%" : categoryChange.amount > 0 ? "Nuevo gasto" : "Sin variación"}</strong><small>Variación frente a los 7 días anteriores</small></div>}
+          <div className="ft-home-flow-surplus"><span>Excedente del mes</span><strong className={net >= 0 ? "is-positive" : "is-negative"}>{money(net, currency)}</strong></div>
+          <div className="ft-home-donut-section">
+            <div className="ft-home-donut" style={{ background: chartGradient }}><div><strong>{chartTotal > 0 ? money(chartTotal, currency) : "—"}</strong><small>{chartMode === "expense" ? "Gastos" : "Ingresos"}</small></div></div>
+            <div className="ft-home-donut-details">
+              <div className="ft-home-chart-toggle"><button type="button" className={chartMode === "expense" ? "active" : ""} aria-pressed={chartMode === "expense"} onClick={() => setChartMode("expense")}>Gastos</button><button type="button" className={chartMode === "income" ? "active" : ""} aria-pressed={chartMode === "income"} onClick={() => setChartMode("income")}>Ingresos</button></div>
+              {chartRows.length === 0 ? <small className="ft-home-chart-empty">Todavía no hay movimientos para distribuir.</small> : <div className="ft-home-donut-legend">{chartRows.map((item, index) => <div key={item.name}><i style={{ background: chartPalette[index % chartPalette.length] }} /><span>{item.name}</span><strong>{Math.round(item.amount / chartTotal * 100)}%</strong></div>)}</div>}
+            </div>
+          </div>
+          {recurringMetrics.pendingCount > 0 && <small className="ft-home-footnote">{recurringMetrics.pendingCount} compromiso(s) recurrente(s) vencido(s) aún sin movimiento vinculado.</small>}
         </article>
 
-        <article className="ft-home-card ft-home-vera">
-          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">VERA · LECTURA FINANCIERA</span><h2>Lectura y acción</h2></div><a href="/vera">Abrir VERA</a></div>
-          <div className="ft-home-vera-block"><span>Dato calculado</span><p>{currentMonth.length === 0 ? "Todavía no hay movimientos suficientes para calcular una lectura mensual." : net > 0 ? "Este mes registraste " + money(net, currency) + " más en ingresos que en gastos." : net < 0 ? "Este mes tus gastos registrados superan tus ingresos por " + money(Math.abs(net), currency) + "." : "Tus ingresos y gastos registrados tienen el mismo total este mes."}</p></div>
-          <div className="ft-home-vera-action"><div><span>VERA Copilot</span><p>Podés pedirle que analice tu situación y prepare una propuesta para que la revises.</p></div><a href="/vera">Consultar a VERA</a></div>
-          <small className="ft-home-footnote">Las propuestas requieren tu aprobación antes de ejecutar cambios.</small>
+        <article className={"ft-home-card ft-home-vera " + (isPlus ? "ft-home-vera-plus" : "ft-home-vera-free")}>
+          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">VERA · " + (isPlus ? "FINANCE PLUS" : "LECTURA FINANCIERA") + "</span><h2>Lectura y acción</h2></div><a href="/vera">Abrir VERA</a></div>
+          <div className="ft-home-vera-block"><span>{isPlus ? "Análisis ampliado" : "Observación"}</span><p>{veraInsight}</p></div>
+          <div className="ft-home-vera-action"><div><span>{isPlus ? "VERA PLUS" : "VERA"}</span><p>{veraDetail}</p></div><a href="/vera">{isPlus ? "Profundizar análisis" : "Consultar a VERA"}</a></div>
+          <small className="ft-home-footnote">Los datos se basan en tus registros. Cualquier cambio requiere tu aprobación.</small>
         </article>
 
         <article className="ft-home-card ft-home-goal">
-          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">OBJETIVOS · PLANIFICACIÓN</span><h2>Objetivo prioritario</h2></div><a href="/objetivos">Ver objetivos</a></div>
-          {!contextLoaded ? <p className="ft-home-card-note">Cargando tu objetivo…</p> : !goal ? <div className="ft-home-empty"><p>No tenés un objetivo activo seleccionado.</p><a href="/objetivos">Crear o activar un objetivo</a></div> : <><strong className="ft-home-goal-title">{goal.title}</strong><div className="ft-home-goal-progress"><i style={{ width: goalProgress + "%" }} /></div><div className="ft-home-goal-stats"><strong>{goalProgress.toFixed(0)}%</strong><span>{money(goalSaved, goal.currency)} de {money(Number(goal.target_amount), goal.currency)}</span></div><small className="ft-home-footnote">{goal.target_date ? "Fecha objetivo registrada: " + dateLabel(goal.target_date) : "Todavía no definiste una fecha objetivo."}</small></>}
+          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">OBJETIVOS · PLANIFICACIÓN</span><h2>Objetivo prioritario</h2></div><a href="/planificacion?section=objetivos">Ver objetivos</a></div>
+          {!contextLoaded ? <p className="ft-home-card-note">Cargando tu objetivo…</p> : !goal ? <div className="ft-home-empty"><p>Todavía no elegiste un objetivo prioritario.</p><a href="/planificacion?section=objetivos">Elegir desde Objetivos</a></div> : <><strong className="ft-home-goal-title">{goal.title}</strong><div className="ft-home-goal-progress"><i style={{ width: goalProgress + "%" }} /></div><div className="ft-home-goal-stats"><strong>{goalProgress.toFixed(0)}%</strong><span>{money(goalSaved, goal.currency)} de {money(Number(goal.target_amount), goal.currency)}</span></div><small className="ft-home-footnote">{goal.target_date ? "Fecha objetivo registrada: " + dateLabel(goal.target_date) : "Todavía no definiste una fecha objetivo."}</small></>}
         </article>
 
         <article className="ft-home-card ft-home-commitments">
