@@ -3423,3 +3423,11 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
 .ft-home-liquidity .ft-home-footnote a{color:#D6B879;text-decoration:underline;text-underline-offset:2px}
 .ft-home-liquidity .ft-home-footnote a:hover{color:#E6D2A7}
 @media(max-width:700px){.ft-home-currency-row span,.ft-home-currency-row strong{font-size:8px}}
+
+
+/* Mis cuentas · límite visual de seis cuentas */
+.accounts-show-more{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:18px 0 4px}
+.accounts-show-more>span{color:#8F897E;font-size:10px}
+.accounts-show-more .accounts-text-button{border-color:rgba(214,184,121,.28);background:rgba(214,184,121,.07);color:#D6B879}
+.accounts-show-more .accounts-text-button:hover{background:rgba(214,184,121,.13);border-color:rgba(214,184,121,.45)}
+@media(max-width:600px){.accounts-show-more{gap:8px;margin-top:14px}.accounts-show-more .accounts-text-button{padding:8px 10px;font-size:10px}}
