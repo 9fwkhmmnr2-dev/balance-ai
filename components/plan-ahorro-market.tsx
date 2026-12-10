@@ -180,7 +180,7 @@ export default function PlanAhorroMarket({ categories, currency, postalCode, cou
           <p>{product.business}</p>
           <small>{product.coverage ? `Cobertura regional: ${product.coverage}` : `CP ${product.postalCode}`} · Dato {new Date(product.updatedAt).toLocaleDateString("es-AR")}</small>
           {product.sourceUrl && <a href={product.sourceUrl} target="_blank" rel="noreferrer">Ver fuente original</a>}
-          <button type="button" className={styles.primaryButton} disabled={product.currency !== currency} title={product.currency !== currency ? "El precio está en " + product.currency + "; la canasta usa " + currency + "." : undefined} onClick={() => onAddToBasket({ name: product.name, price: product.price, business: product.business, sourceUrl: product.sourceUrl, ean: product.ean })}>Agregar a canasta</button>
+          <button type="button" className={styles.primaryButton} disabled={product.currency !== currency} title={product.currency !== currency ? "El precio está en " + product.currency + "; la canasta usa " + currency + "." : undefined} onClick={() => onAddToBasket({ name: product.name, price: product.price, business: product.business, sourceUrl: product.sourceUrl, ean: product.ean })}>+ Lista</button>
         </article>)}
       </div> : <div className={styles.empty}>Buscá por nombre para ver productos y precios disponibles, o publicá un precio manual.</div>}
       <div className={styles.marketIntegrationNote}>Fuentes: datos SEPA procesados por Superprecios Claros; referencias de canasta de Cuánto Cuesta / buscaprecios.online (licencia CC BY 4.0). Los precios pueden ser regionales o nacionales y no garantizan el importe de una sucursal concreta.</div>
