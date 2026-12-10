@@ -129,6 +129,8 @@ export default function TransferModal({ open, onClose }: { open: boolean; onClos
     if (!open || !fromAccount || !toAccount) return;
     let active = true;
     setManualRate(false);
+    setQuoteLoading(false);
+    setNotice("");
     setQuoteSource("");
     setQuoteUpdatedAt(null);
     setRate(sameCurrency ? "1" : "");
