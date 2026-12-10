@@ -119,6 +119,7 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
   const [basketOpen, setBasketOpen] = useState(false);
   const [error, setError] = useState("");
   const [quantityDrafts, setQuantityDrafts] = useState<Record<number, string>>({});
+  const [activeSection, setActiveSection] = useState<"resumen" | "comparador" | "lista" | "vera">("resumen");
 
   useEffect(() => {
     let active = true;
@@ -320,13 +321,16 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
 
   return (
     <>
-      <PlanAhorroMarket categories={categories} currency={currency} postalCode={postalCode} country={country} region={region} onAddToBasket={addMarketProduct} />
-      {isPlus && <section className={styles.panel}>
+      <nav className={styles.sectionNav} aria-label="Secciones de Canasta">
+        {([["resumen","Resumen"],["comparador","Comparador"],["lista",`Mi lista (${items.length})`],["vera","VERA GOLD"]] as const).filter(([key]) => key !== "vera" || isPlus).map(([key,label]) => <button key={key} type="button" className={activeSection === key ? styles.sectionTabActive : styles.sectionTab} onClick={() => setActiveSection(key)} aria-current={activeSection === key ? "page" : undefined}>{label}</button>)}
+      </nav>
+      {activeSection === "comparador" && <PlanAhorroMarket categories={categories} currency={currency} postalCode={postalCode} country={country} region={region} onAddToBasket={addMarketProduct} />}
+      {activeSection === "vera" && isPlus && <section className={styles.panel}>
         <div className={styles.panelHeading}><div><p className={styles.eyebrow}>VERA GOLD · MODO AHORRO</p><h2>Analizá este plan con VERA</h2></div><span className={styles.counter}>GOLD</span></div>
         <p className={styles.helper}>Se enviará a VERA una copia temporal de la configuración del hogar, presupuesto, lista, referencias de precios y canastas de esta sesión. VERA podrá analizarla y preparar recomendaciones; no se modificará nada automáticamente.</p>
         <button className={styles.agentButton} type="button" onClick={openVeraWithSavingsContext}>Analizar con VERA GOLD</button>
       </section>}
-      <section className={styles.panel}>
+      {activeSection === "lista" && <section className={styles.panel}>
         <div className={styles.panelHeading}>
           <div><p className={styles.eyebrow}>PRODUCTOS</p><h2>Buscá y agregá a tu lista</h2></div>
           <span className={styles.counter}>{items.length} productos</span>
@@ -345,9 +349,9 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
           <input aria-label="Cantidad inicial" type="number" min="1" max="999" value={newQuantity} onChange={(event) => setNewQuantity(event.target.value)} />
           <button className={styles.secondaryButton} type="submit">Agregar</button>
         </form>
-      </section>
+      </section>}
 
-      <section className={styles.panel}>
+      {activeSection === "lista" && <section className={styles.panel}>
         <div className={styles.panelHeading}>
           <div><p className={styles.eyebrow}>LISTA DE COMPRAS</p><h2>Lo que necesitás comprar</h2></div>
           <span className={styles.counter}>{items.filter((item) => item.checked).length}/{items.length} comprados</span>
@@ -369,9 +373,9 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
           </li>)}
         </ul> : <div className={styles.empty}>Buscá un producto arriba para empezar tu lista.</div>}
         {selectedForBasket.length > 0 && <button type="button" className={styles.primaryButton} onClick={() => setBasketOpen(true)}>Preparar canasta · {selectedForBasket.length} productos</button>}
-      </section>
+      </section>}
 
-      {basketOpen && <section className={styles.panel}>
+      {activeSection === "lista" && basketOpen && <section className={styles.panel}>
         <div className={styles.panelHeading}><div><p className={styles.eyebrow}>SIMULADOR</p><h2>Completá los precios</h2></div><button type="button" className={styles.textButton} onClick={() => setBasketOpen(false)}>Cerrar</button></div>
         <label className={styles.basketNameField}>Nombre de la canasta<input value={basketName} onChange={(event) => setBasketName(event.target.value)} maxLength={60} /></label>
         <p className={styles.helper}>Cargá el comercio y el precio que encontraste para cada producto. Se guardará una copia fija de esos importes.</p>
@@ -389,7 +393,13 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
         {!isPlus && <p className={styles.helper}>Free: {baskets.length}/2 canastas guardadas.</p>}
       </section>}
 
-      {baskets.length > 0 && <section className={styles.panel}>
+      {activeSection === "resumen" && <section className={styles.panel}>
+        <div className={styles.panelHeading}><div><p className={styles.eyebrow}>RESUMEN DE COMPRAS</p><h2>Tu presupuesto y tus canastas</h2></div><span className={styles.counter}>{items.length} productos</span></div>
+        <div className={styles.savingsMetrics}><div><small>Presupuesto por compra</small><strong>{budgetValue !== null ? money(budgetValue,currency) : "Sin definir"}</strong></div><div><small>Productos pendientes</small><strong>{items.filter((item)=>!item.checked).length}</strong></div><div><small>Canastas guardadas</small><strong>{baskets.length}</strong></div></div>
+        <button type="button" className={styles.primaryButton} onClick={()=>setActiveSection("lista")}>Abrir mi lista</button>
+        {baskets.length > 0 && <div className={styles.savedBaskets}>{baskets.slice(0,2).map((basket)=><article key={basket.id}><div className={styles.savedBasketHeading}><strong>{basket.name}</strong><strong>{money(basket.total,basket.currency)}</strong></div></article>)}</div>}
+      </section>}
+      {activeSection === "lista" && baskets.length > 0 && <section className={styles.panel}>
         <div className={styles.panelHeading}><div><p className={styles.eyebrow}>CANASTAS GUARDADAS</p><h2>Compará tus simulaciones</h2></div><span className={styles.counter}>{baskets.length} {isPlus ? "guardadas" : "de 2"}</span></div>
         {recommendedBasket && <div className={styles.recommendation}><strong>Menor total entre canastas comparables</strong><span>{recommendedBasket.name} · {money(recommendedBasket.total, currency)}</span><small>Los productos y cantidades coinciden en todas las canastas comparadas.</small></div>}
         <div className={styles.savedBaskets}>
@@ -410,6 +420,7 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
           <p className={styles.helper}>Proyección aproximada según frecuencia {frequency.toLowerCase()}; supone que el presupuesto y el gasto se mantienen similares cada período.</p>
         </div>}
       </section>}
+      <button type="button" className={styles.listDock} onClick={() => setActiveSection("lista")}><span>Mi lista · {items.length} productos</span><strong>{items.filter((item)=>item.checked).length}/{items.length} comprados</strong></button>
     </>
   );
 }
