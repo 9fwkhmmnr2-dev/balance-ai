@@ -174,3 +174,48 @@
 .sim-vera-link>div{display:grid;gap:4px}.sim-vera-link strong{font-size:12px;color:#F4F5F6}.sim-vera-link span{font-size:10px;color:#B9C0C9;line-height:1.5}
 .sim-vera-link a{flex:none;padding:9px 12px;border-radius:8px;background:#D8C49A;color:#17191D;font-size:10px;font-weight:800;text-decoration:none}
 @media(max-width:560px){.sim-timeline{padding:12px}.sim-timeline-readout{grid-template-columns:1fr}.sim-vera-link{align-items:stretch;flex-direction:column}.sim-vera-link a{text-align:center}.sim-timeline-controls button{flex:1}}
+
+
+/* Simulador · flujo por etapas y referencia plegable */
+.simulator-tabs{position:sticky;top:0;z-index:35;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 14px;padding:5px;border:1px solid #3A3F48;border-radius:11px;background:rgba(22,24,29,.96);backdrop-filter:blur(14px)}
+.simulator-tabs button{min-height:39px;border:1px solid transparent;border-radius:8px;background:transparent;color:#AEB4BE;font-size:12px;font-weight:750}
+.simulator-tabs button.active{border-color:#55505D;background:#302B36;color:#F2E8D4}
+.simulator-tabs button span{margin-left:5px;color:#D6B879;font-size:10px}
+.sim-reference-panel{padding:15px;border:1px solid #373C44;border-radius:13px;background:#1B1E24;color:#F2F0EB;margin-bottom:13px}
+.sim-reference-panel .operations-section-heading{align-items:center}
+.sim-reference-panel .operations-section-heading h2{font-size:15px}
+.sim-reference-summary{display:flex;flex-wrap:wrap;gap:8px 20px;padding:11px 12px;border:1px solid #3B4049;border-radius:9px;background:#15171C}
+.sim-reference-summary strong,.sim-reference-summary span{font-size:11px;color:#E6D2A7}
+.sim-reference-summary span{color:#C1C4CA}
+.sim-reference-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sim-reference-grid .sim-reference-field:last-child{grid-column:1/-1}
+.sim-reference-field{display:grid;gap:6px;color:#B9C0C9;font-size:10px;font-weight:700}
+.sim-reference-field input{min-height:39px;padding:8px 10px;border:1px solid #3C424C;border-radius:8px;background:#14161A;color:#F3F1EB}
+.sim-reference-import{margin-bottom:11px}
+.sim-builder{padding:15px;border:1px solid #373C44;border-radius:13px;background:#1B1E24}
+.sim-builder .operations-section-heading h2{font-size:16px}
+.sim-builder .operations-section-heading>span{color:#D6B879}
+.sim-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.sim-form-grid label:first-child,.sim-form-grid label:nth-child(2){grid-column:span 1}
+.sim-form-grid label{min-width:0}
+.sim-results{padding:15px;border:1px solid #373C44;border-radius:13px;background:#1B1E24;color:#F2F0EB}
+.simulator-bottom-bar{position:sticky;bottom:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:14px -1px 0;padding:10px 12px;border:1px solid #3D424C;border-radius:12px;background:rgba(22,24,29,.97);backdrop-filter:blur(14px);box-shadow:0 -8px 25px rgba(0,0,0,.2)}
+.simulator-bottom-bar span{font-size:11px;color:#C1C4CA}
+.simulator-bottom-bar .operations-primary{min-height:36px;padding:8px 13px;font-size:11px}
+.sim-results .operations-section-heading h2{font-size:17px}
+.sim-scenario-card,.sim-detail-panel{background:#202329;border-color:#3A3F48}
+@media(max-width:700px){
+ .simulator-tabs{top:0;margin:0 0 10px}
+ .sim-reference-panel,.sim-builder,.sim-results{padding:12px}
+ .sim-reference-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .sim-form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .sim-form-grid label{font-size:10px}
+ .sim-form-grid input,.sim-form-grid select{min-height:39px;padding:8px;font-size:11px}
+ .sim-reference-summary{gap:6px 12px}
+ .sim-reference-summary strong,.sim-reference-summary span{font-size:10px}
+ .simulator-bottom-bar{bottom:env(safe-area-inset-bottom);margin-top:10px}
+}
+@media(max-width:380px){
+ .sim-reference-grid,.sim-form-grid{grid-template-columns:1fr}
+ .sim-reference-grid .sim-reference-field:last-child{grid-column:auto}
+}
