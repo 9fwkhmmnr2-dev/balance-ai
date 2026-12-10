@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type CSSProperties } from "react";
 import { supabase } from "../lib/supabase";
 import { parseLocalizedAmount } from "../lib/parse-localized-amount";
 
@@ -233,7 +233,7 @@ export default function TransferModal({ open, onClose }: { open: boolean; onClos
             </label>
             {fromAccount && toAccount && !sameCurrency && <div style={{ display: "grid", gap: 6 }}>
               <label style={{ fontSize: 12, color: "#c8c6ce" }}>Cotización · 1 {fromAccount.currency} = {toAccount.currency}
-                <input value={rate} onChange={(event) => { setRate(event.target.value); setManualRate(true); setQuoteSource("Cotización manual"); }} inputMode="decimal" placeholder={quoteLoading ? "Consultando..." : "Ingresá la cotización"} required style={{ ...fieldStyle, marginTop: 6 }}/>
+                <input value={rate} onChange={(event) => { setRate(event.target.value); setManualRate(true); setQuoteSource("Cotización manual"); setNotice(""); }} inputMode="decimal" placeholder={quoteLoading ? "Consultando..." : "Ingresá la cotización"} required style={{ ...fieldStyle, marginTop: 6 }}/>
               </label>
               <div style={{ display: "flex", justifyContent: "space-between", gap: 8, color: "#92929c", fontSize: 10 }}>
                 <span>{manualRate ? "Cotización manual" : quoteSource ? "Fuente: " + quoteSource : quoteLoading ? "Consultando referencia..." : "Sin cotización automática"}</span>
@@ -261,7 +261,7 @@ export default function TransferModal({ open, onClose }: { open: boolean; onClos
   );
 }
 
-const fieldStyle: React.CSSProperties = {
+const fieldStyle: CSSProperties = {
   width: "100%", minHeight: 43, boxSizing: "border-box", padding: "10px 12px",
   border: "1px solid #383943", borderRadius: 9, background: "#202229", color: "#f2f0eb", fontSize: 13
 };
