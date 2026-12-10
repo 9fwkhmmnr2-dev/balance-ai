@@ -300,6 +300,7 @@ export default function OrganizerWorkspace() {
             </section>}
           </div>;
         })}
+        <button type="button" className="organizer-add-access-card" onClick={() => { setEditing(true); setFilter("all"); setSearch(""); }}>＋ <span>Agregar acceso rápido</span></button>
       </div> : <div className="organizer-empty">{search || filter!=="all" ? "No hay herramientas que coincidan con esta búsqueda o filtro." : "Ocultaste todas las tarjetas. Entrá en «Personalizar» para volver a mostrarlas."}</div>}
     </section>
     <nav className="organizer-bottom-nav" aria-label="Navegación rápida">
