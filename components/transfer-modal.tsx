@@ -23,7 +23,7 @@ function formatMoney(value: number, currency: string) {
 function roundCurrency(value: number, currency: string) {
   let digits = 2;
   try {
-    digits = new Intl.NumberFormat("es", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+    digits = new Intl.NumberFormat("es", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
   } catch {}
   return Number(value.toFixed(digits));
 }
