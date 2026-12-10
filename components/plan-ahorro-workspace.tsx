@@ -320,6 +320,18 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
   const monthlyDifference = perPurchaseDifference === null ? null : perPurchaseDifference * monthlyFactor;
   const projectedDifference = monthlyDifference === null ? null : monthlyDifference * months;
 
+  const pricedListItems = items.map((item) => ({
+    item,
+    unitPrice: parseAmount(item.referencePrice ?? "") ?? parseAmount(priceDrafts[item.id]?.price ?? ""),
+  }));
+  const listEstimatedTotal = pricedListItems.reduce((sum, entry) => sum + (entry.unitPrice ?? 0) * entry.item.quantity, 0);
+  const unpricedItems = pricedListItems.filter((entry) => entry.unitPrice === null).length;
+  const listDifference = budgetValue === null ? null : budgetValue - listEstimatedTotal;
+  const budgetProgress = budgetValue !== null && budgetValue > 0 ? Math.min(100, (listEstimatedTotal / budgetValue) * 100) : 0;
+  const potentialSavings = comparableBaskets
+    ? Math.max(...baskets.map((basket) => basket.total)) - Math.min(...baskets.map((basket) => basket.total))
+    : null;
+
   return (
     <>
       <nav className={styles.sectionNav} aria-label="Secciones de Canasta">
@@ -394,11 +406,33 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
         {!isPlus && <p className={styles.helper}>Free: {baskets.length}/2 canastas guardadas.</p>}
       </section>}
 
-      {activeSection === "resumen" && <section className={styles.panel}>
-        <div className={styles.panelHeading}><div><p className={styles.eyebrow}>RESUMEN DE COMPRAS</p><h2>Tu presupuesto y tus canastas</h2></div><span className={styles.counter}>{items.length} productos</span></div>
-        <div className={styles.savingsMetrics}><div><small>Presupuesto por compra</small><strong>{budgetValue !== null ? money(budgetValue,currency) : "Sin definir"}</strong></div><div><small>Productos pendientes</small><strong>{items.filter((item)=>!item.checked).length}</strong></div><div><small>Canastas guardadas</small><strong>{baskets.length}</strong></div></div>
-        <button type="button" className={styles.primaryButton} onClick={()=>setActiveSection("lista")}>Abrir mi lista</button>
-        {baskets.length > 0 && <div className={styles.savedBaskets}>{baskets.slice(0,2).map((basket)=><article key={basket.id}><div className={styles.savedBasketHeading}><strong>{basket.name}</strong><strong>{money(basket.total,basket.currency)}</strong></div></article>)}</div>}
+      {activeSection === "resumen" && <section className={`${styles.panel} ${styles.summaryPanel}`}>
+        <div className={styles.panelHeading}>
+          <div><p className={styles.eyebrow}>CONTROL DE COMPRA</p><h2>Tu compra, bajo control</h2></div>
+          <span className={styles.counter}>{items.length} productos</span>
+        </div>
+        <div className={styles.budgetHero}>
+          <small>{listDifference === null ? "Presupuesto pendiente" : listDifference >= 0 ? "Te queda disponible" : "Superás el presupuesto por"}</small>
+          <strong className={listDifference !== null && listDifference < 0 ? styles.negativeAmount : styles.positiveAmount}>
+            {listDifference === null ? "Definí tu presupuesto" : money(Math.abs(listDifference), currency)}
+          </strong>
+          <div className={styles.budgetProgressTrack} role="progressbar" aria-label="Presupuesto utilizado" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(budgetProgress)}>
+            <span style={{ width: `${budgetProgress}%` }} />
+          </div>
+          <small className={styles.budgetProgressLabel}>
+            {money(listEstimatedTotal, currency)} estimados de {budgetValue !== null ? money(budgetValue, currency) : "presupuesto sin definir"}
+          </small>
+        </div>
+        <div className={styles.summaryMetrics}>
+          <div><small>Total estimado de la lista</small><strong>{money(listEstimatedTotal, currency)}</strong>{unpricedItems > 0 && <span>{unpricedItems} {unpricedItems === 1 ? "producto sin precio" : "productos sin precio"}</span>}</div>
+          <div><small>Productos pendientes</small><strong>{items.filter((item) => !item.checked).length}</strong><span>de {items.length} en la lista</span></div>
+        </div>
+        <div className={styles.summarySavings}>
+          <span>Ahorro potencial</span>
+          <strong>{potentialSavings !== null ? money(potentialSavings, currency) : "Aún sin comparar"}</strong>
+          <small>{potentialSavings !== null ? "Diferencia entre canastas con los mismos productos y cantidades." : "Compará dos canastas iguales para calcular una diferencia real."}</small>
+        </div>
+        <button type="button" className={styles.primaryButton} onClick={() => setActiveSection("lista")}>Ver mi lista</button>
       </section>}
       {activeSection === "lista" && baskets.length > 0 && <section className={styles.panel}>
         <div className={styles.panelHeading}><div><p className={styles.eyebrow}>CANASTAS GUARDADAS</p><h2>Compará tus simulaciones</h2></div><span className={styles.counter}>{baskets.length} {isPlus ? "guardadas" : "de 2"}</span></div>
