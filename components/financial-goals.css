@@ -111,3 +111,61 @@
   border-color:rgba(214,184,121,.62);background:rgba(214,184,121,.13);color:#E6D2A7;
 }
 .goals-priority-toggle:disabled{opacity:.55;cursor:wait}
+
+
+/* Planificación · lectura primero y objetivos compactos */
+.goals-embedded .goals-main{padding-top:0}
+.goals-list-heading{align-items:center;gap:12px}
+.goals-list-tools{display:flex;align-items:center;gap:12px}
+.goals-new-button{min-height:36px;padding:8px 12px;font-size:11px}
+.goal-card{padding:17px 18px;background:#1D2025;border-color:#343941;color:#F1F0EC}
+.goal-card-top{align-items:center}
+.goal-card h3{font-size:15px;color:#F3F0E8}
+.goal-card-top p{font-size:10px;color:#9A9DA4}
+.goal-card-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.goal-amounts{margin:13px 0 10px;gap:8px}
+.goal-amounts small{font-size:9px;color:#A2A4AA}
+.goal-amounts strong{font-size:12px;color:#E8E3D9}
+.goal-progress-track{height:6px;background:#35363B}
+.goal-progress-caption{margin-top:6px;font-size:10px;color:#A6A197}
+.goals-contribute{margin-top:11px;min-height:36px;padding:8px 12px;font-size:11px}
+.goal-history,.goal-recurring-list{margin-top:11px;padding-top:9px;border-color:#343941}
+.goal-history summary,.goal-recurring-list>summary{font-size:10px;color:#D6B879}
+.goal-history-row{font-size:10px;border-color:#343941;color:#B9B4AA}
+.goal-history-row strong,.goal-recurring-info strong{color:#E8E3D9}
+.goal-recurring-info span,.goal-recurring-info small{color:#9A9DA4}
+.goal-projection{margin-top:10px;padding:9px 11px;border:1px solid #343941;border-radius:9px;background:#181A1F;color:#B9B4AA}
+.goal-projection>summary{font-size:10px;font-weight:700;color:#D6B879;cursor:pointer;list-style:none}
+.goal-projection>summary::-webkit-details-marker{display:none}
+.goal-projection>summary span{float:right;color:#A6A197}
+.goal-projection>p{margin-top:9px;font-size:10px}
+.goal-projection-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:9px 0}
+.goal-projection-grid span{font-size:9px;color:#9A9DA4}
+.goal-projection-grid strong{display:block;margin-top:3px;color:#E8E3D9;font-size:10px}
+.goal-projection>small{display:block;font-size:9px;line-height:1.45;color:#858A93}
+.goal-more-menu{position:relative}
+.goal-more-menu>summary{display:grid;place-items:center;width:31px;height:31px;border:1px solid #454A53;border-radius:8px;background:#24272D;color:#D6B879;font-size:21px;line-height:1;cursor:pointer;list-style:none}
+.goal-more-menu>summary::-webkit-details-marker{display:none}
+.goal-more-menu>div{position:absolute;right:0;top:calc(100% + 5px);z-index:30;display:grid;min-width:145px;padding:5px;border:1px solid #454A53;border-radius:9px;background:#22252B;box-shadow:0 12px 28px rgba(0,0,0,.4)}
+.goal-more-menu button{padding:9px 10px;border:0;border-radius:6px;background:transparent;color:#E8E3D9;text-align:left;font-size:11px}
+.goal-more-menu button:hover{background:#34303C}
+.goal-more-menu button.danger{color:#D9958C}
+.goals-create-modal{background:#1D2025;border-color:#414650;color:#F2F0EB}
+.goals-create-modal h2{color:#F2F0EB}
+.goals-create-modal .goals-form label{color:#D4D0C7}
+.goals-create-modal .goals-form input,.goals-create-modal .goals-form select{background:#14161A;border-color:#3A3F48;color:#F2F0EB}
+.goals-create-backdrop{align-items:flex-end}
+.goals-create-modal{width:min(100%,560px);border-radius:18px 18px 0 0;padding:24px;max-height:min(82dvh,680px)}
+@media(min-width:701px){.goals-create-backdrop{align-items:center}.goals-create-modal{border-radius:16px}}
+@media(max-width:700px){
+ .goals-list-heading{align-items:flex-start}
+ .goals-list-tools{gap:8px;flex-direction:column;align-items:flex-end}
+ .goals-new-button{white-space:nowrap}
+ .goal-card{padding:14px}
+ .goal-card-top{align-items:flex-start}
+ .goal-card-tools{gap:6px}
+ .goal-amounts{margin:11px 0 9px}
+ .goal-amounts strong{font-size:10px}
+ .goal-progress-caption{font-size:9px}
+ .goals-create-modal{padding:22px 17px calc(22px + env(safe-area-inset-bottom))}
+}
