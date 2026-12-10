@@ -177,7 +177,7 @@
 
 
 /* Simulador · flujo por etapas y referencia plegable */
-.simulator-tabs{position:sticky;top:0;z-index:35;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 14px;padding:5px;border:1px solid #3A3F48;border-radius:11px;background:rgba(22,24,29,.96);backdrop-filter:blur(14px)}
+.simulator-tabs{position:sticky;top:72px;z-index:35;display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 14px;padding:5px;border:1px solid #3A3F48;border-radius:11px;background:rgba(22,24,29,.96);backdrop-filter:blur(14px)}
 .simulator-tabs button{min-height:39px;border:1px solid transparent;border-radius:8px;background:transparent;color:#AEB4BE;font-size:12px;font-weight:750}
 .simulator-tabs button.active{border-color:#55505D;background:#302B36;color:#F2E8D4}
 .simulator-tabs button span{margin-left:5px;color:#D6B879;font-size:10px}
@@ -205,7 +205,7 @@
 .sim-results .operations-section-heading h2{font-size:17px}
 .sim-scenario-card,.sim-detail-panel{background:#202329;border-color:#3A3F48}
 @media(max-width:700px){
- .simulator-tabs{top:0;margin:0 0 10px}
+ .simulator-tabs{top:56px;margin:0 0 10px}
  .sim-reference-panel,.sim-builder,.sim-results{padding:12px}
  .sim-reference-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .sim-form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
