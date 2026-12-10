@@ -26,6 +26,17 @@ function notificationModuleKey(source: string | null) {
   if (value.includes("organizer") || value.includes("organiz")) return "organizer";
   return "system";
 }
+function notificationSourceLabel(source: string | null) {
+  const value = (source ?? "system").toLocaleLowerCase();
+  if (value.includes("goal") || value.includes("objet")) return "Objetivos";
+  if (value.includes("account") || value.includes("cuenta")) return "Mis cuentas";
+  if (value.includes("movement") || value.includes("movim")) return "Movimientos";
+  if (value.includes("saving") || value.includes("ahorro") || value.includes("basket") || value.includes("canasta")) return "Canasta";
+  if (value.includes("operation") || value.includes("operac")) return "Operaciones";
+  if (value.includes("organizer") || value.includes("organiz")) return "Organizador";
+  if (value.includes("algorithm") || value.includes("algorit")) return "FINANCE.TRACK";
+  return "Cuenta y sistema";
+}
 
 const todayKey = () => {
   const now = new Date();
@@ -172,10 +183,10 @@ export default function HomeQuickAccess() {
         {loadError && <p className={styles.error} role="alert">{loadError}</p>}
         {loading ? <p className={styles.empty}>Actualizando información…</p> : null}
         {active === "list" && !loading && <div className={styles.content}>
-          {!baskets.length ? <div className={styles.emptyState}><p>Todavía no guardaste canastas.</p><a href="/plan-ahorro">Abrir Plan ahorro</a></div> : <>
-            {bestBasket ? <article className={styles.recommendation}><span className={styles.eyebrow}>CANASTA MÁS CONVENIENTE</span><strong>{bestBasket.name}</strong><b>{money(Number(bestBasket.total), bestBasket.currency)}</b><small>Menor total entre canastas con los mismos productos y cantidades.</small></article> : baskets.length > 1 ? <p className={styles.note}>Las canastas guardadas no contienen los mismos productos y cantidades; no sería justo declarar una ganadora. Podés revisarlas y compararlas en Plan ahorro.</p> : <p className={styles.note}>Tu última canasta guardada. Cuando tengas otra con los mismos productos y cantidades, podremos identificar la más conveniente.</p>}
+          {!baskets.length ? <div className={styles.emptyState}><p>Todavía no guardaste canastas.</p><a href="/plan-ahorro">Abrir Canasta</a></div> : <>
+            {bestBasket ? <article className={styles.recommendation}><span className={styles.eyebrow}>CANASTA MÁS CONVENIENTE</span><strong>{bestBasket.name}</strong><b>{money(Number(bestBasket.total), bestBasket.currency)}</b><small>Menor total entre canastas con los mismos productos y cantidades.</small></article> : baskets.length > 1 ? <p className={styles.note}>Las canastas guardadas no contienen los mismos productos y cantidades; no sería justo declarar una ganadora. Podés revisarlas y compararlas en Canasta.</p> : <p className={styles.note}>Tu última canasta guardada. Cuando tengas otra con los mismos productos y cantidades, podremos identificar la más conveniente.</p>}
             {baskets.slice(0, bestBasket ? 3 : 4).map((basket) => <article className={styles.basket} key={basket.id}><div className={styles.rowBetween}><strong>{basket.name}</strong><b>{money(Number(basket.total), basket.currency)}</b></div><small>{basket.items.length} productos · {dateLabel(basket.captured_at || basket.created_at)}</small><ul>{basket.items.slice(0, 4).map((item) => <li key={item.id}><span>{item.name} · {item.quantity} {item.unit} · {item.store}</span><b>{money(Number(item.lineTotal), basket.currency)}</b></li>)}</ul>{basket.items.length > 4 && <small>Y {basket.items.length - 4} productos más</small>}</article>)}
-            <a className={styles.panelLink} href="/plan-ahorro">Abrir Plan ahorro</a>
+            <a className={styles.panelLink} href="/plan-ahorro">Abrir Canasta</a>
           </>}
         </div>}
         {active === "activity" && !loading && <div className={styles.content}>
@@ -188,7 +199,7 @@ export default function HomeQuickAccess() {
         </div>}
         {active === "news" && !loading && <div className={styles.content}>
           <section className={styles.newsSection}><div className={styles.sectionTitle}><strong>Notificaciones recientes</strong><span>{unreadCount} sin leer</span></div>
-            {!notificationsEnabled ? <p className={styles.note}>Las notificaciones dentro de la app están desactivadas en Configuración.</p> : !visibleNotifications.length ? <p className={styles.empty}>No hay notificaciones recientes.</p> : visibleNotifications.map((item) => <article className={styles.notification} key={item.id}><div className={styles.rowBetween}><strong>{item.title}</strong>{item.status === "unread" && <i className={styles.unreadDot} />}</div><p>{item.body}</p><small>{item.source_module || "FINANCE.TRACK"} · {dateLabel(item.created_at)}</small>{item.status === "unread" && <button type="button" className={styles.readButton} disabled={markingId === item.id} onClick={() => void markRead(item)}>{markingId === item.id ? "Actualizando…" : "Marcar leída"}</button>}</article>)}
+            {!notificationsEnabled ? <p className={styles.note}>Las notificaciones dentro de la app están desactivadas en Configuración.</p> : !visibleNotifications.length ? <p className={styles.empty}>No hay notificaciones recientes.</p> : visibleNotifications.map((item) => <article className={styles.notification} key={item.id}><div className={styles.rowBetween}><strong>{item.title}</strong>{item.status === "unread" && <i className={styles.unreadDot} />}</div><p>{item.body}</p><small>{notificationSourceLabel(item.source_module)} · {dateLabel(item.created_at)}</small>{item.status === "unread" && <button type="button" className={styles.readButton} disabled={markingId === item.id} onClick={() => void markRead(item)}>{markingId === item.id ? "Actualizando…" : "Marcar leída"}</button>}</article>)}
             <a className={styles.panelLink} href="/notificaciones">Ver todas las notificaciones</a>
           </section>
           <section className={styles.newsSection}><div className={styles.sectionTitle}><strong>Novedades</strong><span>FINANCE.TRACK</span></div>
