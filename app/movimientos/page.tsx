@@ -5,6 +5,7 @@ import AuthGuard from "../../components/auth-guard";
 import OnboardingGate from "../../components/onboarding-gate";
 import MobileMenu from "../../components/mobile-menu";
 import QuickMovement from "../../components/quick-movement";
+import TransferModal from "../../components/transfer-modal";
 import { supabase } from "../../lib/supabase";
 import { parseLocalizedAmount } from "../../lib/parse-localized-amount";
 import RecurringRulesPanel from "../../components/recurring-rules-panel";
@@ -17,6 +18,10 @@ type Movement = {
   fromAccountName?: string;
   toAccountName?: string;
   amount: number;
+  toAmount?: number;
+  toCurrency?: string;
+  feeAmount?: number;
+  exchangeRate?: number;
   currency: string;
   category: string;
   movement_date: string;
@@ -74,6 +79,7 @@ function MovementsContent() {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
+  const [transferOpen, setTransferOpen] = useState(false);
 
   const loadMovements = useCallback(async () => {
     setError("");
@@ -90,7 +96,7 @@ function MovementsContent() {
         .order("movement_date", { ascending: false })
         .order("created_at", { ascending: false }),
       supabase.from("account_transfers")
-        .select("id, user_id, from_account_id, to_account_id, amount, currency, created_at")
+        .select("id, user_id, from_account_id, to_account_id, amount, currency, to_amount, to_currency, fee_amount, exchange_rate, created_at")
         .eq("user_id", auth.user.id)
         .order("created_at", { ascending: false }),
     ]);
@@ -113,6 +119,10 @@ function MovementsContent() {
           fromAccountName: accountNames.get(item.from_account_id) ?? "Cuenta de origen",
           toAccountName: accountNames.get(item.to_account_id) ?? "Cuenta de destino",
           amount: Number(item.amount),
+          toAmount: Number(item.to_amount ?? item.amount),
+          toCurrency: item.to_currency ?? item.currency,
+          feeAmount: Number(item.fee_amount ?? 0),
+          exchangeRate: Number(item.exchange_rate ?? 1),
           currency: item.currency,
           category: "Transferencia",
           movement_date: item.created_at.slice(0, 10),
@@ -244,12 +254,12 @@ function MovementsContent() {
       <MobileMenu />
       <header className="movements-desktop-nav">
         <a href="/" className="mobile-brand">FINANCE<span>.</span>TRACK</a>
-        <nav><a href="/">Inicio</a><a href="/movimientos" aria-current="page">Movimientos</a><a href="/cuentas">Mis cuentas</a><a href="/transferencias">Transferencias</a><a href="/conversor">Conversor</a><a href="/perfil">Perfil</a></nav>
+        <nav><a href="/">Inicio</a><a href="/movimientos" aria-current="page">Movimientos</a><a href="/cuentas">Mis cuentas</a><a href="/conversor">Conversor</a><a href="/perfil">Perfil</a></nav>
       </header>
       <main className="movements-main">
         <div className="movements-heading">
           <div><p className="eyebrow">TU ACTIVIDAD FINANCIERA</p><h1>Movimientos</h1><p>Todo lo que registraste, en un solo lugar.</p></div>
-          <button type="button" className="movements-add-link" onClick={() => window.dispatchEvent(new Event("finance:open-quick-movement"))}>Registrar movimiento</button>
+          <div style={{ display: "flex", gap: 9, flexWrap: "wrap" }}><button type="button" className="movements-add-link" onClick={() => window.dispatchEvent(new Event("finance:open-quick-movement"))}>Registrar movimiento</button><button type="button" className="movements-add-link" onClick={() => setTransferOpen(true)} style={{ background: "#25212d", color: "#dfc78e", border: "1px solid #574a63" }}>Transferir</button></div>
         </div>
 
         <section style={{ margin: "18px 0", padding: 16, background: "#111115", border: "1px solid #303038", borderRadius: 14 }}>
@@ -277,10 +287,11 @@ function MovementsContent() {
         </section>
 
         {notice && <p className="movements-notice" role="status">{notice}</p>}
-        {error ? <section className="movements-list-card"><p className="movements-error">{error}</p><button className="movements-clear-filters" onClick={() => { setLoading(true); void loadMovements(); }}>Reintentar</button></section> : loading ? <section className="movements-list-card"><p className="movements-empty">Cargando tus movimientos...</p></section> : filtered.length === 0 ? <section className="movements-list-card"><h2>No encontramos movimientos</h2><p className="movements-empty">{items.length === 0 ? "Cuando registres un ingreso o gasto, aparecerá acá." : "Probá cambiar los filtros para ver otros registros."}</p></section> : <section className="movements-list-card"><div className="movements-list-heading"><h2>Historial</h2><span>{filtered.length} registros</span></div>{filtered.map((item) => <article className="movements-row" key={item.id}><span className={`movements-type-mark ${item.type === "income" ? "income" : item.type === "transfer" ? "transfer" : "expense"}`} aria-hidden="true" /><div className="movements-row-info"><strong>{item.description}</strong><span>{item.category} · {new Date(item.movement_date + "T12:00:00").toLocaleDateString("es-AR", { day: "2-digit", month: "short", year: "numeric" })}{item.is_automatic ? " · Automático" : ""}</span></div><strong className={item.type === "income" ? "amount-income" : item.type === "transfer" ? "amount-transfer" : "amount-expense"}>{item.type === "transfer" ? "" : item.type === "income" ? "+" : "−"}{formatMoney(Number(item.amount), item.currency)}</strong><div className="movements-row-actions">{item.is_automatic ? <button type="button" onClick={() => void voidAutomaticMovement(item)}>Anular</button> : item.type !== "transfer" && <><button type="button" onClick={() => startEditing(item)}>Editar</button><button type="button" onClick={() => void deleteMovement(item)}>Eliminar</button></>}</div></article>)}</section>}
+        {error ? <section className="movements-list-card"><p className="movements-error">{error}</p><button className="movements-clear-filters" onClick={() => { setLoading(true); void loadMovements(); }}>Reintentar</button></section> : loading ? <section className="movements-list-card"><p className="movements-empty">Cargando tus movimientos...</p></section> : filtered.length === 0 ? <section className="movements-list-card"><h2>No encontramos movimientos</h2><p className="movements-empty">{items.length === 0 ? "Cuando registres un ingreso o gasto, aparecerá acá." : "Probá cambiar los filtros para ver otros registros."}</p></section> : <section className="movements-list-card"><div className="movements-list-heading"><h2>Historial</h2><span>{filtered.length} registros</span></div>{filtered.map((item) => <article className="movements-row" key={item.id}><span className={`movements-type-mark ${item.type === "income" ? "income" : item.type === "transfer" ? "transfer" : "expense"}`} aria-hidden="true" /><div className="movements-row-info"><strong>{item.description}</strong><span>{item.category} · {new Date(item.movement_date + "T12:00:00").toLocaleDateString("es-AR", { day: "2-digit", month: "short", year: "numeric" })}{item.is_automatic ? " · Automático" : ""}</span></div><strong className={item.type === "income" ? "amount-income" : item.type === "transfer" ? "amount-transfer" : "amount-expense"}>{item.type === "transfer" ? `${formatMoney(Number(item.amount), item.currency)} → ${formatMoney(Number(item.toAmount ?? item.amount), item.toCurrency ?? item.currency)}` : `${item.type === "income" ? "+" : "−"}${formatMoney(Number(item.amount), item.currency)}`}</strong><div className="movements-row-actions">{item.is_automatic ? <button type="button" onClick={() => void voidAutomaticMovement(item)}>Anular</button> : item.type !== "transfer" && <><button type="button" onClick={() => startEditing(item)}>Editar</button><button type="button" onClick={() => void deleteMovement(item)}>Eliminar</button></>}</div></article>)}</section>}
       </main>
 
       <QuickMovement showButton={false} />
+      <TransferModal open={transferOpen} onClose={() => setTransferOpen(false)} />
       {editing && <div className="movement-edit-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setEditing(null); }}><section className="movement-edit-modal" role="dialog" aria-modal="true" aria-labelledby="movement-edit-title"><div className="movement-edit-heading"><div><p className="eyebrow">ACTUALIZAR REGISTRO</p><h2 id="movement-edit-title">Editar movimiento</h2></div><button type="button" onClick={() => setEditing(null)} disabled={saving} aria-label="Cerrar">×</button></div><form onSubmit={saveEdit}><label>Descripción<input value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} maxLength={100} required /></label><div className="movement-edit-grid"><label>Tipo<select value={draft.type} onChange={(event) => setDraft({ ...draft, type: event.target.value as Draft["type"] })}><option value="expense">Gasto</option><option value="income">Ingreso</option></select></label><label>Importe<input inputMode="decimal" value={draft.amount} onChange={(event) => setDraft({ ...draft, amount: event.target.value })} required /></label><label>Moneda<select value={draft.currency} onChange={(event) => setDraft({ ...draft, currency: event.target.value })}>{supportedCurrencies.map((currency) => <option key={currency.code} value={currency.code}>{currency.label}</option>)}{!supportedCurrencies.some((currency) => currency.code === draft.currency) && <option value={draft.currency}>{draft.currency}</option>}</select></label><label>Categoría<select value={draft.category} onChange={(event) => setDraft({ ...draft, category: event.target.value })}>{Array.from(new Set([...categories, draft.category])).map((category) => <option key={category}>{category}</option>)}</select></label><label className="movement-edit-date">Fecha<input type="date" max={todayKey} value={draft.movement_date} onChange={(event) => setDraft({ ...draft, movement_date: event.target.value })} required /></label></div>{notice && <p className="movements-error" role="alert">{notice}</p>}<button className="movements-save-button" type="submit" disabled={saving}>{saving ? "Guardando..." : "Guardar cambios"}</button></form></section></div>}
     </div>
   );
