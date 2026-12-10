@@ -244,7 +244,8 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
     else updateItem(id, { selected: true });
     setPriceDrafts((current) => ({ ...current, [id]: { store: product.business, price: String(product.price), sourceUrl: product.sourceUrl ?? "" } }));
     if (existing && product.ean) updateItem(id, { ean: product.ean });
-    setBasketOpen(true);
+    setActiveSection("lista");
+    setBasketOpen(false);
   }
 
   function toggleBasketSelection(item: ShoppingItem) {
