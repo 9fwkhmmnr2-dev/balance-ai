@@ -19,3 +19,21 @@
 .planning-tabs button span{color:#9299A4}
 .planning-tabs button.active{background:#292D33;border-color:#454B55;color:#F4F5F6;box-shadow:none}
 .planning-tabs button.active span{color:#D8C49A}
+
+
+/* Planificación · selector persistente al desplazarse */
+.planning-main{padding-top:26px}
+.planning-heading{margin-bottom:12px}
+.planning-heading .planning-eyebrow{display:none}
+.planning-heading h1{font-size:clamp(24px,3vw,30px);margin-bottom:4px}
+.planning-heading>p:last-child{font-size:12px}
+.planning-tabs{position:sticky;top:0;z-index:45;margin:0 auto 15px;backdrop-filter:blur(14px);background:rgba(23,25,29,.96)}
+@media(max-width:700px){
+ .planning-main{padding:16px 14px 40px}
+ .planning-heading{margin-bottom:10px}
+ .planning-heading h1{font-size:23px}
+ .planning-heading>p:last-child{font-size:10px}
+ .planning-tabs{top:0;margin-bottom:11px}
+ .planning-tabs button{min-height:46px;gap:0}
+ .planning-tabs button span{display:none}
+}
