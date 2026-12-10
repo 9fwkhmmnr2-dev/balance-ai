@@ -22,7 +22,7 @@ type Goal = { id: string; title: string; target_amount: number; currency: string
 type GoalMovement = { goal_id: string; type: "income" | "expense"; amount: number | string; goal_amount: number | string; status: string };
 type RecurringRule = { id: string; event_type: "income" | "expense"; amount: number | string; currency: string; frequency: "weekly" | "biweekly" | "monthly" | "yearly"; start_date: string; next_due_date: string; end_date: string | null; is_active: boolean };
 type Task = { id: string; title: string; due_date: string | null; status: string };
-type CalendarEvent = { id: string; title: string; due_date: string; amount: number; currency: string };
+type CalendarEvent = { id: string; title: string; due_date: string; amount: number; currency: string; event_type: "income" | "expense"; status: "pending" | "completed" | "cancelled"; linked_movement_id: string | null };
 type Quote = { id: string; currency: string; buy: number; sell: number; lastScrapedAt: string; stale: boolean; marketClosed: boolean };
 
 const dateKey = (date: Date) => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0"), String(date.getDate()).padStart(2, "0")].join("-");
@@ -95,6 +95,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
   const [liquidityMode, setLiquidityMode] = useState<"today" | "monthEnd">("today");
   const [nextTask, setNextTask] = useState<Task | null>(null);
   const [nextEvent, setNextEvent] = useState<CalendarEvent | null>(null);
+  const [calendarEvents, setCalendarEvents] = useState<CalendarEvent[]>([]);
   const [contextLoaded, setContextLoaded] = useState(false);
 
   const now = new Date();
@@ -184,8 +185,20 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
         guard += 1;
       }
     }
-    return { current, projected: current + recurringIncome - recurringExpense, recurringIncome, recurringExpense, partial };
-  }, [accounts, currency, fxQuotes, recurringRules, movements, today, monthEnd]);
+    let calendarIncome = 0;
+    let calendarExpense = 0;
+    for (const event of calendarEvents) {
+      if (event.status !== "pending" || event.linked_movement_id) continue;
+      const converted = toProfileCurrency(Number(event.amount), event.currency, currency, fxQuotes);
+      if (converted === null) { partial = true; continue; }
+      if (usesStaleQuote(event.currency, currency, fxQuotes)) partial = true;
+      if (event.event_type === "income") calendarIncome += converted;
+      else calendarExpense += converted;
+    }
+    const projectedIncome = recurringIncome + calendarIncome;
+    const projectedExpense = recurringExpense + calendarExpense;
+    return { current, projected: current + projectedIncome - projectedExpense, recurringIncome, recurringExpense, calendarIncome, calendarExpense, partial };
+  }, [accounts, currency, fxQuotes, recurringRules, movements, calendarEvents, today, monthEnd]);
 
   const recurringMetrics = useMemo(() => {
     const rules = recurringRules.filter((rule) => rule.is_active && rule.event_type === "expense" && rule.currency === currency && rule.start_date <= today && (!rule.end_date || rule.end_date >= monthStart));
@@ -293,7 +306,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
         const [goalsResult, taskResult, eventResult, recurringResult, goalMovementResult] = await Promise.all([
           supabase.from("financial_goals").select("id,title,target_amount,currency,target_date,status,is_priority").eq("user_id", userId).eq("status", "active"),
           supabase.from("finance_organizer_tasks").select("id,title,due_date,status").eq("user_id", userId).in("status", ["pending", "in_progress"]).order("due_date", { ascending: true, nullsFirst: false }).limit(1),
-          supabase.from("finance_organizer_calendar_events").select("id,title,due_date,amount,currency").eq("user_id", userId).eq("status", "pending").gte("due_date", today).order("due_date", { ascending: true }).limit(1),
+          supabase.from("finance_organizer_calendar_events").select("id,title,due_date,amount,currency,event_type,status,linked_movement_id").eq("user_id", userId).eq("status", "pending").lte("due_date", monthEnd).order("due_date", { ascending: true }),
           supabase.from("finance_recurring_rules").select("id,event_type,amount,currency,frequency,start_date,next_due_date,end_date,is_active").eq("user_id", userId).eq("is_active", true),
           supabase.from("financial_goal_movements").select("goal_id,type,amount,goal_amount,status").eq("user_id", userId),
         ]);
@@ -316,7 +329,9 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
           setGoalSavings(Math.max(0, savings));
           setHasActiveGoal(activeGoals.some((item) => item.currency === currency));
           setNextTask(((taskResult.data ?? [])[0] as Task | undefined) ?? null);
-          setNextEvent(((eventResult.data ?? [])[0] as CalendarEvent | undefined) ?? null);
+          const pendingCalendarEvents = (eventResult.data ?? []) as CalendarEvent[];
+          setCalendarEvents(pendingCalendarEvents);
+          setNextEvent(pendingCalendarEvents.find((item) => item.due_date >= today) ?? null);
           setRecurringRules((recurringResult.data ?? []) as RecurringRule[]);
         }
         const { data: session } = await supabase.auth.getSession();
