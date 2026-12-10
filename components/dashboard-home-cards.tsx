@@ -416,6 +416,8 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
           {liquidityMode === "monthEnd" && <div className="ft-home-projection-breakdown">
             <div><span>Ingresos recurrentes</span><strong className="is-positive">+ {money(liquidityProjection.recurringIncome, currency)}</strong></div>
             <div><span>Gastos recurrentes</span><strong className="is-negative">− {money(liquidityProjection.recurringExpense, currency)}</strong></div>
+            <div><span>Ingresos del calendario</span><strong className="is-positive">+ {money(liquidityProjection.calendarIncome, currency)}</strong></div>
+            <div><span>Gastos del calendario</span><strong className="is-negative">− {money(liquidityProjection.calendarExpense, currency)}</strong></div>
           </div>}
           {liquidityProjection.partial && <small className="ft-home-footnote">Proyección parcial: faltan cotizaciones vigentes para convertir alguna moneda.</small>}
           <small className="ft-home-footnote">Podés cambiar tus cuentas destacadas desde <a href="/cuentas">Mis cuentas</a>.</small>
