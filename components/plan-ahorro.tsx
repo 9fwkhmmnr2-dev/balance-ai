@@ -63,6 +63,7 @@ export default function PlanAhorro() {
   const [replenishment, setReplenishment] = useState("");
   const [items, setItems] = useState<ListItem[]>([]);
   const [savedBaskets, setSavedBaskets] = useState<SavedBasket[]>([]);
+  const [householdDetailsOpen, setHouseholdDetailsOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -152,10 +153,6 @@ export default function PlanAhorro() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.topbar}>
-        <a href="/" className={styles.brand}>FINANCE<span>.</span>TRACK</a>
-        <span className={styles.topTag}>{isPlus ? "FINANCE PLUS" : "FINANCE FREE"}</span>
-      </header>
       <main className={styles.main}>
         <section className={styles.hero}>
           <p className={styles.eyebrow}>AHORRO FAMILIAR · COMPRAS INTELIGENTES</p>
@@ -217,9 +214,9 @@ export default function PlanAhorro() {
         ) : (
           <>
             <section className={styles.panel}>
-              <div className={styles.panelHeading}><div><p className={styles.eyebrow}>TU HOGAR</p><h2>Configuración de compras</h2></div><button type="button" className={styles.textButton} onClick={() => setConfigured(false)}>Editar respuestas</button></div>
-              <p className={styles.helper}>{householdSize} integrantes · Compras {frequency.toLowerCase()} · {categories.join(", ")} · {[selectedCountry.name, region, city, postalCode].filter(Boolean).join(" · ") || "Zona sin especificar"}</p>
-              <p className={styles.helper}>Presupuesto: {budget ? budget + " " + currency : "Sin definir"} · Preferencias avanzadas: {brands || "No especificadas"}</p>
+              <div className={styles.panelHeading}><div><p className={styles.eyebrow}>TU HOGAR</p><h2>Configuración de compras</h2></div><button type="button" className={styles.textButton} onClick={() => setHouseholdDetailsOpen((value) => !value)} aria-expanded={householdDetailsOpen}>{householdDetailsOpen ? "Ocultar detalle" : "Ver detalle"}</button></div>
+              <p className={styles.helper}>{householdSize} integrantes · Compras {frequency.toLowerCase()} · Presupuesto: {budget ? budget + " " + currency : "Sin definir"}</p>
+              {householdDetailsOpen && <><p className={styles.helper}>{categories.join(", ")} · {[selectedCountry.name, region, city, postalCode].filter(Boolean).join(" · ") || "Zona sin especificar"}</p><p className={styles.helper}>Preferencias avanzadas: {brands || "No especificadas"}</p><button type="button" className={styles.textButton} onClick={() => setConfigured(false)}>Editar respuestas</button></>}
             </section>
             <PlanAhorroWorkspace
               initialItems={items}
