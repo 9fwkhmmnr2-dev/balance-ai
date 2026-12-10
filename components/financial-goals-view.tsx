@@ -44,6 +44,7 @@ export default function FinancialGoalsView({ embedded = false }: { embedded?: bo
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [createGoalOpen, setCreateGoalOpen] = useState(false);
   const [title, setTitle] = useState("");
   const [targetAmount, setTargetAmount] = useState("");
   const [currency, setCurrency] = useState("ARS");
@@ -161,7 +162,7 @@ export default function FinancialGoalsView({ embedded = false }: { embedded?: bo
       setSaving(false);
     }
   }
-  const isAnyGoalModalOpen = Boolean(recurringGoal || correctionGoal || contributionGoal);
+  const isAnyGoalModalOpen = Boolean(createGoalOpen || recurringGoal || correctionGoal || contributionGoal);
   useEffect(() => {
     if (!isAnyGoalModalOpen) return;
     const scrollY = window.scrollY;
@@ -196,7 +197,7 @@ export default function FinancialGoalsView({ embedded = false }: { embedded?: bo
     setSaving(true); setNotice("");
     try {
       await request("POST", { title: title.trim(), targetAmount: amount, currency, targetDate: targetDate || null });
-      setTitle(""); setTargetAmount(""); setTargetDate("");
+      setTitle(""); setTargetAmount(""); setTargetDate(""); setCreateGoalOpen(false);
       setNotice("Objetivo creado. Podés registrar tu primer aporte cuando quieras.");
       await loadGoals();
     } catch (err) { setNotice(err instanceof Error ? err.message : "No pudimos crear el objetivo."); }
@@ -395,30 +396,15 @@ export default function FinancialGoalsView({ embedded = false }: { embedded?: bo
         <nav><a href="/">Inicio</a><a href="/movimientos">Movimientos</a><a href="/cuentas">Mis cuentas</a><a href="/planificacion" aria-current="page">Planificación</a><a href="/vera">VERA</a><a href="/perfil">Perfil</a></nav>
       </header>}
       <main className="goals-main">
-        <header className="goals-heading">
-          <div><p className="goals-eyebrow">PLANIFICACIÓN FINANCIERA</p><h1>Mis objetivos</h1><p>Definí una meta y registrá cada aporte para seguir tu progreso.</p></div>
-        </header>
-
-        <section className="goals-create-card">
-          <div><p className="goals-eyebrow">NUEVA META</p><h2>¿Qué querés alcanzar?</h2><p>El progreso suma los ingresos confirmados y descuenta los gastos registrados.</p></div>
-          <form onSubmit={createGoal} className="goals-form">
-            <label>Nombre del objetivo<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={80} placeholder="Ej. Comprar una computadora" required /></label>
-            <div className="goals-form-row">
-              <label>Importe objetivo<input value={targetAmount} onChange={(event) => setTargetAmount(event.target.value)} inputMode="decimal" placeholder="Ej. 500.000" required /></label>
-              <label>Moneda<CurrencyPicker value={currency} onChange={setCurrency} label="Moneda del objetivo" /></label>
-            </div>
-            <label>Fecha objetivo <span>(opcional)</span><input type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} min={new Date().toISOString().slice(0, 10)} /></label>
-            <button className="goals-primary" type="submit" disabled={saving}>{saving ? "Guardando..." : "Crear objetivo"}</button>
-          </form>
-        </section>
+        {!embedded && <header className="goals-heading"><div><p className="goals-eyebrow">PLANIFICACIÓN FINANCIERA</p><h1>Mis objetivos</h1><p>Revisá avances y registrá aportes.</p></div></header>}
 
         {notice && <p className="goals-notice" role="status">{notice}</p>}
         {loading ? <p className="goals-empty">Cargando tus objetivos...</p> : error ? <section className="goals-empty"><p>{error}</p><button className="goals-secondary" onClick={() => { setLoading(true); void loadGoals(); }}>Reintentar</button></section> : goals.length === 0 ? <section className="goals-empty"><h2>Todavía no tenés objetivos</h2><p>Creá tu primera meta y empezá a registrar los aportes que hagas.</p></section> : (
           <section className="goals-list">
-            <div className="goals-list-heading"><div><p className="goals-eyebrow">TU PROGRESO</p><h2>Objetivos activos y pausados</h2></div><span>{goals.length} {goals.length === 1 ? "objetivo" : "objetivos"}</span></div>
-            {goals.map((goal) => (
+            <div className="goals-list-heading"><div><p className="goals-eyebrow">TU PROGRESO</p><h2>Objetivos</h2></div><div className="goals-list-tools"><span>{goals.length} {goals.length === 1 ? "objetivo" : "objetivos"}</span><button type="button" className="goals-primary goals-new-button" onClick={() => setCreateGoalOpen(true)}>＋ Nuevo objetivo</button></div></div>
+            {[...goals].sort((a,b) => ({ active:0, paused:1, completed:2 }[a.status] - ({ active:0, paused:1, completed:2 }[b.status]))).map((goal) => (
               <article className="goal-card" key={goal.id}>
-                <div className="goal-card-top"><div><h3>{goal.title}</h3><p>{goal.target_date ? `Fecha objetivo: ${new Date(goal.target_date + "T12:00:00").toLocaleDateString("es-AR")}` : "Sin fecha límite"}</p></div><div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}><span className={`goal-status goal-status-${goal.status}`}>{goal.status === "active" ? "En curso" : goal.status === "paused" ? "En pausa" : "Completado"}</span>{goal.status === "active" && <button type="button" className={`goals-priority-toggle${goal.is_priority ? " is-active" : ""}`} aria-pressed={goal.is_priority} aria-label={goal.is_priority ? "Quitar prioridad del objetivo" : "Marcar como objetivo prioritario"} title={goal.is_priority ? "Objetivo prioritario · quitar" : "Marcar como prioritario"} disabled={saving} onClick={() => void toggleGoalPriority(goal)}>{goal.is_priority ? "★ Prioritario" : "☆ Priorizar"}</button>}<button type="button" className="goals-secondary" onClick={() => { setEditingGoalId(goal.id); setEditGoalTitle(goal.title); setEditGoalAmount(String(goal.target_amount)); setEditGoalDate(goal.target_date ?? ""); setNotice(""); }}>Editar</button></div></div>
+                <div className="goal-card-top"><div><h3>{goal.title}</h3><p>{goal.target_date ? `Fecha objetivo: ${new Date(goal.target_date + "T12:00:00").toLocaleDateString("es-AR")}` : "Sin fecha límite"}</p></div><div className="goal-card-tools"><span className={`goal-status goal-status-${goal.status}`}>{goal.status === "active" ? "En curso" : goal.status === "paused" ? "En pausa" : "Completado"}</span>{goal.status === "active" && <button type="button" className={`goals-priority-toggle${goal.is_priority ? " is-active" : ""}`} aria-pressed={goal.is_priority} aria-label={goal.is_priority ? "Quitar prioridad del objetivo" : "Marcar como objetivo prioritario"} title={goal.is_priority ? "Objetivo prioritario · quitar" : "Marcar como prioritario"} disabled={saving} onClick={() => void toggleGoalPriority(goal)}>{goal.is_priority ? "★ Prioritario" : "☆ Priorizar"}</button>}<details className="goal-more-menu"><summary aria-label={`Acciones de ${goal.title}`}>⋮</summary><div><button type="button" onClick={() => { setEditingGoalId(goal.id); setEditGoalTitle(goal.title); setEditGoalAmount(String(goal.target_amount)); setEditGoalDate(goal.target_date ?? ""); setNotice(""); }}>Editar</button>{goal.status === "active" ? <button type="button" onClick={() => void changeStatus(goal, "paused")}>Pausar</button> : goal.status === "paused" ? <button type="button" onClick={() => void changeStatus(goal, "active")}>Reanudar</button> : null}{goal.status !== "completed" && goal.saved_amount >= goal.target_amount && <button type="button" onClick={() => void changeStatus(goal, "completed")}>Marcar completado</button>}<button type="button" className="danger" onClick={() => void deleteGoal(goal)}>Eliminar</button></div></details></div></div>
                 {editingGoalId === goal.id && <form className="goals-form" onSubmit={saveGoalEdit}>
                   <label>Nombre del objetivo<input required maxLength={80} value={editGoalTitle} onChange={(event) => setEditGoalTitle(event.target.value)} /></label>
                   <div className="goals-form-row">
@@ -445,7 +431,7 @@ export default function FinancialGoalsView({ embedded = false }: { embedded?: bo
                   </div>)}
                 </section>}
                 {goal.movements.length > 0 && <details className="goal-history"><summary>Ver historial de movimientos</summary>{goal.movements.map((entry) => <div className="goal-history-row" key={entry.id}><span>{new Date(entry.movement_date + "T12:00:00").toLocaleDateString("es-AR")} · {entry.category}{entry.description ? ` · ${entry.description}` : ""}{entry.status !== "posted" ? ` · ${entry.status === "pending" ? "Pendiente" : "Cancelado"}` : ""}{entry.source === "recurring" ? (entry.recurring_mode === "automatic" ? (entry.verification_status === "verified" ? " · Automático comprobado" : " · Automático pendiente de comprobación") : " · Recurrente confirmado") : entry.source === "legacy" ? " · Histórico" : ""}</span><strong>{entry.type === "income" ? "+" : "−"} {money(Number(entry.amount), entry.currency || goal.currency)}{(entry.currency || goal.currency) !== goal.currency && <small> ≈ {money(Number(entry.goal_amount), goal.currency)} al objetivo · 1 {entry.currency} = {Number(entry.exchange_rate).toLocaleString("es-AR", { maximumFractionDigits: 8 }) + " " + goal.currency} · {new Date(entry.rate_at).toLocaleDateString("es-AR")}</small>}</strong>{entry.source === "manual" && <button type="button" onClick={() => void deleteContribution(goal, entry)} aria-label="Eliminar movimiento">Eliminar</button>}{entry.source === "recurring" && entry.status === "pending" && <span className="goal-pending-actions"><button type="button" onClick={() => void updateRecurringMovement(goal, entry, "posted")}>Confirmar</button><button type="button" onClick={() => void updateRecurringMovement(goal, entry, "cancelled")}>Cancelar</button></span>}</div>)}</details>}
-                <section className="goal-projection" aria-label="Proyección de cumplimiento"><h4>Proyección de cumplimiento</h4>
+                <details className="goal-projection"><summary>Proyección de cumplimiento <span>ⓘ</span></summary>
                   {goal.recurring_rules.some((rule) => rule.status === "active") ? (() => {
                     const factors: Record<string, number> = { daily: 30.4375, weekly: 4.348, every_15_days: 2.03, monthly: 1, every_2_months: 0.5, every_3_months: 1/3, every_6_months: 1/6, yearly: 1/12 };
                     const activeRules = goal.recurring_rules.filter((rule) => rule.status === "active");
@@ -462,7 +448,7 @@ export default function FinancialGoalsView({ embedded = false }: { embedded?: bo
                     };
                     return <><p>Flujo recurrente neto estimado: <strong>{money(monthlyNet, goal.currency)}/mes</strong></p><div className="goal-projection-grid"><span>Conservador<strong>{estimate(0.8) ?? "Sin fecha estimable"}</strong></span><span>Esperado<strong>{estimate(1) ?? "Sin fecha estimable"}</strong></span><span>Optimista<strong>{estimate(1.2) ?? "Sin fecha estimable"}</strong></span></div><small>Estimación orientativa basada en reglas recurrentes activas en {goal.currency}. No es una garantía y no cuenta movimientos pendientes. {activeRules.some((rule) => (rule.currency || goal.currency) !== goal.currency) ? "Las reglas en otras monedas no se incluyen en esta proyección." : ""}</small></>;
                   })() : <p>Agregá ingresos y gastos recurrentes para que VERA pueda estimar una fecha de cumplimiento. Los movimientos aislados no se proyectan como ingresos futuros.</p>}
-                </section>
+                </details>
                 {goal.status === "active" && <button className="goals-secondary goal-recurring-add" onClick={() => openRecurringRule(goal)}>＋ Agregar ingreso o gasto recurrente</button>}
                 {goal.recurring_rules.length > 0 && <details className="goal-recurring-list"><summary>Reglas recurrentes ({goal.recurring_rules.length})</summary>
                   {goal.recurring_rules.map((rule) => <div className="goal-recurring-row" key={rule.id}>
@@ -477,13 +463,24 @@ export default function FinancialGoalsView({ embedded = false }: { embedded?: bo
                     </div>}
                   </div>)}
                 </details>}
-                <div className="goal-actions">{goal.status === "active" ? <button onClick={() => void changeStatus(goal, "paused")}>Pausar</button> : goal.status === "paused" ? <button onClick={() => void changeStatus(goal, "active")}>Reanudar</button> : null}{goal.status !== "completed" && goal.saved_amount >= goal.target_amount && <button onClick={() => void changeStatus(goal, "completed")}>Marcar completado</button>}<button className="goal-delete" onClick={() => void deleteGoal(goal)}>Eliminar</button></div>
               </article>
             ))}
           </section>
         )}
       </main>
 
+      {createGoalOpen && <div className="goals-modal-backdrop goals-create-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setCreateGoalOpen(false); }}>
+        <section className="goals-modal goals-create-modal" role="dialog" aria-modal="true" aria-labelledby="goal-create-title">
+          <button className="goals-modal-close" onClick={() => setCreateGoalOpen(false)} disabled={saving} aria-label="Cerrar">×</button>
+          <p className="goals-eyebrow">NUEVA META</p><h2 id="goal-create-title">Crear objetivo</h2>
+          <form onSubmit={createGoal} className="goals-form">
+            <label>Nombre del objetivo<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={80} placeholder="Ej. Comprar una computadora" required /></label>
+            <div className="goals-form-row"><label>Importe objetivo<input value={targetAmount} onChange={(event) => setTargetAmount(event.target.value)} inputMode="decimal" placeholder="Ej. 500.000" required /></label><label>Moneda<CurrencyPicker value={currency} onChange={setCurrency} label="Moneda del objetivo" /></label></div>
+            <label>Fecha objetivo <span>(opcional)</span><input type="date" value={targetDate} onChange={(event) => setTargetDate(event.target.value)} min={new Date().toISOString().slice(0, 10)} /></label>
+            <button className="goals-primary" type="submit" disabled={saving}>{saving ? "Guardando..." : "Crear objetivo"}</button>
+          </form>
+        </section>
+      </div>}
       {recurringGoal && <div className="goals-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !saving) setRecurringGoal(null); }}>
         <section className="goals-modal" role="dialog" aria-modal="true" aria-labelledby="goal-recurring-title">
           <button className="goals-modal-close" onClick={() => setRecurringGoal(null)} disabled={saving} aria-label="Cerrar">×</button>
