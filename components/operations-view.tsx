@@ -69,6 +69,8 @@ export function OperationsContent({ embedded = false }: { embedded?: boolean }) 
   const [importSelection, setImportSelection] = useState<Record<keyof ReferenceValues, boolean>>({ netBalance: true, balance: true, income: true, expenses: true, goalContribution: true });
   const [importLoading, setImportLoading] = useState(false);
   const [importMessage, setImportMessage] = useState("");
+  const [referenceCollapsed, setReferenceCollapsed] = useState(false);
+  const [simulatorTab, setSimulatorTab] = useState<"configure" | "compare">("configure");
   const [title, setTitle] = useState("");
   const [operationType, setOperationType] = useState<OperationType>("purchase");
   const [amount, setAmount] = useState("");
@@ -145,6 +147,7 @@ export function OperationsContent({ embedded = false }: { embedded?: boolean }) 
     setScenarios((current) => [...current, scenario]);
     setSelectedScenarioId(scenario.id);
     setTitle(""); setAmount(""); setFormError("");
+    setSimulatorTab("compare");
   }
 
   function removeScenario(id: string) {
@@ -220,6 +223,7 @@ export function OperationsContent({ embedded = false }: { embedded?: boolean }) 
       goalContribution: importSelection.goalContribution ? String(importedReferences.goalContribution) : current.goalContribution,
     }));
     setImportMessage("Los valores seleccionados se copiaron a la simulación. Tus cuentas originales no cambiaron.");
+    setReferenceCollapsed(true);
   }
 
   const formatInput = (label: string, key: keyof ReferenceValues, placeholder: string) => (
@@ -234,18 +238,18 @@ export function OperationsContent({ embedded = false }: { embedded?: boolean }) 
     <div className={`operations-page ${embedded ? "operations-embedded" : ""}`}>
       <main className="operations-main">
         <>
-            <header className="operations-heading">
-              <div>
-                <p className="operations-eyebrow">PLANIFICACIÓN · LABORATORIO FINANCIERO</p>
-                <h1>Simulador de operaciones</h1>
-                <p>Probá decisiones financieras, compará hasta tres escenarios y medí su impacto antes de llevarlas a la práctica.</p>
-              </div>
-            </header>
-
+            {!embedded && <header className="operations-heading"><div><p className="operations-eyebrow">PLANIFICACIÓN · LABORATORIO FINANCIERO</p><h1>Simulador de operaciones</h1><p>Probá decisiones y compará su impacto.</p></div></header>}
+            <div className="simulator-tabs" role="tablist" aria-label="Etapas del simulador">
+              <button type="button" role="tab" aria-selected={simulatorTab === "configure"} className={simulatorTab === "configure" ? "active" : ""} onClick={() => setSimulatorTab("configure")}>Configurar</button>
+              <button type="button" role="tab" aria-selected={simulatorTab === "compare"} className={simulatorTab === "compare" ? "active" : ""} onClick={() => setSimulatorTab("compare")}>Comparar <span>{scenarios.length}/3</span></button>
+            </div>
+            {simulatorTab === "configure" && <>
             <section className="sim-reference-panel">
               <div className="operations-section-heading">
                 <div><p className="operations-eyebrow">PUNTO DE PARTIDA</p><h2>Tu situación de referencia</h2></div>
+                {referenceCollapsed && <button type="button" className="operations-secondary" onClick={() => setReferenceCollapsed(false)}>Editar</button>}
               </div>
+              {referenceCollapsed ? <div className="sim-reference-summary"><strong>Saldo disp.: {money(parseLocalizedAmount(references.balance) ?? 0, currency)}</strong><span>Flujo neto: {signed((parseLocalizedAmount(references.income) ?? 0) - (parseLocalizedAmount(references.expenses) ?? 0), currency)}/mes</span></div> : <>
               <div className="sim-reference-import">
                 <div className="sim-reference-import-actions">
                   <button className="operations-secondary" type="button" onClick={() => void loadSavedReferences()} disabled={importLoading}>{importLoading ? "Leyendo mis datos…" : "Cargar mis datos guardados"}</button>
@@ -277,6 +281,7 @@ export function OperationsContent({ embedded = false }: { embedded?: boolean }) 
                 {formatInput("Aporte mensual al objetivo", "goalContribution", "Ej. 50000")}
               </div>
               <p className="sim-help">Ingresos, gastos y aportes se calculan con movimientos de los últimos 30 días en la moneda seleccionada.</p>
+              </>}
             </section>
 
             <section className="sim-builder">
@@ -307,8 +312,8 @@ export function OperationsContent({ embedded = false }: { embedded?: boolean }) 
                 <div className="operations-form-actions"><button className="operations-primary" type="submit" disabled={scenarios.length >= 3}>Agregar escenario</button></div>
               </form>
             </section>
-
-            <section className="sim-results">
+            </>}
+            {simulatorTab === "compare" && <section className="sim-results">
               <div className="operations-section-heading">
                 <div><p className="operations-eyebrow">COMPARACIÓN</p><h2>Escenarios y resultados</h2></div>
                 <span>Proyección a {horizonMonths} meses</span>
@@ -384,7 +389,8 @@ export function OperationsContent({ embedded = false }: { embedded?: boolean }) 
                   </div>
                 </>
               )}
-            </section>
+            </section>}
+            <div className="simulator-bottom-bar"><span>{scenarios.length}/3 escenarios agregados</span><button type="button" className="operations-primary" onClick={() => setSimulatorTab("compare")}>Ver comparación</button></div>
             <p className="operations-footer-note">Los escenarios son temporales y no generan movimientos reales. El guardado permanente se incorporará en la próxima etapa. {loadingGoals ? "Cargando objetivos…" : goalsMessage ? `No se pudieron cargar objetivos: ${goalsMessage}` : ""}</p>
           </>
       </main>
