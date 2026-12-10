@@ -28,7 +28,7 @@ function notificationSourceLabel(source: string | null) {
   if (value.includes("goal") || value.includes("objet")) return "Objetivos";
   if (value.includes("account") || value.includes("cuenta")) return "Mis cuentas";
   if (value.includes("movement") || value.includes("movim")) return "Movimientos";
-  if (value.includes("saving") || value.includes("ahorro")) return "Plan ahorro";
+  if (value.includes("saving") || value.includes("ahorro")) return "Canasta";
   if (value.includes("operation") || value.includes("operac")) return "Operaciones";
   if (value.includes("organizer") || value.includes("organiz")) return "Organizador";
   if (value.includes("algorithm") || value.includes("algorit")) return "FINANCE.TRACK";
@@ -99,7 +99,7 @@ export default function NotificationsCenter() {
 
   const moduleOptions = [
     { value: "objectives", label: "Objetivos" }, { value: "accounts", label: "Mis cuentas" },
-    { value: "movements", label: "Movimientos" }, { value: "savings", label: "Plan ahorro" },
+    { value: "movements", label: "Movimientos" }, { value: "savings", label: "Canasta" },
     { value: "operations", label: "Operaciones" }, { value: "organizer", label: "Organizador" },
     { value: "system", label: "Cuenta y sistema" }
   ];
