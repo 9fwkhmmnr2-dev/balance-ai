@@ -26,7 +26,7 @@ type Account = {
   is_archived: boolean;
   is_featured: boolean | null;
 };
-type Transfer = { from_account_id: string; to_account_id: string; amount: number };
+type Transfer = { from_account_id: string; to_account_id: string; amount: number; to_amount: number; fee_amount: number };
 
 export default function DashboardStats() {
   const [movements, setMovements] = useState<Movement[]>([]);
@@ -46,7 +46,7 @@ export default function DashboardStats() {
         supabase.from("financial_profiles").select("currency").eq("user_id", userId).maybeSingle(),
         supabase.from("movements").select("id, account_id, type, amount, currency, movement_date, description, category, recurring_rule_id, recurring_period_date, voided_at").eq("user_id", userId).order("movement_date", { ascending: false }).order("created_at", { ascending: false }),
         supabase.from("financial_accounts").select("id, name, currency, initial_balance, is_archived, is_featured").eq("user_id", userId).order("created_at", { ascending: true }),
-        supabase.from("account_transfers").select("from_account_id, to_account_id, amount").eq("user_id", userId)
+        supabase.from("account_transfers").select("from_account_id, to_account_id, amount, to_amount, fee_amount").eq("user_id", userId)
       ]);
       if (profileError) throw profileError;
       if (movementError) throw movementError;
@@ -82,8 +82,8 @@ export default function DashboardStats() {
       balances[movement.account_id] += (movement.type === "income" ? 1 : -1) * Number(movement.amount);
     });
     transfers.forEach((transfer) => {
-      if (balances[transfer.from_account_id] !== undefined) balances[transfer.from_account_id] -= Number(transfer.amount);
-      if (balances[transfer.to_account_id] !== undefined) balances[transfer.to_account_id] += Number(transfer.amount);
+      if (balances[transfer.from_account_id] !== undefined) balances[transfer.from_account_id] -= Number(transfer.amount) + Number(transfer.fee_amount ?? 0);
+      if (balances[transfer.to_account_id] !== undefined) balances[transfer.to_account_id] += Number(transfer.to_amount ?? transfer.amount);
     });
     return balances;
   }, [accounts, movements, transfers]);
