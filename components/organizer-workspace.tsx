@@ -83,6 +83,7 @@ export default function OrganizerWorkspace() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<OrganizerFilter>("all");
   const [favorites, setFavorites] = useState<WidgetId[]>([]);
+  const [favoritesLoaded, setFavoritesLoaded] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -132,8 +133,8 @@ export default function OrganizerWorkspace() {
     } finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { try { const saved = window.localStorage.getItem("finance-track-organizer-favorites"); if (saved) setFavorites(validWidgetIds(JSON.parse(saved))); } catch { /* Preferencias locales opcionales. */ } }, []);
-  useEffect(() => { try { window.localStorage.setItem("finance-track-organizer-favorites", JSON.stringify(favorites)); } catch { /* El panel sigue funcionando sin almacenamiento local. */ } }, [favorites]);
+  useEffect(() => { try { const saved = window.localStorage.getItem("finance-track-organizer-favorites"); if (saved) setFavorites(validWidgetIds(JSON.parse(saved))); } catch { /* Preferencias locales opcionales. */ } finally { setFavoritesLoaded(true); } }, []);
+  useEffect(() => { if (!favoritesLoaded) return; try { window.localStorage.setItem("finance-track-organizer-favorites", JSON.stringify(favorites)); } catch { /* El panel sigue funcionando sin almacenamiento local. */ } }, [favorites, favoritesLoaded]);
 
   const activeWorkspace = workspaces.find(item => item.id === activeWorkspaceId) ?? workspaces[0] ?? null;
   const visibleWidgets = useMemo(() => order.filter(id => !hidden.includes(id) && ((id !== "operations" && id !== "accounts") || activeWorkspace?.workspace_type === "business")), [order, hidden, activeWorkspace?.workspace_type]);
