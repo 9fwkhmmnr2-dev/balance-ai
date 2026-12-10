@@ -1,6 +1,8 @@
 "use client";
 
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { usePathname } from "next/navigation";
+import NavigationIcon from "@/components/navigation-icon";
 import { supabase } from "@/lib/supabase";
 import OrganizerCalendar from "@/components/organizer-calendar";
 import OrganizerTasks from "@/components/organizer-tasks";
@@ -13,6 +15,7 @@ import OrganizerBusinessOperations from "@/components/organizer-business-operati
 import OrganizerBusinessAccounts from "@/components/organizer-business-accounts";
 
 type WidgetId = "notes" | "tasks" | "calendar" | "budgets" | "work" | "operations" | "accounts" | "recurrences" | "overview";
+type OrganizerFilter = "all" | "finance" | "activity" | "productivity" | "favorites";
 type ProfileContext = {
   income_sources: string[] | null;
   pay_frequency: string | null;
@@ -34,6 +37,7 @@ const widgetDefinitions: Array<{ id: WidgetId; title: string; description: strin
   { id: "overview", title: "Resumen y proyecciones", description: "Una visión consolidada de tu organización.", detail: "Reuní compromisos, presupuestos y actividad en un solo panorama." },
 ];
 const defaultOrder: WidgetId[] = ["notes", "tasks", "calendar", "budgets", "work", "operations", "accounts", "recurrences", "overview"];
+const widgetCategories: Record<WidgetId, OrganizerFilter[]> = { notes:["productivity"], tasks:["activity","productivity"], calendar:["finance","activity"], budgets:["finance"], work:["activity"], operations:["finance","activity"], accounts:["finance"], recurrences:["finance"], overview:["finance"] };
 const widgetIconPaths: Record<WidgetId, string[]> = {
  notes:["M4 4h16v16H4z","M8 8h8M8 12h8M8 16h5"],
  tasks:["M5 12l4 4L19 6","M4 4h16v16H4z"],
@@ -59,6 +63,7 @@ function inferOrder(profile: ProfileContext | null): WidgetId[] {
 }
 
 export default function OrganizerWorkspace() {
+  const pathname = usePathname();
   const [profile, setProfile] = useState<ProfileContext | null>(null);
   const [order, setOrder] = useState<WidgetId[]>(defaultOrder);
   const [hidden, setHidden] = useState<WidgetId[]>([]);
@@ -75,6 +80,9 @@ export default function OrganizerWorkspace() {
   const [workspaceForm, setWorkspaceForm] = useState({ name: "", business_profile: "freelancer" as "freelancer" | "venture" | "company", description: "" });
   const [isPlus, setIsPlus] = useState(false);
   const [previews, setPreviews] = useState<Partial<Record<WidgetId, string>>>({});
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<OrganizerFilter>("all");
+  const [favorites, setFavorites] = useState<WidgetId[]>([]);
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -124,9 +132,17 @@ export default function OrganizerWorkspace() {
     } finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => { try { const saved = window.localStorage.getItem("finance-track-organizer-favorites"); if (saved) setFavorites(validWidgetIds(JSON.parse(saved))); } catch { /* Preferencias locales opcionales. */ } }, []);
+  useEffect(() => { try { window.localStorage.setItem("finance-track-organizer-favorites", JSON.stringify(favorites)); } catch { /* El panel sigue funcionando sin almacenamiento local. */ } }, [favorites]);
 
   const activeWorkspace = workspaces.find(item => item.id === activeWorkspaceId) ?? workspaces[0] ?? null;
   const visibleWidgets = useMemo(() => order.filter(id => !hidden.includes(id) && ((id !== "operations" && id !== "accounts") || activeWorkspace?.workspace_type === "business")), [order, hidden, activeWorkspace?.workspace_type]);
+  const filteredWidgets = useMemo(() => visibleWidgets.filter(id => {
+    const item = widgetDefinitions.find(widget => widget.id === id)!;
+    const matchesSearch = !search.trim() || (item.title + " " + item.description).toLocaleLowerCase("es").includes(search.trim().toLocaleLowerCase("es"));
+    const matchesFilter = filter === "all" || (filter === "favorites" ? favorites.includes(id) : widgetCategories[id].includes(filter));
+    return matchesSearch && matchesFilter;
+  }), [visibleWidgets, search, filter, favorites]);
   useEffect(() => {
     if (!activeWorkspaceId) return;
     let cancelled = false;
@@ -213,16 +229,16 @@ export default function OrganizerWorkspace() {
   if (loading) return <div className="organizer-state">Preparando tu espacio de organización…</div>;
 
   return <div className="organizer-workspace">
-    <section className="organizer-workspace-switcher">
-      <div className="organizer-workspace-switcher-heading"><div><p className="organizer-eyebrow">ESPACIO ACTIVO</p><strong>{activeWorkspace?.workspace_type === "business" ? activeWorkspace.name : "Personal"}</strong></div><span className="organizer-plan-label">{isPlus ? "FINANCE PLUS" : "FINANCE FREE"}</span></div>
+    <section className="organizer-workspace-switcher" id="organizer-spaces">
       <div className="organizer-workspace-switcher-controls">
-        <label className="organizer-workspace-select-label">Espacio activo
-          <select value={activeWorkspaceId} onChange={event => void selectWorkspace(event.target.value)} aria-label="Espacio activo">
+        <label className="organizer-workspace-select-label"><span>Espacio</span>
+          <select value={activeWorkspaceId} onChange={event => void selectWorkspace(event.target.value)} aria-label="Cambiar espacio activo">
             {workspaces.map(item => <option key={item.id} value={item.id}>{item.workspace_type === "personal" ? "Personal" : item.name + " · " + (item.business_profile === "freelancer" ? "Freelancer" : item.business_profile === "venture" ? "Emprendimiento" : "Empresa")}</option>)}
           </select>
         </label>
-        <button type="button" className="organizer-secondary-button" disabled={!canCreateBusinessWorkspace} onClick={() => setShowWorkspaceForm(value => !value)}>{showWorkspaceForm ? "Cerrar" : "Nuevo espacio empresarial"}</button>
+        <button type="button" className="organizer-secondary-button organizer-new-space-button" disabled={!canCreateBusinessWorkspace} onClick={() => setShowWorkspaceForm(value => !value)}>{showWorkspaceForm ? "Cerrar" : "+ Nuevo espacio"}</button>
       </div>
+      <div className="organizer-workspace-meta"><span className="organizer-plan-label">{isPlus ? "FINANCE PLUS" : "FINANCE FREE"}</span></div>
       {activeWorkspace?.workspace_type === "business" && <p className="organizer-workspace-context">Estás trabajando en <strong>{activeWorkspace.name}</strong>. Los movimientos y compromisos de Personal no se incluyen en este espacio.</p>}
       {!canCreateBusinessWorkspace && <small className="organizer-workspace-limit">Free incluye un espacio empresarial. Plus permite crear espacios adicionales.</small>}
       <small className="organizer-workspace-limit">{isPlus ? "Plus: espacios, clientes, proyectos, proveedores, presupuestos y reglas sin estos límites." : "Free: 1 espacio empresarial, 5 clientes activos, 3 proyectos activos, 5 proveedores activos, 3 presupuestos por mes y 3 reglas recurrentes activas."}</small>
@@ -260,25 +276,38 @@ export default function OrganizerWorkspace() {
     {error && <p className="organizer-message organizer-error" role="alert">{error}</p>}
     {notice && <p className="organizer-message organizer-success" role="status">{notice}</p>}
     <section className="organizer-dashboard-section">
-      <div className="organizer-section-heading"><div><h3>Tu panel</h3><p>Elegí una herramienta para abrirla.</p></div><div className="organizer-dashboard-heading-actions"><button className="organizer-text-button" type="button" onClick={() => setEditing(value => !value)}>{editing ? "Cerrar edición" : "Personalizar"}</button><span className="organizer-plan-label">FREE + PLUS</span></div></div>
-      {visibleWidgets.length ? <div className="organizer-widget-grid">
-        {visibleWidgets.map(id => {
+      <div className="organizer-section-heading" id="organizer-dashboard"><div><h3>Tu panel</h3><p>Elegí una herramienta para abrirla.</p></div><div className="organizer-dashboard-heading-actions"><button className="organizer-text-button" type="button" onClick={() => setEditing(value => !value)}>{editing ? "Cerrar edición" : "Personalizar"}</button><span className="organizer-plan-label">FREE + PLUS</span></div></div>
+      <div className="organizer-tool-filters">
+        <div className="organizer-tool-search"><NavigationIcon name="search" /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar herramienta..." aria-label="Buscar herramienta" />{search && <button type="button" onClick={() => setSearch("")} aria-label="Limpiar búsqueda">×</button>}</div>
+        <div className="organizer-filter-chips" role="group" aria-label="Filtrar herramientas">
+          {([{id:"all",label:"Todo"},{id:"finance",label:"Finanzas"},{id:"activity",label:"Actividad"},{id:"productivity",label:"Productividad"},{id:"favorites",label:"Favoritos"}] as const).map(item => <button key={item.id} type="button" className={filter===item.id?"active":""} aria-pressed={filter===item.id} onClick={() => setFilter(item.id)}>{item.label}{item.id==="favorites" ? " · " + favorites.length : ""}</button>)}
+        </div>
+      </div>
+      {filteredWidgets.length ? <div className="organizer-widget-grid">
+        {filteredWidgets.map(id => {
           const item = widgetDefinitions.find(widget => widget.id === id)!;
           const expanded = activeSection === id;
           return <div className={"organizer-widget-item" + (expanded ? " expanded" : "")} key={id}>
             <button type="button" className={"organizer-widget-card" + (expanded ? " active" : "")} onClick={() => setActiveSection(current => current === id ? null : id)} aria-expanded={expanded}>
               <span className="organizer-widget-topline"><span className="organizer-widget-title-group"><span className="organizer-widget-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{widgetIconPaths[id].map((path,index)=><path key={index} d={path}/>)}</svg></span><span>{item.title}</span></span><span className="organizer-widget-chevron" aria-hidden="true">{expanded ? "−" : "›"}</span></span>
-              <span className="organizer-widget-description">{item.description}</span>
               <span className="organizer-widget-preview">{previews[id] ?? "Consultando datos…"}</span>
-              {expanded && <span className="organizer-widget-expanded-label">Sección abierta</span>}
+              <span className="organizer-widget-description">{item.description}</span>
             </button>
+            <button type="button" className={"organizer-widget-favorite" + (favorites.includes(id)?" active":"")} onClick={() => setFavorites(current => current.includes(id)?current.filter(value=>value!==id):[...current,id])} aria-label={favorites.includes(id)?"Quitar de favoritos":"Agregar a favoritos"} aria-pressed={favorites.includes(id)}>★</button>
             {expanded && <section className="organizer-section-detail">
-              <div className="organizer-section-detail-heading"><div><p>{item.detail}</p></div><button type="button" className="organizer-text-button" onClick={() => setActiveSection(null)}>Volver al panel</button></div>
+              <div className="organizer-section-detail-heading"><div><p>{item.detail}</p></div><button type="button" className="organizer-text-button organizer-back-to-panel" onClick={() => { setActiveSection(null); document.getElementById("organizer-dashboard")?.scrollIntoView({behavior:"smooth",block:"start"}); }}>← Volver a Organizador</button></div>
               {id === "notes" ? <OrganizerNotes workspaceId={activeWorkspaceId} /> : id === "tasks" ? <OrganizerTasks workspaceId={activeWorkspaceId} /> : id === "calendar" ? <OrganizerCalendar workspaceId={activeWorkspaceId} /> : id === "budgets" ? <OrganizerBudgets workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "work" ? <OrganizerWork workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "operations" ? <OrganizerBusinessOperations workspaceId={activeWorkspaceId} businessProfile={activeWorkspace?.business_profile ?? null} /> : id === "accounts" ? <OrganizerBusinessAccounts workspaceId={activeWorkspaceId} /> : id === "recurrences" ? <OrganizerRecurrences workspaceId={activeWorkspaceId} /> : <OrganizerOverview workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} />}
             </section>}
           </div>;
         })}
-      </div> : <div className="organizer-empty">Ocultaste todas las tarjetas. Entrá en «Personalizar espacio» para volver a mostrarlas.</div>}
+      </div> : <div className="organizer-empty">{search || filter!=="all" ? "No hay herramientas que coincidan con esta búsqueda o filtro." : "Ocultaste todas las tarjetas. Entrá en «Personalizar» para volver a mostrarlas."}</div>}
     </section>
+    <nav className="organizer-bottom-nav" aria-label="Navegación rápida">
+      <a href="/" className={pathname==="/"?"active":""}><NavigationIcon name="home"/><span>Inicio</span></a>
+      <a href="/organizador" className="active" aria-current="page"><NavigationIcon name="activity"/><span>Panel</span></a>
+      <a href="#organizer-spaces" onClick={event=>{event.preventDefault();document.getElementById("organizer-spaces")?.scrollIntoView({behavior:"smooth",block:"start"});}}><NavigationIcon name="wallet"/><span>Espacios</span></a>
+      <a href="/planificacion" className={pathname.startsWith("/planificacion")?"active":""}><NavigationIcon name="target"/><span>Planificación</span></a>
+      <a href="/perfil" className={pathname.startsWith("/perfil")?"active":""}><NavigationIcon name="user"/><span>Perfil</span></a>
+    </nav>
   </div>;
 }
