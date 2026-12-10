@@ -10,7 +10,6 @@ const navigation: Array<{ label: string; href: string; icon: NavigationIconName 
   { label: "Mis cuentas", href: "/cuentas", icon: "wallet" },
   { label: "Organizador", href: "/organizador", icon: "activity" },
   { label: "Planificación", href: "/planificacion", icon: "target" },
-  { label: "Transferencias", href: "/transferencias", icon: "transfer" },
   { label: "Conversor", href: "/conversor", icon: "exchange" },
   { label: "Canasta", href: "/plan-ahorro", icon: "basket" },
   { label: "FINANCE WRAPPED", href: "/wrapped", icon: "sparkles" },
