@@ -470,3 +470,5 @@
 }
 
 .organizer-widget-chevron{display:none}
+
+@media(max-width:650px){.organizer-vera-assistant{bottom:calc(84px + env(safe-area-inset-bottom))!important}}
