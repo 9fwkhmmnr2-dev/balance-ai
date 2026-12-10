@@ -148,7 +148,7 @@ export default function PlanAhorro() {
     })();
   }
 
-  if (!planLoaded) return <div className={styles.page}><p className={styles.loading}>Preparando Plan ahorro…</p></div>;
+  if (!planLoaded) return <div className={styles.page}><p className={styles.loading}>Preparando Canasta…</p></div>;
 
   return (
     <div className={styles.page}>
@@ -159,7 +159,7 @@ export default function PlanAhorro() {
       <main className={styles.main}>
         <section className={styles.hero}>
           <p className={styles.eyebrow}>AHORRO FAMILIAR · COMPRAS INTELIGENTES</p>
-          <h1>Plan <span>ahorro</span></h1>
+          <h1>Canasta</h1>
           <p>Organizá las compras del hogar, compará precios disponibles y entendé cuánto podrías ahorrar. La primera vez, configurá tu hogar para personalizar la lista.</p>
         </section>
 
