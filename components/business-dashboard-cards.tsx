@@ -157,8 +157,6 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
   const hasOperatingData = currentBusinessMovements.some(item => item.currency === selectedCurrency);
   const hasStockSales = currentStockMovements.some(item => item.currency === selectedCurrency && item.movement_type === "sale");
   const hasHealthData = hasOperatingData || hasStockSales;
-  const healthStatus = !hasHealthData ? "Sin datos suficientes" : operatingResult >= 0 && (!hasStockSales || stockMargin >= 0) ? "Panorama favorable" : operatingResult < 0 && (!hasStockSales || stockMargin < 0) ? "Requiere atención" : "Panorama mixto";
-  const healthClass = !hasHealthData ? "neutral" : healthStatus === "Panorama favorable" ? "positive" : healthStatus === "Requiere atención" ? "negative" : "neutral";
   const clampScore = (value: number) => Math.max(0, Math.min(100, Math.round(value)));
   const operatingScore = hasOperatingData
     ? clampScore(50 + ((operatingIncome.get(selectedCurrency) ?? 0) > 0 ? operatingResult / (operatingIncome.get(selectedCurrency) ?? 1) * 100 : 0))
@@ -185,6 +183,7 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
     : null;
   const healthTone = healthScore === null ? "is-incomplete" : healthScore >= 80 ? "is-good" : healthScore >= 60 ? "is-medium" : "is-attention";
   const healthLabel = healthScore === null ? "Datos insuficientes" : healthScore >= 80 ? "Salud favorable" : healthScore >= 60 ? "En observación" : "Requiere atención";
+  const healthClass = healthScore === null ? "neutral" : healthScore >= 80 ? "positive" : healthScore >= 60 ? "neutral" : "negative";
 
   const operatingChart = useMemo(() => buildMonthly(
     businessMovements.filter(item => item.type === "income" || item.type === "expense"),
@@ -240,7 +239,7 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
           <a href="/organizador">Abrir operaciones</a>
         </div>}
         <article className="ft-home-card ft-home-pulse ft-business-health">
-          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">ESTADO GENERAL · NEGOCIO</span><h2>Salud del negocio</h2></div><span className={`ft-business-health-status ${healthClass}`}>{healthStatus}</span></div>
+          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">ESTADO GENERAL · NEGOCIO</span><h2>Salud del negocio</h2></div><span className={`ft-business-health-status ${healthClass}`}>{healthLabel}</span></div>
           <div className="ft-home-health-layout">
             <div className={"ft-home-health-score " + healthTone}>
               <strong>{healthScore === null ? "—" : healthScore}</strong><span>/100</span><small>{healthLabel}</small>
