@@ -79,29 +79,36 @@ $$;
 drop trigger if exists organizer_stock_settlement_sync on public.finance_organizer_stock_settlements;
 create trigger organizer_stock_settlement_sync before insert on public.finance_organizer_stock_settlements for each row execute function public.sync_organizer_stock_settlement();
 
-create or replace function public.prevent_delete_linked_stock_movement()
-returns trigger language plpgsql set search_path = public, pg_temp as $$
+drop trigger if exists prevent_delete_linked_stock_movement_trigger on public.movements;
+create or replace function public.sync_stock_settlement_after_movement_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_stock_movement_id uuid;
+  v_total_paid numeric(20,4);
+  v_stock_total numeric(20,4);
 begin
-  if old.source_stock_settlement_id is not null then
-    raise exception 'Este movimiento está vinculado a Stock. Gestioná el cobro o pago desde el espacio empresarial.';
-  end if;
+  if old.source_stock_settlement_id is null then return old; end if;
+  select stock_movement_id into v_stock_movement_id
+  from public.finance_organizer_stock_settlements
+  where id = old.source_stock_settlement_id;
+  if v_stock_movement_id is null then return old; end if;
+  delete from public.finance_organizer_stock_settlements where id = old.source_stock_settlement_id;
+  select coalesce(sum(amount),0) into v_total_paid
+  from public.finance_organizer_stock_settlements where stock_movement_id = v_stock_movement_id;
+  select total_amount into v_stock_total from public.finance_organizer_stock_movements where id = v_stock_movement_id;
+  update public.finance_organizer_stock_movements
+  set amount_paid = v_total_paid,
+      payment_status = case when v_total_paid >= v_stock_total then 'paid' when v_total_paid > 0 then 'partial' else 'pending' end
+  where id = v_stock_movement_id;
   return old;
 end;
 $$;
-drop trigger if exists prevent_delete_linked_stock_movement_trigger on public.movements;
-create trigger prevent_delete_linked_stock_movement_trigger before delete on public.movements for each row execute function public.prevent_delete_linked_stock_movement();
-
-
-create or replace function public.prevent_edit_linked_stock_movement()
-returns trigger language plpgsql set search_path = public, pg_temp as $$
-begin
-  if old.source_stock_settlement_id is not null then
-    raise exception 'Este movimiento está vinculado a Stock. Gestioná el cobro o pago desde el espacio empresarial.';
-  end if;
-  return new;
-end;
-$$;
-drop trigger if exists prevent_edit_linked_stock_movement_trigger on public.movements;
-create trigger prevent_edit_linked_stock_movement_trigger
-before update on public.movements
-for each row execute function public.prevent_edit_linked_stock_movement();
+revoke execute on function public.sync_stock_settlement_after_movement_delete() from public, anon, authenticated;
+drop trigger if exists sync_stock_settlement_after_movement_delete_trigger on public.movements;
+create trigger sync_stock_settlement_after_movement_delete_trigger
+after delete on public.movements
+for each row execute function public.sync_stock_settlement_after_movement_delete();
