@@ -34,7 +34,42 @@ const widgetDefinitions: Array<{ id: WidgetId; title: string; description: strin
   { id: "recurrences", title: "Reglas y recurrencias", description: "Ingresos y gastos que se repiten.", detail: "Prepará plantillas y reglas para evitar cargas repetidas." },
   { id: "overview", title: "Resumen y proyecciones", description: "Una visión consolidada de tu organización.", detail: "Reuní compromisos, presupuestos y actividad en un solo panorama." },
 ];
+const workspaceDefaults: Record<"personal" | "freelancer" | "enterprise", WidgetId[]> = {
+  personal: ["budgets", "calendar", "recurrences", "tasks", "notes"],
+  freelancer: ["work", "calendar", "budgets", "tasks", "notes", "overview"],
+  enterprise: ["work", "overview", "recurrences", "budgets", "calendar", "tasks", "notes"],
+};
 const defaultOrder: WidgetId[] = ["notes", "tasks", "calendar", "budgets", "work", "operations", "accounts", "recurrences", "overview"];
+function workspaceKind(workspace: OrganizerWorkspaceRecord | null): "personal" | "freelancer" | "enterprise" {
+  if (!workspace || workspace.workspace_type === "personal") return "personal";
+  return workspace.business_profile === "freelancer" ? "freelancer" : "enterprise";
+}
+function workspaceToolOrder(workspace: OrganizerWorkspaceRecord | null, profile: ProfileContext | null): WidgetId[] {
+  const kind = workspaceKind(workspace);
+  return kind === "personal" ? workspaceDefaults.personal : workspaceDefaults[kind];
+}
+function widgetCopy(id: WidgetId, kind: "personal" | "freelancer" | "enterprise") {
+  if (id === "calendar") return kind === "personal"
+    ? { title: "Calendario financiero", description: "Vencimientos y pagos personales.", detail: "Consultá vencimientos personales, pagos programados y recordatorios." }
+    : kind === "freelancer"
+      ? { title: "Calendario financiero", description: "Cobros, entregas y vencimientos.", detail: "Organizá fechas de cobro, entregas a clientes y vencimientos impositivos o de servicios." }
+      : { title: "Calendario financiero", description: "Pagos, cobros clave y vencimientos.", detail: "Centralizá compromisos de pago, cobros importantes y vencimientos críticos." };
+  if (id === "budgets") return kind === "personal"
+    ? { title: "Presupuestos", description: "Límites mensuales por categoría.", detail: "Definí límites para comida, transporte, ocio y otras categorías, con alertas de consumo." }
+    : kind === "freelancer"
+      ? { title: "Presupuestos", description: "Gastos operativos y reinversión.", detail: "Controlá topes de gastos operativos o reinversión por mes y proyecto." }
+      : { title: "Presupuestos", description: "Control por área y línea de negocio.", detail: "Controlá presupuestos por área, categoría o línea de negocio." };
+  if (id === "work") return kind === "freelancer"
+    ? { title: "Actividad laboral", description: "Clientes, proyectos, entregas y cobros.", detail: "Administrá clientes, proyectos activos, entregas y cobros esperados por trabajo." }
+    : { title: "Actividad laboral", description: "Clientes, proyectos y actividad operativa.", detail: "Gestioná clientes, cartera de proyectos, proveedores e ingresos operativos." };
+  if (id === "overview") return { title: "Proyecciones", description: kind === "freelancer" ? "Ingresos de proyectos frente a gastos fijos." : "Flujo de caja y escenarios del negocio.", detail: kind === "freelancer" ? "Estimá ingresos de proyectos en curso y comparalos con tus gastos fijos." : "Consultá el resumen consolidado, el flujo de caja proyectado y distintos escenarios." };
+  if (id === "recurrences") return kind === "personal"
+    ? { title: "Reglas y recurrencias", description: "Gastos e ingresos fijos que se repiten.", detail: "Organizá suscripciones, cuotas, aportes y otros movimientos recurrentes." }
+    : { title: "Reglas y recurrencias", description: "Facturación y costos operativos recurrentes.", detail: "Configurá facturación periódica, costos operativos y reglas automáticas." };
+  if (id === "tasks") return { title: "Tareas", description: kind === "personal" ? "Pendientes cotidianos y recordatorios." : kind === "freelancer" ? "Entregables y seguimientos a clientes." : "Pendientes operativos del equipo.", detail: kind === "personal" ? "Organizá pendientes cotidianos y recordatorios con fecha." : kind === "freelancer" ? "Priorizá entregables, seguimientos a clientes y tareas de la semana." : "Gestioná pendientes operativos y prioridades del espacio." };
+  if (id === "notes") return { title: "Notas", description: kind === "personal" ? "Ideas, listas y anotaciones rápidas." : kind === "freelancer" ? "Briefs, acuerdos y apuntes de reuniones." : "Documentación y notas internas.", detail: kind === "personal" ? "Guardá ideas, listas y anotaciones rápidas sin estructura pesada." : kind === "freelancer" ? "Conservá briefs de clientes, alcances, acuerdos y apuntes de reuniones." : "Centralizá documentación interna y notas del espacio." };
+  return widgetDefinitions.find(item => item.id === id)!;
+}
 const widgetCategories: Record<WidgetId, OrganizerFilter[]> = { notes:["productivity"], tasks:["activity","productivity"], calendar:["finance","activity"], budgets:["finance"], work:["activity"], operations:["finance","activity"], accounts:["finance"], recurrences:["finance"], overview:["finance"] };
 const widgetIconPaths: Record<WidgetId, string[]> = {
  notes:["M4 4h16v16H4z","M8 8h8M8 12h8M8 16h5"],
@@ -68,7 +103,7 @@ export default function OrganizerWorkspace() {
   const [activeSection, setActiveSection] = useState<WidgetId | null>(null);
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
+  const [saving, setSaving] = useState(false);\n  const [deletingWorkspace, setDeletingWorkspace] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [workspaces, setWorkspaces] = useState<OrganizerWorkspaceRecord[]>([]);
@@ -123,7 +158,7 @@ export default function OrganizerWorkspace() {
         setOrder([...savedOrder, ...defaultOrder.filter(id => !savedOrder.includes(id))]);
         setHidden(validWidgetIds(saved.hidden_widgets));
         setCustomized(Boolean(saved.is_customized));
-      } else { setOrder(inferOrder(selectedWorkspace.workspace_type === "personal" ? profileContext : null)); setHidden([]); setCustomized(false); }
+      } else { setOrder(workspaceToolOrder(selectedWorkspace, profileContext)); setHidden([]); setCustomized(false); }
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "No pudimos cargar la configuración del Organizador.");
     } finally { setLoading(false); }
@@ -133,7 +168,12 @@ export default function OrganizerWorkspace() {
   useEffect(() => { if (!favoritesLoaded) return; try { window.localStorage.setItem("finance-track-organizer-favorites", JSON.stringify(favorites)); } catch { /* El panel sigue funcionando sin almacenamiento local. */ } }, [favorites, favoritesLoaded]);
 
   const activeWorkspace = workspaces.find(item => item.id === activeWorkspaceId) ?? workspaces[0] ?? null;
-  const visibleWidgets = useMemo(() => order.filter(id => !hidden.includes(id) && ((id !== "operations" && id !== "accounts") || activeWorkspace?.workspace_type === "business")), [order, hidden, activeWorkspace?.workspace_type]);
+  const activeKind = workspaceKind(activeWorkspace);
+  const recommendedOrder = workspaceDefaults[activeKind];
+  const visibleWidgets = useMemo(() => {
+    const baseOrder = customized ? order : recommendedOrder;
+    return baseOrder.filter(id => !hidden.includes(id));
+  }, [order, hidden, customized, recommendedOrder]);
   const filteredWidgets = useMemo(() => visibleWidgets.filter(id =>
     filter === "all" || (filter === "favorites" ? favorites.includes(id) : widgetCategories[id].includes(filter))
   ), [visibleWidgets, filter, favorites]);
@@ -193,8 +233,30 @@ export default function OrganizerWorkspace() {
       setError(saveError instanceof Error ? saveError.message : "No pudimos guardar tus preferencias.");
     } finally { setSaving(false); }
   };
-  const reset = () => { setOrder(inferOrder(activeWorkspace?.workspace_type === "personal" ? profile : null)); setHidden([]); setCustomized(false); setNotice("Se restauró la distribución recomendada. Guardá los cambios para conservarla."); };
+  const reset = () => { setOrder(workspaceToolOrder(activeWorkspace, profile)); setHidden([]); setCustomized(false); setNotice("Se restauró la distribución recomendada para este espacio. Guardá los cambios para conservarla."); };
   const canCreateBusinessWorkspace = isPlus || !workspaces.some(item => item.workspace_type === "business");
+  const deleteWorkspace = async () => {
+    if (!activeWorkspace || workspaces.length <= 1 || deletingWorkspace) return;
+    const label = activeWorkspace.workspace_type === "personal" ? "Personal" : activeWorkspace.name;
+    const confirmed = window.confirm("¿Eliminar el espacio «" + label + "»? Esta acción también puede eliminar sus tareas, notas, presupuestos y demás datos asociados. No se puede deshacer.");
+    if (!confirmed) return;
+    setDeletingWorkspace(true); setError(""); setNotice("");
+    try {
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError || !userData.user) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
+      const fallback = workspaces.find(item => item.id !== activeWorkspace.id);
+      if (!fallback) throw new Error("Debe quedar al menos un espacio en tu Organizador.");
+      const { error: deleteError } = await supabase.from("finance_organizer_workspaces").delete().eq("id", activeWorkspace.id).eq("user_id", userData.user.id);
+      if (deleteError) throw deleteError;
+      setWorkspaces(current => current.filter(item => item.id !== activeWorkspace.id));
+      setActiveWorkspaceId(fallback.id); setActiveSection(null); setEditing(false);
+      const { error: preferenceError } = await supabase.from("finance_organizer_preferences").upsert({ user_id: userData.user.id, active_workspace_id: fallback.id, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
+      if (preferenceError) setError("El espacio se eliminó, pero no pudimos guardar el espacio activo. " + preferenceError.message);
+      else setNotice("Espacio eliminado.");
+    } catch (deleteError) {
+      setError(deleteError instanceof Error ? deleteError.message : "No pudimos eliminar el espacio.");
+    } finally { setDeletingWorkspace(false); }
+  };
   const selectWorkspace = async (workspaceId: string) => {
     setActiveWorkspaceId(workspaceId); setActiveSection(null); setError(""); setNotice("");
     const { data: userData } = await supabase.auth.getUser();
@@ -213,6 +275,7 @@ export default function OrganizerWorkspace() {
     } else {
       const created = data as OrganizerWorkspaceRecord;
       setWorkspaces(current => [...current, created]); setActiveWorkspaceId(created.id); setShowWorkspaceForm(false);
+      setOrder(workspaceToolOrder(created, profile)); setHidden([]); setCustomized(false); setFilter("all");
       setWorkspaceForm({ name: "", business_profile: "freelancer", description: "" });
       const { error: preferenceError } = await supabase.from("finance_organizer_preferences").upsert({ user_id: userData.user.id, active_workspace_id: created.id, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
       if (preferenceError) setError("El espacio se creó, pero no pudimos guardar la selección. " + preferenceError.message);
@@ -233,7 +296,8 @@ export default function OrganizerWorkspace() {
         <button type="button" className="organizer-secondary-button organizer-new-space-button" disabled={!canCreateBusinessWorkspace} onClick={() => setShowWorkspaceForm(value => !value)}>{showWorkspaceForm ? "Cerrar" : "+ Nuevo espacio"}</button>
       </div>
       <div className="organizer-workspace-meta"><span className="organizer-plan-label">{isPlus ? "FINANCE PLUS" : "FINANCE FREE"}</span></div>
-      {activeWorkspace?.workspace_type === "business" && <p className="organizer-workspace-context">Estás trabajando en <strong>{activeWorkspace.name}</strong>. Los movimientos y compromisos de Personal no se incluyen en este espacio.</p>}
+      {activeWorkspace?.workspace_type === "business" && <p className="organizer-workspace-context">Estás trabajando en <strong>{activeWorkspace.name}</strong>. Este panel está configurado para {activeKind === "freelancer" ? "trabajo independiente" : "gestión empresarial"}.</p>}
+      {workspaces.length > 1 && <button type="button" className="organizer-delete-space-button" onClick={() => void deleteWorkspace()} disabled={deletingWorkspace}>{deletingWorkspace ? "Eliminando…" : "Eliminar este espacio"}</button>}
       {showWorkspaceForm && <form className="organizer-workspace-form" onSubmit={createBusinessWorkspace}>
         <label>Nombre del espacio<input required maxLength={100} value={workspaceForm.name} onChange={event => setWorkspaceForm(current => ({ ...current, name: event.target.value }))} placeholder="Ej. Estudio creativo, Mi emprendimiento" /></label>
         <div className="organizer-form-grid">
