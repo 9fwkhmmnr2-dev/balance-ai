@@ -62,9 +62,11 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
     const refresh = () => { void load(); };
     window.addEventListener("finance:movement-saved", refresh);
     window.addEventListener("finance:stock-saved", refresh);
+    window.addEventListener("finance:business-movement-saved", refresh);
     return () => {
       window.removeEventListener("finance:movement-saved", refresh);
       window.removeEventListener("finance:stock-saved", refresh);
+      window.removeEventListener("finance:business-movement-saved", refresh);
     };
   }, [load]);
 
