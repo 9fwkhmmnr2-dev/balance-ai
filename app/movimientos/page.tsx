@@ -166,10 +166,13 @@ function MovementsContent() {
   }, [items, search, typeFilter, periodFilter, dateFrom, dateTo, categoryFilter, currencyFilter, sortOrder]);
 
   const totals = useMemo(() => {
-    const result = new Map<string, { income: number; expense: number }>();
+    const result = new Map<string, { income: number; expense: number; capital: number }>();
     filtered.forEach((item) => {
-      const current = result.get(item.currency) ?? { income: 0, expense: 0 };
-      if (item.type !== "transfer") current[item.type] += Number(item.amount);
+      const current = result.get(item.currency) ?? { income: 0, expense: 0, capital: 0 };
+      if (item.type !== "transfer") {
+        if (item.category === "Aporte de capital") current.capital += Number(item.amount);
+        else current[item.type] += Number(item.amount);
+      }
       result.set(item.currency, current);
     });
     return Array.from(result.entries()).sort(([a], [b]) => a.localeCompare(b));
@@ -274,7 +277,7 @@ function MovementsContent() {
 
         <section className="movements-summary" aria-label="Resumen de movimientos filtrados">
           <div className="movements-summary-top"><div><p className="eyebrow">RESUMEN</p><h2>{filtered.length} {filtered.length === 1 ? "movimiento" : "movimientos"}</h2></div><span>Importes por moneda</span></div>
-          {totals.length === 0 ? <p className="movements-empty-summary">Sin importes para estos filtros.</p> : <div className="movements-total-grid">{totals.map(([currency, values]) => <div className="movements-total-currency" key={currency}><span>{currency}</span><div><small>Ingresos</small><strong className="amount-income">{formatMoney(values.income, currency)}</strong></div><div><small>Gastos</small><strong className="amount-expense">{formatMoney(values.expense, currency)}</strong></div><div><small>Balance</small><strong>{formatMoney(values.income - values.expense, currency)}</strong></div></div>)}</div>}
+          {totals.length === 0 ? <p className="movements-empty-summary">Sin importes para estos filtros.</p> : <div className="movements-total-grid">{totals.map(([currency, values]) => <div className="movements-total-currency" key={currency}><span>{currency}</span><div><small>Ingresos operativos</small><strong className="amount-income">{formatMoney(values.income, currency)}</strong></div><div><small>Gastos</small><strong className="amount-expense">{formatMoney(values.expense, currency)}</strong></div><div><small>Aportes de capital</small><strong className="amount-income">{formatMoney(values.capital, currency)}</strong></div><div><small>Balance operativo</small><strong>{formatMoney(values.income - values.expense, currency)}</strong></div></div>)}</div>}
         </section>
 
         <div className="movements-quick-tools">
