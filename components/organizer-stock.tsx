@@ -196,10 +196,10 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
   if (loading) return <div className="organizer-state">Cargando Stock…</div>;
   return <div className="organizer-stock">
     <div className="organizer-work-toolbar">
-      <div><h4>Stock</h4><p>Productos, existencias y movimientos del espacio.</p></div>
+      <div><h4>Stock</h4><p>Productos y cantidades disponibles por variante.</p></div>
       <div className="organizer-calendar-actions">
         <button type="button" className="organizer-secondary-button" onClick={() => { setProductForm(v => ({ ...v, productId: "" })); setShowProductForm(v => !v); setShowSaleForm(false); }}>Agregar producto</button>
-        <button type="button" className="organizer-secondary-button" onClick={() => { setShowInvestmentForm(v => !v); setShowProductForm(false); setShowSaleForm(false); setShowPurchaseForm(false); setInvestmentForm(v => ({...v, currency, accountId: accounts.find(a => a.currency === currency)?.id ?? ""})); }}>Registrar inversión</button>
+        
         <button type="button" className="organizer-primary-button" onClick={() => { setShowSaleForm(v => !v); setShowProductForm(false); setShowPurchaseForm(false); setShowInvestmentForm(false); setTab("products"); }}>Registrar venta</button>
       </div>
     </div>
@@ -216,20 +216,21 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
       <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowInvestmentForm(false)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving ? "Guardando…" : "Registrar inversión"}</button></div>
     </form>}
     {showProductForm && <form className="organizer-calendar-form" onSubmit={createProduct}>
-      <div className="organizer-calendar-form-heading"><strong>{productForm.productId ? "Agregar variante" : "Agregar producto y variante"}</strong><span>Un producto puede tener distintos modelos, colores y talles.</span></div>
+      <div className="organizer-calendar-form-heading"><strong>{productForm.editingVariantId ? "Editar producto y stock" : productForm.productId ? "Agregar variante" : "Nuevo producto"}</strong><span>Administrá los datos, precios y cantidades desde una sola ficha.</span></div>
       <div className="organizer-form-grid">
-        {!productForm.productId && <label>Nombre del producto<input required maxLength={140} value={productForm.name} onChange={e => setProductForm(v => ({...v,name:e.target.value}))} placeholder="Ej. Zapatilla urbana" /></label>}
+        <label>Nombre del producto<input required maxLength={140} value={productForm.name} onChange={e => setProductForm(v => ({...v,name:e.target.value}))} placeholder="Ej. Gorra" /></label>
         <label>Marca<input value={productForm.brand} onChange={e => setProductForm(v => ({...v,brand:e.target.value}))} /></label>
         <label>Categoría<input value={productForm.category} onChange={e => setProductForm(v => ({...v,category:e.target.value}))} placeholder="Calzado" /></label>
         <label>Modelo<input value={productForm.model} onChange={e => setProductForm(v => ({...v,model:e.target.value}))} /></label>
         <label>Color<input value={productForm.color} onChange={e => setProductForm(v => ({...v,color:e.target.value}))} /></label>
         <label>Talle<input value={productForm.size} onChange={e => setProductForm(v => ({...v,size:e.target.value}))} /></label>
         <label>SKU (opcional)<input value={productForm.sku} onChange={e => setProductForm(v => ({...v,sku:e.target.value}))} /></label>
-        <label>Costo unitario<input required type="number" min="0" step="0.01" value={productForm.cost} onChange={e => setProductForm(v => ({...v,cost:e.target.value}))} /></label>
+        <label>Precio de compra<input required type="number" min="0" step="0.01" value={productForm.cost} onChange={e => setProductForm(v => ({...v,cost:e.target.value}))} /></label>
         <label>Precio de venta<input required type="number" min="0" step="0.01" value={productForm.price} onChange={e => setProductForm(v => ({...v,price:e.target.value}))} /></label>
+        <label>Cantidad inicial / disponible<input required type="number" min="0" step="1" value={productForm.quantity} onChange={e => setProductForm(v => ({...v,quantity:e.target.value}))} /></label>
         <label>Moneda<select value={productForm.currency} onChange={e => setProductForm(v => ({...v,currency:e.target.value}))}><option value="ARS">ARS</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
       </div>
-      <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowProductForm(false)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving ? "Guardando…" : "Guardar producto"}</button></div>
+      <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowProductForm(false)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving ? "Guardando…" : productForm.editingVariantId ? "Guardar cambios" : "Guardar producto"}</button></div>
     </form>}
     {showSaleForm && <form className="organizer-calendar-form" onSubmit={e => void recordMovement(e,"sale")}>
       <div className="organizer-calendar-form-heading"><strong>Registrar venta</strong><span>La venta descuenta unidades. El importe cobrado se separa del saldo pendiente.</span></div>
@@ -271,14 +272,17 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
     <div className="organizer-stock-tabs" role="tablist" aria-label="Secciones de Stock">
       <button type="button" role="tab" aria-selected={tab==="products"} className={tab==="products"?"active":""} onClick={() => setTab("products")}>Productos</button>
       <button type="button" role="tab" aria-selected={tab==="movements"} className={tab==="movements"?"active":""} onClick={() => setTab("movements")}>Movimientos</button>
-      <button type="button" role="tab" aria-selected={tab==="summary"} className={tab==="summary"?"active":""} onClick={() => setTab("summary")}>Resumen</button>
+      
     </div>
     {tab === "products" && <section className="organizer-overview-panel">
       <div className="organizer-section-heading"><div><h5>Productos y variantes</h5><p>{products.length} productos · {totalUnits} unidades disponibles</p></div><button type="button" className="organizer-text-button" onClick={() => { setShowPurchaseForm(true); setShowProductForm(false); setShowSaleForm(false); }}>Registrar compra</button></div>
       {products.length ? <div className="organizer-work-ledger">{products.map(p => <div className="organizer-stock-product" key={p.id}>
         <span><strong>{p.name}</strong><small>{[p.brand,p.category].filter(Boolean).join(" · ") || "Sin detalles"}</small>
-        {variants.filter(v => v.product_id === p.id).map(v => <small key={v.id}>{[v.model,v.color,v.size ? "Talle "+v.size : null].filter(Boolean).join(" · ") || "Variante general"} · {v.quantity} u. · Costo {money(Number(v.average_cost),v.currency)} · Venta {money(Number(v.sale_price),v.currency)} · {v.currency}</small>)}</span>
-        <button type="button" className="organizer-text-button" onClick={() => { setProductForm({ name: p.name, brand: p.brand ?? "", category: p.category ?? "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", currency: variants.find(v => v.product_id === p.id)?.currency ?? currency, productId: p.id }); setShowProductForm(true); setShowSaleForm(false); setShowPurchaseForm(false); }}>Agregar variante</button>
+        {variants.filter(v => v.product_id === p.id).map(v => <small key={v.id}>{[v.model,v.color,v.size ? "Talle "+v.size : null].filter(Boolean).join(" · ") || "Variante general"} · {v.quantity} u. · Compra {money(Number(v.average_cost),v.currency)} · Venta {money(Number(v.sale_price),v.currency)} · {v.currency} <button type="button" className="organizer-text-button" onClick={() => { setProductForm({ name: p.name, brand: p.brand ?? "", category: p.category ?? "", model: v.model ?? "", color: v.color ?? "", size: v.size ?? "", sku: v.sku ?? "", quantity: String(v.quantity), cost: String(v.average_cost), price: String(v.sale_price), currency: v.currency, productId: p.id, editingVariantId: v.id }); setShowProductForm(true); setShowSaleForm(false); setShowPurchaseForm(false); }}>Editar</button></small>)}</span>
+        <div className="organizer-stock-row-actions">
+          <button type="button" className="organizer-text-button" onClick={() => { const first = variants.find(v => v.product_id === p.id); setProductForm({ name: p.name, brand: p.brand ?? "", category: p.category ?? "", model: "", color: "", size: "", sku: "", quantity: "0", cost: String(first?.average_cost ?? 0), price: String(first?.sale_price ?? 0), currency: first?.currency ?? currency, productId: p.id, editingVariantId: "" }); setShowProductForm(true); setShowSaleForm(false); setShowPurchaseForm(false); }}>Agregar variante</button>
+          <button type="button" className="organizer-delete-event" onClick={() => void (async () => { if (!window.confirm("¿Eliminar " + p.name + " del inventario? Se conservará el historial de operaciones.")) return; setSaving(true); const { error: archiveError } = await supabase.from("finance_organizer_stock_products").update({ status: "archived", updated_at: new Date().toISOString() }).eq("id", p.id).eq("workspace_id", workspaceId); if (archiveError) setError("No pudimos quitar el producto. " + archiveError.message); else { setNotice("Producto eliminado del inventario. Su historial se conserva."); await load(); } setSaving(false); })()}>Eliminar</button>
+        </div>
       </div>)}</div> : <p className="organizer-overview-empty">Todavía no agregaste productos. Empezá cargando el primero.</p>}
     </section>}
     {tab === "movements" && <section className="organizer-overview-panel">
@@ -286,18 +290,6 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
       {capitalContributions.length > 0 && <><div className="organizer-section-heading"><div><h5>Aportes de capital</h5><p>Financiación registrada para este negocio.</p></div></div><div className="organizer-work-ledger">{capitalContributions.map(item => <div key={item.id}><span><strong>{item.description}</strong><small>{new Date(item.movement_date+"T12:00:00").toLocaleDateString("es-AR")} · Acreditado en Movimientos</small></span><strong>{money(Number(item.amount),item.currency)}</strong></div>)}</div></>}
       {movements.length ? <div className="organizer-work-ledger">{movements.map(m => <div key={m.id}><span><strong>{({purchase:"Compra",sale:"Venta",return:"Devolución",adjustment:"Ajuste"} as Record<string,string>)[m.movement_type]}</strong><small>{variantLabels.get(m.variant_id) ?? productNames.get(m.product_id) ?? "Producto"} · {m.quantity} u. · {new Date(m.movement_date+"T12:00:00").toLocaleDateString("es-AR")} · {m.payment_status === "paid" ? "Cobrado/pagado" : m.payment_status === "partial" ? "Parcial" : m.payment_status === "pending" ? "Pendiente" : "Sin cobro"} · {money(Number(m.amount_paid),m.currency)} de {money(Number(m.total_amount),m.currency)}</small></span><span className="organizer-stock-row-actions"><strong>{money(Number(m.total_amount),m.currency)}</strong>{(m.movement_type === "sale" || m.movement_type === "purchase") && Number(m.amount_paid) < Number(m.total_amount) && <button type="button" className="organizer-text-button" onClick={() => { setSettlementTarget(m); setSettlementForm({ accountId: accounts.find(a => a.currency === m.currency)?.id ?? "", amount: String(Number(m.total_amount)-Number(m.amount_paid)), date: today(), notes: "" }); }}>Registrar {m.movement_type === "sale" ? "cobro" : "pago"}</button>}</span></div>)}</div> : <p className="organizer-overview-empty">Todavía no hay movimientos de stock.</p>}
     </section>}
-    {tab === "summary" && <section className="organizer-overview-panel">
-      <div className="organizer-section-heading"><div><h5>Resumen del inventario</h5><p>Indicadores calculados con los registros de este espacio.</p></div></div>
-      <div className="organizer-work-summary">
-        <article><span>Capital aportado</span><strong>{Array.from(capitalByCurrency,([code,value]) => money(value,code)).join(" · ") || money(0,currency)}</strong></article>
-        <article><span>Productos</span><strong>{products.length}</strong></article>
-        <article><span>Unidades disponibles</span><strong>{totalUnits}</strong></article>
-        <article><span>Capital en stock</span><strong>{Array.from(stockValueByCurrency,([code,value]) => money(value,code)).join(" · ") || money(0,currency)}</strong></article>
-        <article><span>Ventas del mes</span><strong>{Array.from(salesByCurrency,([code,value]) => money(value,code)).join(" · ") || money(0,currency)}</strong></article>
-        <article><span>Dinero cobrado</span><strong>{Array.from(collectedByCurrency,([code,value]) => money(value,code)).join(" · ") || money(0,currency)}</strong></article>
-        <article><span>Ganancia bruta estimada</span><strong>{Array.from(grossProfitByCurrency,([code,value]) => money(value,code)).join(" · ") || money(0,currency)}</strong></article>
-      </div>
-      <p className="organizer-calendar-footnote">El capital aportado se registra como una entrada de financiación, separado de las ventas y de las compras de mercadería. Las ventas y cobros se muestran por separado. Los importes se agrupan por moneda y no se suman entre divisas. Las ganancias son estimaciones con el costo promedio vigente al registrar cada venta.</p>
-    </section>}
+}
   </div>;
 }
