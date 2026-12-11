@@ -111,6 +111,8 @@ export default function BusinessStockSale() {
       return;
     }
 
+    setVariants(current => current.map(variant => variant.id === selectedVariant.id ? { ...variant, quantity: Number(variant.quantity) - units } : variant));
+
     const { error: settlementError } = await supabase.from("finance_organizer_stock_settlements").insert({
       stock_movement_id: stockMovement.id,
       user_id: auth.user.id,
@@ -128,7 +130,6 @@ export default function BusinessStockSale() {
     } else {
       setResult({ total, profit, currency: selectedVariant.currency, product: variantLabel(selectedVariant), quantity: units });
       setNotice("Venta registrada. El cobro se acreditó en la cuenta y el inventario se actualizó.");
-      setVariants(current => current.map(variant => variant.id === selectedVariant.id ? { ...variant, quantity: Number(variant.quantity) - units } : variant));
       setVariantId("");
       setQuantity("1");
       setAccountId("");
