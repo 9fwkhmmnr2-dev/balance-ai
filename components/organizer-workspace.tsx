@@ -87,13 +87,7 @@ function validWidgetIds(values: unknown): WidgetId[] {
   if (!Array.isArray(values)) return [];
   return values.filter((value): value is WidgetId => typeof value === "string" && defaultOrder.includes(value as WidgetId));
 }
-function inferOrder(profile: ProfileContext | null): WidgetId[] {
-  const sources = (profile?.income_sources ?? []).map(value => value.toLowerCase());
-  const variableIncome = ["freelance", "self_employed", "business", "business_income", "variable"];
-  if (sources.some(source => variableIncome.includes(source))) return ["notes", "tasks", "work", "calendar", "budgets", "operations", "accounts", "recurrences", "overview"];
-  if (profile?.pay_frequency === "daily" || profile?.pay_frequency === "variable") return ["notes", "tasks", "calendar", "work", "budgets", "operations", "accounts", "recurrences", "overview"];
-  return defaultOrder;
-}
+function inferOrder(_profile: ProfileContext | null): WidgetId[] { return workspaceDefaults.personal; }
 
 export default function OrganizerWorkspace() {
   const [profile, setProfile] = useState<ProfileContext | null>(null);
@@ -170,9 +164,11 @@ export default function OrganizerWorkspace() {
   const activeWorkspace = workspaces.find(item => item.id === activeWorkspaceId) ?? workspaces[0] ?? null;
   const activeKind = workspaceKind(activeWorkspace);
   const recommendedOrder = workspaceDefaults[activeKind];
+  const currentToolOrder = customized ? [...order.filter(id => recommendedOrder.includes(id)), ...recommendedOrder.filter(id => !order.includes(id))] : recommendedOrder;
   const visibleWidgets = useMemo(() => {
     const baseOrder = customized ? order : recommendedOrder;
-    return baseOrder.filter(id => !hidden.includes(id));
+    const allowedOrder = [...baseOrder.filter(id => recommendedOrder.includes(id)), ...recommendedOrder.filter(id => !baseOrder.includes(id))];
+    return allowedOrder.filter(id => !hidden.includes(id));
   }, [order, hidden, customized, recommendedOrder]);
   const filteredWidgets = useMemo(() => visibleWidgets.filter(id =>
     filter === "all" || (filter === "favorites" ? favorites.includes(id) : widgetCategories[id].includes(filter))
@@ -212,9 +208,10 @@ export default function OrganizerWorkspace() {
 
   const moveWidget = (id: WidgetId, direction: -1 | 1) => {
     setOrder(current => {
-      const index = current.indexOf(id); const target = index + direction;
-      if (index < 0 || target < 0 || target >= current.length) return current;
-      const next = [...current]; [next[index], next[target]] = [next[target], next[index]]; return next;
+      const allowed = [...current.filter(item => recommendedOrder.includes(item)), ...recommendedOrder.filter(item => !current.includes(item))];
+      const index = allowed.indexOf(id); const target = index + direction;
+      if (index < 0 || target < 0 || target >= allowed.length) return current;
+      const next = [...allowed]; [next[index], next[target]] = [next[target], next[index]]; return next;
     });
     setCustomized(true);
   };
@@ -309,11 +306,11 @@ export default function OrganizerWorkspace() {
     </section>
     {editing && <section className="organizer-editor">
       <div className="organizer-section-heading"><div><h3>Personalizá tu panel</h3><p>Ordená las tarjetas y elegí cuáles querés mostrar primero.</p></div><button type="button" className="organizer-text-button" onClick={reset}>Restaurar sugerencia</button></div>
-      <div className="organizer-editor-list">{order.filter(id => (id !== "operations" && id !== "accounts") || activeWorkspace?.workspace_type === "business").map((id, index) => {
-        const item = widgetDefinitions.find(widget => widget.id === id)!;
+      <div className="organizer-editor-list">{currentToolOrder.map((id, index) => {
+        const item = widgetCopy(id, activeKind);
         return <div className="organizer-editor-row" key={id}>
           <label className="organizer-editor-label"><input type="checkbox" checked={!hidden.includes(id)} onChange={() => toggleWidget(id)} /><span><strong>{item.title}</strong><small>{item.description}</small></span></label>
-          <div className="organizer-order-actions"><button type="button" aria-label={"Mover " + item.title + " hacia arriba"} disabled={index === 0} onClick={() => moveWidget(id, -1)}>↑</button><button type="button" aria-label={"Mover " + item.title + " hacia abajo"} disabled={index === order.length - 1} onClick={() => moveWidget(id, 1)}>↓</button></div>
+          <div className="organizer-order-actions"><button type="button" aria-label={"Mover " + item.title + " hacia arriba"} disabled={index === 0} onClick={() => moveWidget(id, -1)}>↑</button><button type="button" aria-label={"Mover " + item.title + " hacia abajo"} disabled={index === currentToolOrder.length - 1} onClick={() => moveWidget(id, 1)}>↓</button></div>
         </div>;
       })}</div>
       <div className="organizer-editor-footer"><button type="button" className="organizer-secondary-button" onClick={reset}>Restablecer</button><button type="button" className="organizer-primary-button" disabled={saving} onClick={() => void save()}>{saving ? "Guardando…" : "Guardar preferencias"}</button></div>
@@ -321,7 +318,7 @@ export default function OrganizerWorkspace() {
     {error && <p className="organizer-message organizer-error" role="alert">{error}</p>}
     {notice && <p className="organizer-message organizer-success" role="status">{notice}</p>}
     <section className="organizer-dashboard-section">
-      <div className="organizer-section-heading" id="organizer-dashboard"><div><h3>Tu panel</h3><p>Elegí una herramienta para abrirla.</p></div><div className="organizer-dashboard-heading-actions"><button className="organizer-text-button" type="button" onClick={() => setEditing(value => !value)}>{editing ? "Cerrar edición" : "Personalizar"}</button><span className="organizer-plan-label">FREE + PLUS</span></div></div>
+      <div className="organizer-section-heading" id="organizer-dashboard"><div><h3>Tu panel</h3><p>Elegí una herramienta para abrirla.</p></div><div className="organizer-dashboard-heading-actions"><button className="organizer-text-button" type="button" onClick={() => { if (!editing && !customized) setOrder(recommendedOrder); setEditing(value => !value); }}>{editing ? "Cerrar edición" : "Personalizar"}</button><span className="organizer-plan-label">FREE + PLUS</span></div></div>
       <div className="organizer-tool-filters">
         <div className="organizer-filter-chips" role="group" aria-label="Filtrar herramientas">
           {([{id:"all",label:"Todo"},{id:"finance",label:"Finanzas"},{id:"activity",label:"Actividad"},{id:"productivity",label:"Productividad"},{id:"favorites",label:"Favoritos"}] as const).map(item => <button key={item.id} type="button" className={filter===item.id?"active":""} aria-pressed={filter===item.id} onClick={() => setFilter(item.id)}>{item.label}{item.id==="favorites" ? " · " + favorites.length : ""}</button>)}
