@@ -6,7 +6,6 @@ import { supabase } from "../lib/supabase";
 import { parseLocalizedAmount } from "../lib/parse-localized-amount";
 import CurrencyPicker from "./currency-picker";
 import { useProfileCurrency } from "../lib/use-profile-currency";
-import RecurringRulesPanel from "./recurring-rules-panel";
 
 type GoalOption = { id: string; title: string; currency: string; status: "active" | "paused" | "completed" };
 
@@ -151,7 +150,6 @@ export default function MovementsManager() {
 
   return (
     <section className="card" style={{ marginTop: 22 }}>
-      <RecurringRulesPanel />
       <h2 className="section-title">Registrar movimiento</h2>
 
       <form onSubmit={handleSubmit} style={{ display: "grid", gap: 12 }}>
