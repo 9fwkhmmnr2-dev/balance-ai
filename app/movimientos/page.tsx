@@ -9,7 +9,6 @@ import TransferModal from "../../components/transfer-modal";
 import { supabase } from "../../lib/supabase";
 import { parseLocalizedAmount } from "../../lib/parse-localized-amount";
 import RecurringRulesPanel from "../../components/recurring-rules-panel";
-import BusinessStockSale from "../../components/business-stock-sale";
 
 type Movement = {
   id: string;
@@ -270,7 +269,6 @@ function MovementsContent() {
           <div><p className="eyebrow">TU ACTIVIDAD FINANCIERA</p><h1>Movimientos</h1><p>Todo lo que registraste, en un solo lugar.</p></div>
         </div>
 
-        <BusinessStockSale />
 
         <details className="movements-recurring">
           <summary><span>Recurrentes y programados</span><span>Administrar</span></summary>
