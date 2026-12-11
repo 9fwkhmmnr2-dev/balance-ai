@@ -2,6 +2,7 @@
 
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import BusinessStockSale from "./business-stock-sale";
 
 type Product = { id: string; name: string; brand: string | null; category: string | null; status: string };
 type Variant = { id: string; product_id: string; model: string | null; color: string | null; size: string | null; sku: string | null; quantity: number; average_cost: number; sale_price: number; currency: string };
@@ -201,7 +202,8 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
         <button type="button" className="organizer-secondary-button" onClick={() => { setProductForm({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", currency, productId: "", editingVariantId: "" }); setShowProductForm(v => !v); setShowSaleForm(false); }}>Administrar stock</button>
       </div>
     </div>
-    {error && <p className="organizer-message organizer-error" role="alert">{error}</p>}
+    <BusinessStockSale />
+    {error && <p className="organizer-message organizer-error" role="alert">{error}</p>
     {notice && <p className="organizer-message organizer-success" role="status">{notice}</p>}
     {showInvestmentForm && <form className="organizer-calendar-form" onSubmit={registerInvestment}>
       <div className="organizer-calendar-form-heading"><strong>Registrar aporte de capital</strong><span>Dinero que ingresa al negocio como inversión. Se registra por separado de las ventas y las compras de mercadería.</span></div>
