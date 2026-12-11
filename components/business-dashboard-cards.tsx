@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import MobileMenu from "./mobile-menu";
+import HomeQuickAccess from "./home-quick-access";
 
 type Movement = { id: string; type: "income" | "expense"; amount: number; currency: string; movement_date: string; category: string | null; voided_at: string | null };
 type BusinessMovement = { id: string; type: "income" | "expense"; amount: number; currency: string; movement_date: string; category: string | null };
@@ -229,7 +230,6 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
         {comparisonCard("Ventas vs. compras de mercadería", "Ventas", sales, "Compras", purchases, "Diferencia de ventas y compras", code => (sales.get(code) ?? 0) - (purchases.get(code) ?? 0), "Importes totales de Stock del mes. Esta diferencia no equivale a ganancia: no descuenta todos los costos.")}
 
         <div className="ft-business-analysis-toolbar">
-          <div><span className="ft-home-eyebrow">ANÁLISIS DEL NEGOCIO</span><strong>Gráficos y evolución</strong></div>
           <div className="ft-business-analysis-filters">
             <label><span>Mes</span><select aria-label="Mes de análisis" value={selectedMonth} onChange={event => setSelectedMonth(event.target.value)}>{monthOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
             <label><span>Moneda</span><select aria-label="Moneda de análisis" value={selectedCurrency} onChange={event => setSelectedCurrency(event.target.value)}>{Array.from(new Set([currency, ...currencies])).map(code => <option key={code} value={code}>{code}</option>)}</select></label>
