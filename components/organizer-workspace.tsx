@@ -6,7 +6,6 @@ import OrganizerCalendar from "@/components/organizer-calendar";
 import OrganizerTasks from "@/components/organizer-tasks";
 import OrganizerNotes from "@/components/organizer-notes";
 import OrganizerBudgets from "@/components/organizer-budgets";
-import OrganizerRecurrences from "@/components/organizer-recurrences";
 import OrganizerWork from "@/components/organizer-work";
 import OrganizerOverview from "@/components/organizer-overview";
 import OrganizerBusinessOperations from "@/components/organizer-business-operations";
@@ -32,15 +31,14 @@ const widgetDefinitions: Array<{ id: WidgetId; title: string; description: strin
   { id: "work", title: "Actividad y proyectos", description: "Clientes, proyectos, trabajos e ingresos.", detail: "Administrá clientes, proyectos y actividad comercial dentro de este espacio." },
   { id: "operations", title: "Operaciones del negocio", description: "Proveedores, ingresos y gastos generales.", detail: "Administrá la actividad económica que no siempre pertenece a un proyecto." },
   { id: "accounts", title: "Cuentas por cobrar y pagar", description: "Facturas, vencimientos y pagos parciales.", detail: "Controlá lo que te deben y tus compromisos con proveedores." },
-  { id: "recurrences", title: "Reglas y recurrencias", description: "Ingresos y gastos que se repiten.", detail: "Prepará plantillas y reglas para evitar cargas repetidas." },
   { id: "overview", title: "Resumen y proyecciones", description: "Una visión consolidada de tu organización.", detail: "Reuní compromisos, presupuestos y actividad en un solo panorama." },
   { id: "stock", title: "Stock", description: "Productos, variantes y existencias.", detail: "Administrá productos, compras, ventas y disponibilidad de mercadería." },
 ];
 const workspaceDefaults: Record<"personal" | "enterprise", WidgetId[]> = {
-  personal: ["budgets", "calendar", "recurrences", "tasks", "notes"],
-  enterprise: ["work", "stock", "overview", "operations", "accounts", "recurrences", "budgets", "calendar", "tasks", "notes"],
+  personal: ["budgets", "calendar", "tasks", "notes"],
+  enterprise: ["work", "stock", "overview", "operations", "accounts", "budgets", "calendar", "tasks", "notes"],
 };
-const defaultOrder: WidgetId[] = ["notes", "tasks", "calendar", "budgets", "work", "operations", "accounts", "recurrences", "overview", "stock"];
+const defaultOrder: WidgetId[] = ["notes", "tasks", "calendar", "budgets", "work", "operations", "accounts", "overview", "stock"];
 function workspaceKind(workspace: OrganizerWorkspaceRecord | null): "personal" | "enterprise" {
   return !workspace || workspace.workspace_type === "personal" ? "personal" : "enterprise";
 }
