@@ -280,7 +280,6 @@ export default function OrganizerWorkspace() {
             </section>}
           </div>;
         })}
-        <button type="button" className="organizer-add-access-card" onClick={() => { setEditing(true); setFilter("all"); }}>＋ <span>Agregar acceso rápido</span></button>
       </div> : <div className="organizer-empty">{filter!=="all" ? "No hay herramientas en esta categoría." : "Ocultaste todas las tarjetas. Entrá en «Personalizar» para volver a mostrarlas."}</div>}
     </section>
   </div>;
