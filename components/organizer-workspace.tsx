@@ -72,7 +72,7 @@ function widgetCopy(id: WidgetId, kind: "personal" | "freelancer" | "enterprise"
   if (id === "notes") return { title: "Notas", description: kind === "personal" ? "Ideas, listas y anotaciones rápidas." : kind === "freelancer" ? "Briefs, acuerdos y apuntes de reuniones." : "Documentación y notas internas.", detail: kind === "personal" ? "Guardá ideas, listas y anotaciones rápidas sin estructura pesada." : kind === "freelancer" ? "Conservá briefs de clientes, alcances, acuerdos y apuntes de reuniones." : "Centralizá documentación interna y notas del espacio." };
   return widgetDefinitions.find(item => item.id === id)!;
 }
-const widgetCategories: Record<WidgetId, OrganizerFilter[]> = { notes:["productivity"], tasks:["activity","productivity"], calendar:["finance","activity"], budgets:["finance"], work:["activity"], operations:["finance","activity"], accounts:["finance"], recurrences:["finance"], overview:["finance"] };
+const widgetCategories: Record<WidgetId, OrganizerFilter[]> = { notes:["productivity"], tasks:["activity","productivity"], calendar:["finance","activity"], budgets:["finance"], work:["activity"], operations:["finance","activity"], accounts:["finance"], recurrences:["finance"], overview:["finance"], stock:["activity","finance"] };
 const widgetIconPaths: Record<WidgetId, string[]> = {
  notes:["M4 4h16v16H4z","M8 8h8M8 12h8M8 16h5"],
  tasks:["M5 12l4 4L19 6","M4 4h16v16H4z"],
