@@ -492,3 +492,8 @@
  .organizer-section-detail-heading>div{flex:0 1 auto;min-height:0}
  .organizer-section-detail-heading .organizer-back-to-panel{align-self:flex-start;margin-top:0}
 }
+
+
+/* Espacios · eliminación individual */
+.organizer-delete-space-button{justify-self:start;align-self:flex-start;border:0;background:transparent;color:#c58e87;font-size:11px;padding:3px 0;cursor:pointer}
+.organizer-delete-space-button:disabled{opacity:.55;cursor:wait}
