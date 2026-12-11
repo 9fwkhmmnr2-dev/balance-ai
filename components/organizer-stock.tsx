@@ -1,0 +1,188 @@
+"use client";
+
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { supabase } from "@/lib/supabase";
+
+type Product = { id: string; name: string; brand: string | null; category: string | null; status: string };
+type Variant = { id: string; product_id: string; model: string | null; color: string | null; size: string | null; sku: string | null; quantity: number; average_cost: number; sale_price: number };
+type StockMovement = { id: string; product_id: string; variant_id: string; movement_type: "purchase" | "sale" | "return" | "adjustment"; quantity: number; unit_cost: number; unit_price: number; total_amount: number; amount_paid: number; payment_status: string; movement_date: string; notes: string | null };
+type Tab = "products" | "movements" | "summary";
+const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-"); };
+const money = (value: number, currency: string) => { try { return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 0 }).format(value); } catch { return value.toLocaleString("es-AR") + " " + currency; } };
+
+export default function OrganizerStock({ workspaceId, currency = "ARS" }: { workspaceId: string; currency?: string }) {
+  const [products, setProducts] = useState<Product[]>([]);
+  const [variants, setVariants] = useState<Variant[]>([]);
+  const [movements, setMovements] = useState<StockMovement[]>([]);
+  const [tab, setTab] = useState<Tab>("products");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [showProductForm, setShowProductForm] = useState(false);
+  const [showSaleForm, setShowSaleForm] = useState(false);
+  const [showPurchaseForm, setShowPurchaseForm] = useState(false);
+  const [productForm, setProductForm] = useState({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", productId: "" });
+  const [saleForm, setSaleForm] = useState({ variantId: "", quantity: "1", total: "", paid: "", date: today(), notes: "" });
+  const [purchaseForm, setPurchaseForm] = useState({ variantId: "", quantity: "1", cost: "", total: "", paid: "", date: today(), notes: "" });
+
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    const [p, v, m] = await Promise.all([
+      supabase.from("finance_organizer_stock_products").select("id,name,brand,category,status").eq("workspace_id", workspaceId).eq("status", "active").order("name"),
+      supabase.from("finance_organizer_stock_variants").select("id,product_id,model,color,size,sku,quantity,average_cost,sale_price").eq("workspace_id", workspaceId).order("created_at"),
+      supabase.from("finance_organizer_stock_movements").select("id,product_id,variant_id,movement_type,quantity,unit_cost,unit_price,total_amount,amount_paid,payment_status,movement_date,notes").eq("workspace_id", workspaceId).order("movement_date", { ascending: false }).limit(150),
+    ]);
+    const failed = [p,v,m].find(x => x.error);
+    if (failed?.error) setError("No pudimos cargar Stock. " + failed.error.message);
+    setProducts((p.data ?? []) as Product[]); setVariants((v.data ?? []) as Variant[]); setMovements((m.data ?? []) as StockMovement[]);
+    setLoading(false);
+  }, [workspaceId]);
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { setShowProductForm(false); setShowSaleForm(false); setShowPurchaseForm(false); setTab("products"); }, [workspaceId]);
+
+  const productNames = useMemo(() => new Map(products.map(p => [p.id, p.name])), [products]);
+  const variantLabels = useMemo(() => new Map(variants.map(v => [v.id, [productNames.get(v.product_id) ?? "Producto", v.model, v.color, v.size ? "Talle " + v.size : null].filter(Boolean).join(" · ")])), [variants, productNames]);
+  const totalUnits = variants.reduce((sum, v) => sum + Number(v.quantity), 0);
+  const stockValue = variants.reduce((sum, v) => sum + Number(v.quantity) * Number(v.average_cost), 0);
+  const month = today().slice(0,7);
+  const monthSales = movements.filter(m => m.movement_type === "sale" && m.movement_date.slice(0,7) === month);
+  const monthPurchases = movements.filter(m => m.movement_type === "purchase" && m.movement_date.slice(0,7) === month);
+  const salesTotal = monthSales.reduce((sum,m) => sum + Number(m.total_amount),0);
+  const collectedTotal = monthSales.reduce((sum,m) => sum + Number(m.amount_paid),0);
+  const costOfSales = monthSales.reduce((sum,m) => sum + Number(m.quantity) * Number(m.unit_cost),0);
+  const grossProfit = salesTotal - costOfSales;
+
+  const createProduct = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    const quantity = Math.max(0, Math.floor(Number(productForm.quantity)));
+    const cost = Number(productForm.cost); const price = Number(productForm.price);
+    if (!productForm.name.trim() || !Number.isFinite(quantity) || !Number.isFinite(cost) || cost < 0 || !Number.isFinite(price) || price < 0) { setError("Revisá el nombre, las cantidades y los importes."); setSaving(false); return; }
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); setSaving(false); return; }
+    let productId = productForm.productId;
+    if (!productId) {
+      const { data, error: productError } = await supabase.from("finance_organizer_stock_products").insert({ user_id: auth.user.id, workspace_id: workspaceId, name: productForm.name.trim(), brand: productForm.brand.trim() || null, category: productForm.category.trim() || null }).select("id").single();
+      if (productError || !data) { setError("No pudimos guardar el producto. " + (productError?.message ?? "")); setSaving(false); return; }
+      productId = data.id;
+    }
+    const { error: variantError } = await supabase.from("finance_organizer_stock_variants").insert({
+      product_id: productId, user_id: auth.user.id, workspace_id: workspaceId,
+      model: productForm.model.trim() || null, color: productForm.color.trim() || null, size: productForm.size.trim() || null, sku: productForm.sku.trim() || null,
+      quantity, average_cost: cost, sale_price: price,
+    });
+    if (variantError) setError("El producto se guardó, pero no pudimos agregar la variante. " + variantError.message);
+    else { setProductForm({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", productId: "" }); setShowProductForm(false); setNotice("Producto y variante guardados."); await load(); }
+    setSaving(false);
+  };
+
+  const recordMovement = async (event: FormEvent<HTMLFormElement>, kind: "sale" | "purchase") => {
+    event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    const form = kind === "sale" ? saleForm : purchaseForm;
+    const variant = variants.find(v => v.id === form.variantId);
+    const quantity = Math.floor(Number(form.quantity));
+    const amount = Number(form.total); const paid = Number(form.paid || 0);
+    const unitCost = kind === "purchase" ? Number(purchaseForm.cost) : Number(variant?.average_cost ?? 0);
+    if (!variant || !Number.isFinite(quantity) || quantity < 1 || !Number.isFinite(amount) || amount < 0 || !Number.isFinite(paid) || paid < 0 || paid > amount || (kind === "purchase" && (!Number.isFinite(unitCost) || unitCost < 0))) {
+      setError("Revisá la variante, la cantidad y los importes."); setSaving(false); return;
+    }
+    if (kind === "sale" && quantity > Number(variant.quantity)) { setError("No hay unidades suficientes para esa venta."); setSaving(false); return; }
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); setSaving(false); return; }
+    const { error: insertError } = await supabase.from("finance_organizer_stock_movements").insert({
+      user_id: auth.user.id, workspace_id: workspaceId, product_id: variant.product_id, variant_id: variant.id,
+      movement_type: kind, quantity, unit_cost: unitCost, unit_price: kind === "sale" ? amount / quantity : Number(variant.sale_price),
+      total_amount: amount, amount_paid: paid, payment_status: paid >= amount ? "paid" : paid > 0 ? "partial" : "pending",
+      movement_date: form.date, notes: form.notes.trim() || null,
+    });
+    if (insertError) setError("No pudimos registrar el movimiento. " + insertError.message);
+    else {
+      if (kind === "sale") { setSaleForm({ variantId: "", quantity: "1", total: "", paid: "", date: today(), notes: "" }); setShowSaleForm(false); setNotice("Venta registrada. El stock se actualizó y el cobro quedó identificado."); }
+      else { setPurchaseForm({ variantId: "", quantity: "1", cost: "", total: "", paid: "", date: today(), notes: "" }); setShowPurchaseForm(false); setNotice("Compra registrada. El stock y el costo promedio se actualizaron."); }
+      await load();
+    }
+    setSaving(false);
+  };
+
+  if (loading) return <div className="organizer-state">Cargando Stock…</div>;
+  return <div className="organizer-stock">
+    <div className="organizer-work-toolbar">
+      <div><h4>Stock</h4><p>Productos, existencias y movimientos del espacio.</p></div>
+      <div className="organizer-calendar-actions">
+        <button type="button" className="organizer-secondary-button" onClick={() => { setProductForm(v => ({ ...v, productId: "" })); setShowProductForm(v => !v); setShowSaleForm(false); }}>Agregar producto</button>
+        <button type="button" className="organizer-primary-button" onClick={() => { setShowSaleForm(v => !v); setShowProductForm(false); setShowPurchaseForm(false); setTab("products"); }}>Registrar venta</button>
+      </div>
+    </div>
+    {error && <p className="organizer-message organizer-error" role="alert">{error}</p>}
+    {notice && <p className="organizer-message organizer-success" role="status">{notice}</p>}
+    {showProductForm && <form className="organizer-calendar-form" onSubmit={createProduct}>
+      <div className="organizer-calendar-form-heading"><strong>Agregar producto y variante</strong><span>Podés sumar más talles o colores al mismo producto después.</span></div>
+      <div className="organizer-form-grid">
+        <label>Nombre del producto<input required maxLength={140} value={productForm.name} onChange={e => setProductForm(v => ({...v,name:e.target.value}))} placeholder="Ej. Zapatilla urbana" /></label>
+        <label>Marca<input value={productForm.brand} onChange={e => setProductForm(v => ({...v,brand:e.target.value}))} /></label>
+        <label>Categoría<input value={productForm.category} onChange={e => setProductForm(v => ({...v,category:e.target.value}))} placeholder="Calzado" /></label>
+        <label>Modelo<input value={productForm.model} onChange={e => setProductForm(v => ({...v,model:e.target.value}))} /></label>
+        <label>Color<input value={productForm.color} onChange={e => setProductForm(v => ({...v,color:e.target.value}))} /></label>
+        <label>Talle<input value={productForm.size} onChange={e => setProductForm(v => ({...v,size:e.target.value}))} /></label>
+        <label>SKU (opcional)<input value={productForm.sku} onChange={e => setProductForm(v => ({...v,sku:e.target.value}))} /></label>
+        <label>Unidades iniciales<input required type="number" min="0" step="1" value={productForm.quantity} onChange={e => setProductForm(v => ({...v,quantity:e.target.value}))} /></label>
+        <label>Costo unitario<input required type="number" min="0" step="0.01" value={productForm.cost} onChange={e => setProductForm(v => ({...v,cost:e.target.value}))} /></label>
+        <label>Precio de venta<input required type="number" min="0" step="0.01" value={productForm.price} onChange={e => setProductForm(v => ({...v,price:e.target.value}))} /></label>
+      </div>
+      <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowProductForm(false)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving ? "Guardando…" : "Guardar producto"}</button></div>
+    </form>}
+    {showSaleForm && <form className="organizer-calendar-form" onSubmit={e => void recordMovement(e,"sale")}>
+      <div className="organizer-calendar-form-heading"><strong>Registrar venta</strong><span>La venta descuenta unidades. El importe cobrado se separa del saldo pendiente.</span></div>
+      <div className="organizer-form-grid">
+        <label>Producto y variante<select required value={saleForm.variantId} onChange={e => setSaleForm(v => ({...v,variantId:e.target.value,total:""}))}><option value="">Seleccionar</option>{variants.filter(v => v.quantity > 0).map(v => <option key={v.id} value={v.id}>{variantLabels.get(v.id)} · {v.quantity} disponibles</option>)}</select></label>
+        <label>Unidades<input required type="number" min="1" step="1" value={saleForm.quantity} onChange={e => setSaleForm(v => ({...v,quantity:e.target.value}))} /></label>
+        <label>Total de la venta<input required type="number" min="0" step="0.01" value={saleForm.total} onChange={e => setSaleForm(v => ({...v,total:e.target.value}))} /></label>
+        <label>Importe cobrado<input required type="number" min="0" step="0.01" value={saleForm.paid} onChange={e => setSaleForm(v => ({...v,paid:e.target.value}))} /></label>
+        <label>Fecha<input required type="date" value={saleForm.date} onChange={e => setSaleForm(v => ({...v,date:e.target.value}))} /></label>
+      </div>
+      <label>Nota (opcional)<input value={saleForm.notes} onChange={e => setSaleForm(v => ({...v,notes:e.target.value}))} /></label>
+      <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowSaleForm(false)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving ? "Guardando…" : "Confirmar venta"}</button></div>
+    </form>}
+    {showPurchaseForm && <form className="organizer-calendar-form" onSubmit={e => void recordMovement(e,"purchase")}>
+      <div className="organizer-calendar-form-heading"><strong>Registrar compra o reposición</strong><span>El costo promedio se recalcula al ingresar mercadería.</span></div>
+      <div className="organizer-form-grid">
+        <label>Producto y variante<select required value={purchaseForm.variantId} onChange={e => setPurchaseForm(v => ({...v,variantId:e.target.value}))}><option value="">Seleccionar</option>{variants.map(v => <option key={v.id} value={v.id}>{variantLabels.get(v.id)}</option>)}</select></label>
+        <label>Unidades<input required type="number" min="1" step="1" value={purchaseForm.quantity} onChange={e => setPurchaseForm(v => ({...v,quantity:e.target.value}))} /></label>
+        <label>Costo unitario<input required type="number" min="0" step="0.01" value={purchaseForm.cost} onChange={e => setPurchaseForm(v => ({...v,cost:e.target.value,total:String(Number(v.quantity)*Number(v.cost||0))}))} /></label>
+        <label>Total de compra<input required type="number" min="0" step="0.01" value={purchaseForm.total} onChange={e => setPurchaseForm(v => ({...v,total:e.target.value}))} /></label>
+        <label>Importe pagado<input required type="number" min="0" step="0.01" value={purchaseForm.paid} onChange={e => setPurchaseForm(v => ({...v,paid:e.target.value}))} /></label>
+        <label>Fecha<input required type="date" value={purchaseForm.date} onChange={e => setPurchaseForm(v => ({...v,date:e.target.value}))} /></label>
+      </div>
+      <label>Nota (opcional)<input value={purchaseForm.notes} onChange={e => setPurchaseForm(v => ({...v,notes:e.target.value}))} /></label>
+      <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowPurchaseForm(false)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving ? "Guardando…" : "Confirmar compra"}</button></div>
+    </form>}
+    <div className="organizer-stock-tabs" role="tablist" aria-label="Secciones de Stock">
+      <button type="button" role="tab" aria-selected={tab==="products"} className={tab==="products"?"active":""} onClick={() => setTab("products")}>Productos</button>
+      <button type="button" role="tab" aria-selected={tab==="movements"} className={tab==="movements"?"active":""} onClick={() => setTab("movements")}>Movimientos</button>
+      <button type="button" role="tab" aria-selected={tab==="summary"} className={tab==="summary"?"active":""} onClick={() => setTab("summary")}>Resumen</button>
+    </div>
+    {tab === "products" && <section className="organizer-overview-panel">
+      <div className="organizer-section-heading"><div><h5>Productos y variantes</h5><p>{products.length} productos · {totalUnits} unidades disponibles</p></div><button type="button" className="organizer-text-button" onClick={() => { setShowPurchaseForm(true); setShowProductForm(false); setShowSaleForm(false); }}>Registrar compra</button></div>
+      {products.length ? <div className="organizer-work-ledger">{products.map(p => <div className="organizer-stock-product" key={p.id}>
+        <span><strong>{p.name}</strong><small>{[p.brand,p.category].filter(Boolean).join(" · ") || "Sin detalles"}</small>
+        {variants.filter(v => v.product_id === p.id).map(v => <small key={v.id}>{[v.model,v.color,v.size ? "Talle "+v.size : null].filter(Boolean).join(" · ") || "Variante general"} · {v.quantity} u. · Costo {money(Number(v.average_cost),currency)} · Venta {money(Number(v.sale_price),currency)}</small>)}</span>
+      </div>)}</div> : <p className="organizer-overview-empty">Todavía no agregaste productos. Empezá cargando el primero.</p>}
+    </section>}
+    {tab === "movements" && <section className="organizer-overview-panel">
+      <div className="organizer-section-heading"><div><h5>Movimientos de stock</h5><p>Entradas, ventas, devoluciones y ajustes registrados.</p></div><button type="button" className="organizer-text-button" onClick={() => { setShowPurchaseForm(true); setShowSaleForm(false); setShowProductForm(false); }}>Registrar entrada</button></div>
+      {movements.length ? <div className="organizer-work-ledger">{movements.map(m => <div key={m.id}><span><strong>{({purchase:"Compra",sale:"Venta",return:"Devolución",adjustment:"Ajuste"} as Record<string,string>)[m.movement_type]}</strong><small>{variantLabels.get(m.variant_id) ?? productNames.get(m.product_id) ?? "Producto"} · {m.quantity} u. · {new Date(m.movement_date+"T12:00:00").toLocaleDateString("es-AR")} · {m.payment_status === "paid" ? "Cobrado/pagado" : m.payment_status === "partial" ? "Parcial" : m.payment_status === "pending" ? "Pendiente" : "Sin cobro"}</small></span><strong>{money(Number(m.total_amount),currency)}</strong></div>)}</div> : <p className="organizer-overview-empty">Todavía no hay movimientos de stock.</p>}
+    </section>}
+    {tab === "summary" && <section className="organizer-overview-panel">
+      <div className="organizer-section-heading"><div><h5>Resumen del inventario</h5><p>Indicadores calculados con los registros de este espacio.</p></div></div>
+      <div className="organizer-work-summary">
+        <article><span>Productos</span><strong>{products.length}</strong></article>
+        <article><span>Unidades disponibles</span><strong>{totalUnits}</strong></article>
+        <article><span>Capital en stock</span><strong>{money(stockValue,currency)}</strong></article>
+        <article><span>Ventas del mes</span><strong>{money(salesTotal,currency)}</strong></article>
+        <article><span>Dinero cobrado</span><strong>{money(collectedTotal,currency)}</strong></article>
+        <article><span>Ganancia bruta estimada</span><strong>{money(grossProfit,currency)}</strong></article>
+      </div>
+      <p className="organizer-calendar-footnote">Las ventas y cobros se muestran por separado. Los importes se expresan en la moneda configurada para este resumen; registrá operaciones en una misma moneda para que la comparación sea válida. Las ganancias son estimaciones con el costo promedio vigente al registrar cada venta.</p>
+    </section>}
+  </div>;
+}
