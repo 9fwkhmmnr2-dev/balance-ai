@@ -29,6 +29,7 @@ type Movement = {
   recurring_rule_id?: string | null;
   recurring_period_date?: string | null;
   is_automatic?: boolean;
+  source_stock_settlement_id?: string | null;
 };
 
 type Draft = {
@@ -93,7 +94,7 @@ function MovementsContent() {
     }
     const [{ data, error: queryError }, { data: transfers, error: transferError }] = await Promise.all([
       supabase.from("movements")
-        .select("id, user_id, description, type, amount, currency, category, movement_date, created_at, recurring_rule_id, recurring_period_date, is_automatic")
+        .select("id, user_id, description, type, amount, currency, category, movement_date, created_at, recurring_rule_id, recurring_period_date, is_automatic, source_stock_settlement_id")
         .eq("user_id", auth.user.id)
         .order("movement_date", { ascending: false })
         .order("created_at", { ascending: false }),
@@ -175,7 +176,7 @@ function MovementsContent() {
   }, [filtered]);
 
   function startEditing(item: Movement) {
-    if (item.type === "transfer") return;
+    if (item.type === "transfer" || item.source_stock_settlement_id) return;
     setNotice("");
     setEditing(item);
     setDraft({
@@ -234,6 +235,7 @@ function MovementsContent() {
   }
 
   async function deleteMovement(item: Movement) {
+    if (item.source_stock_settlement_id) { setNotice("Este movimiento está vinculado a Stock. Gestioná su corrección desde el espacio empresarial."); return; }
     const confirmed = window.confirm(`¿Querés eliminar “${item.description}”? Esta acción no se puede deshacer.`);
     if (!confirmed) return;
     setNotice("");
@@ -299,7 +301,7 @@ function MovementsContent() {
         </details>
 
         {notice && <p className="movements-notice" role="status">{notice}</p>}
-        {error ? <section className="movements-list-card"><p className="movements-error">{error}</p><button className="movements-clear-filters" onClick={() => { setLoading(true); void loadMovements(); }}>Reintentar</button></section> : loading ? <section className="movements-list-card"><p className="movements-empty">Cargando tus movimientos...</p></section> : filtered.length === 0 ? <section className="movements-list-card"><h2>No encontramos movimientos</h2><p className="movements-empty">{items.length === 0 ? "Cuando registres un ingreso o gasto, aparecerá acá." : "Probá cambiar los filtros para ver otros registros."}</p></section> : <section className="movements-list-card"><div className="movements-list-heading"><h2>Historial</h2><span>{filtered.length} registros</span></div>{filtered.map((item) => <article className="movements-row" key={item.id}><span className={`movements-type-mark ${item.type === "income" ? "income" : item.type === "transfer" ? "transfer" : "expense"}`} aria-hidden="true" /><div className="movements-row-info"><strong>{item.description}</strong><span>{item.category} · {new Date(item.movement_date + "T12:00:00").toLocaleDateString("es-AR", { day: "2-digit", month: "short", year: "numeric" })}{item.is_automatic ? " · Automático" : ""}</span></div><strong className={item.type === "income" ? "amount-income" : item.type === "transfer" ? "amount-transfer" : "amount-expense"}>{item.type === "transfer" ? `${formatMoney(Number(item.amount), item.currency)} → ${formatMoney(Number(item.toAmount ?? item.amount), item.toCurrency ?? item.currency)}` : `${item.type === "income" ? "+" : "−"}${formatMoney(Number(item.amount), item.currency)}`}</strong>{(item.is_automatic || item.type !== "transfer") && <details className="movements-row-menu"><summary aria-label="Acciones del movimiento">⋮</summary><div>{item.is_automatic ? <button type="button" onClick={() => void voidAutomaticMovement(item)}>Anular movimiento</button> : <><button type="button" onClick={() => startEditing(item)}>Editar</button><button type="button" className="danger" onClick={() => void deleteMovement(item)}>Eliminar</button></>}</div></details>}</article>)}</section>}
+        {error ? <section className="movements-list-card"><p className="movements-error">{error}</p><button className="movements-clear-filters" onClick={() => { setLoading(true); void loadMovements(); }}>Reintentar</button></section> : loading ? <section className="movements-list-card"><p className="movements-empty">Cargando tus movimientos...</p></section> : filtered.length === 0 ? <section className="movements-list-card"><h2>No encontramos movimientos</h2><p className="movements-empty">{items.length === 0 ? "Cuando registres un ingreso o gasto, aparecerá acá." : "Probá cambiar los filtros para ver otros registros."}</p></section> : <section className="movements-list-card"><div className="movements-list-heading"><h2>Historial</h2><span>{filtered.length} registros</span></div>{filtered.map((item) => <article className="movements-row" key={item.id}><span className={`movements-type-mark ${item.type === "income" ? "income" : item.type === "transfer" ? "transfer" : "expense"}`} aria-hidden="true" /><div className="movements-row-info"><strong>{item.description}</strong><span>{item.category} · {new Date(item.movement_date + "T12:00:00").toLocaleDateString("es-AR", { day: "2-digit", month: "short", year: "numeric" })}{item.is_automatic ? " · Automático" : ""}</span></div><strong className={item.type === "income" ? "amount-income" : item.type === "transfer" ? "amount-transfer" : "amount-expense"}>{item.type === "transfer" ? `${formatMoney(Number(item.amount), item.currency)} → ${formatMoney(Number(item.toAmount ?? item.amount), item.toCurrency ?? item.currency)}` : `${item.type === "income" ? "+" : "−"}${formatMoney(Number(item.amount), item.currency)}`}</strong>{(item.is_automatic || (item.type !== "transfer" && !item.source_stock_settlement_id)) && <details className="movements-row-menu"><summary aria-label="Acciones del movimiento">⋮</summary><div>{item.is_automatic ? <button type="button" onClick={() => void voidAutomaticMovement(item)}>Anular movimiento</button> : <><button type="button" onClick={() => startEditing(item)}>Editar</button><button type="button" className="danger" onClick={() => void deleteMovement(item)}>Eliminar</button></>}</div></details>}</article>)}</section>}
       </main>
 
       <div className="movements-fab-wrap">
