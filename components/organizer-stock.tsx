@@ -76,14 +76,24 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
       const { data, error: productError } = await supabase.from("finance_organizer_stock_products").insert({ user_id: auth.user.id, workspace_id: workspaceId, name: productForm.name.trim(), brand: productForm.brand.trim() || null, category: productForm.category.trim() || null }).select("id").single();
       if (productError || !data) { setError("No pudimos guardar el producto. " + (productError?.message ?? "")); setSaving(false); return; }
       productId = data.id;
+    } else {
+      const { error: productError } = await supabase.from("finance_organizer_stock_products").update({ name: productForm.name.trim(), brand: productForm.brand.trim() || null, category: productForm.category.trim() || null, updated_at: new Date().toISOString() }).eq("id", productId).eq("workspace_id", workspaceId);
+      if (productError) { setError("No pudimos actualizar el producto. " + productError.message); setSaving(false); return; }
     }
-    const { error: variantError } = await supabase.from("finance_organizer_stock_variants").insert({
-      product_id: productId, user_id: auth.user.id, workspace_id: workspaceId,
+    const variantPayload = {
       model: productForm.model.trim() || null, color: productForm.color.trim() || null, size: productForm.size.trim() || null, sku: productForm.sku.trim() || null,
-      quantity: Math.max(0, Math.floor(Number(productForm.quantity) || 0)), average_cost: cost, sale_price: price, currency: productForm.currency,
-    });
-    if (variantError) setError("El producto se guardó, pero no pudimos agregar la variante. " + variantError.message);
-    else { setProductForm({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", currency, productId: "" }); setShowProductForm(false); setNotice("Producto y variante guardados."); await load(); }
+      quantity: Math.max(0, Math.floor(Number(productForm.quantity) || 0)), average_cost: cost, sale_price: price, currency: productForm.currency, updated_at: new Date().toISOString(),
+    };
+    const variantResult = productForm.editingVariantId
+      ? await supabase.from("finance_organizer_stock_variants").update(variantPayload).eq("id", productForm.editingVariantId).eq("workspace_id", workspaceId)
+      : await supabase.from("finance_organizer_stock_variants").insert({ ...variantPayload, product_id: productId, user_id: auth.user.id, workspace_id: workspaceId });
+    if (variantResult.error) setError("El producto se guardó, pero no pudimos guardar la variante. " + variantResult.error.message);
+    else {
+      setProductForm({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", currency, productId: "", editingVariantId: "" });
+      setShowProductForm(false);
+      setNotice(productForm.editingVariantId ? "Producto y variante actualizados." : "Producto y variante guardados con su stock inicial.");
+      await load();
+    }
     setSaving(false);
   };
 
