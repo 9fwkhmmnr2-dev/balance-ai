@@ -199,8 +199,6 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
       <div><h4>Stock</h4><p>Productos y cantidades disponibles por variante.</p></div>
       <div className="organizer-calendar-actions">
         <button type="button" className="organizer-secondary-button" onClick={() => { setProductForm({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", currency, productId: "", editingVariantId: "" }); setShowProductForm(v => !v); setShowSaleForm(false); }}>Administrar stock</button>
-        
-        <button type="button" className="organizer-primary-button" onClick={() => { setShowSaleForm(v => !v); setShowProductForm(false); setShowPurchaseForm(false); setShowInvestmentForm(false); setTab("products"); }}>Registrar venta</button>
       </div>
     </div>
     {error && <p className="organizer-message organizer-error" role="alert">{error}</p>}
@@ -231,19 +229,6 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
         <label>Moneda<select value={productForm.currency} onChange={e => setProductForm(v => ({...v,currency:e.target.value}))}><option value="ARS">ARS</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
       </div>
       <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowProductForm(false)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving ? "Guardando…" : productForm.editingVariantId ? "Guardar cambios" : "Guardar producto"}</button></div>
-    </form>}
-    {showSaleForm && <form className="organizer-calendar-form" onSubmit={e => void recordMovement(e,"sale")}>
-      <div className="organizer-calendar-form-heading"><strong>Registrar venta</strong><span>La venta descuenta unidades. El importe cobrado se separa del saldo pendiente.</span></div>
-      <div className="organizer-form-grid">
-        <label>Producto y variante<select required value={saleForm.variantId} onChange={e => setSaleForm(v => ({...v,variantId:e.target.value,total:"",accountId:accounts.find(a => a.currency === variants.find(item => item.id === e.target.value)?.currency)?.id ?? ""}))}><option value="">Seleccionar</option>{variants.filter(v => v.quantity > 0).map(v => <option key={v.id} value={v.id}>{variantLabels.get(v.id)} · {v.quantity} disponibles</option>)}</select></label>
-        <label>Unidades<input required type="number" min="1" step="1" value={saleForm.quantity} onChange={e => setSaleForm(v => ({...v,quantity:e.target.value}))} /></label>
-        <label>Total de la venta<input required type="number" min="0" step="0.01" value={saleForm.total} onChange={e => setSaleForm(v => ({...v,total:e.target.value}))} /></label>
-        <label>Importe cobrado<input type="number" min="0" step="0.01" value={saleForm.paid} onChange={e => setSaleForm(v => ({...v,paid:e.target.value}))} /></label>
-        <label>Cuenta donde se cobra<select required={Number(saleForm.paid) > 0} value={saleForm.accountId} onChange={e => setSaleForm(v => ({...v,accountId:e.target.value}))}><option value="">No cobrado todavía</option>{accounts.filter(a => a.currency === variants.find(v => v.id === saleForm.variantId)?.currency).map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select></label>
-        <label>Fecha<input required type="date" value={saleForm.date} onChange={e => setSaleForm(v => ({...v,date:e.target.value}))} /></label>
-      </div>
-      <label>Nota (opcional)<input value={saleForm.notes} onChange={e => setSaleForm(v => ({...v,notes:e.target.value}))} /></label>
-      <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowSaleForm(false)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving ? "Guardando…" : "Confirmar venta"}</button></div>
     </form>}
     {showPurchaseForm && <form className="organizer-calendar-form" onSubmit={e => void recordMovement(e,"purchase")}>
       <div className="organizer-calendar-form-heading"><strong>Registrar compra o reposición</strong><span>El costo promedio se recalcula al ingresar mercadería.</span></div>
