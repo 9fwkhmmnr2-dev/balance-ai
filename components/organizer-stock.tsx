@@ -8,7 +8,7 @@ type Variant = { id: string; product_id: string; model: string | null; color: st
 type StockMovement = { id: string; product_id: string; variant_id: string; movement_type: "purchase" | "sale" | "return" | "adjustment"; quantity: number; unit_cost: number; unit_price: number; total_amount: number; amount_paid: number; payment_status: string; currency: string; movement_date: string; notes: string | null };
 type Account = { id: string; name: string; currency: string };
 type CapitalContribution = { id: string; description: string; amount: number; currency: string; movement_date: string };
-type Tab = "products" | "movements" | "summary";
+type Tab = "products" | "movements";
 const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-"); };
 const money = (value: number, currency: string) => { try { return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 0 }).format(value); } catch { return value.toLocaleString("es-AR") + " " + currency; } };
 
@@ -30,7 +30,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
   const [showPurchaseForm, setShowPurchaseForm] = useState(false);
   const [showInvestmentForm, setShowInvestmentForm] = useState(false);
   const [investmentForm, setInvestmentForm] = useState({ amount: "", currency, accountId: "", date: today(), notes: "" });
-  const [productForm, setProductForm] = useState({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", currency, productId: "" });
+  const [productForm, setProductForm] = useState({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", currency, productId: "", editingVariantId: "" });
   const [saleForm, setSaleForm] = useState({ variantId: "", quantity: "1", total: "", paid: "0", accountId: "", date: today(), notes: "" });
   const [purchaseForm, setPurchaseForm] = useState({ variantId: "", quantity: "1", cost: "", total: "", paid: "0", accountId: "", date: today(), notes: "" });
 
@@ -80,7 +80,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
     const { error: variantError } = await supabase.from("finance_organizer_stock_variants").insert({
       product_id: productId, user_id: auth.user.id, workspace_id: workspaceId,
       model: productForm.model.trim() || null, color: productForm.color.trim() || null, size: productForm.size.trim() || null, sku: productForm.sku.trim() || null,
-      quantity: 0, average_cost: cost, sale_price: price, currency: productForm.currency,
+      quantity: Math.max(0, Math.floor(Number(productForm.quantity) || 0)), average_cost: cost, sale_price: price, currency: productForm.currency,
     });
     if (variantError) setError("El producto se guardó, pero no pudimos agregar la variante. " + variantError.message);
     else { setProductForm({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", currency, productId: "" }); setShowProductForm(false); setNotice("Producto y variante guardados."); await load(); }
