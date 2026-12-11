@@ -209,7 +209,7 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
       <section className="ft-home-grid" aria-label="Resumen y análisis del negocio">
         {!capitalMovements.length && !businessMovements.length && !stockMovements.length && !variants.length && <div className="ft-business-empty-banner">
           <div><strong>Tu negocio todavía no tiene movimientos.</strong><span>Registrá el primero para empezar a ver su salud y evolución.</span></div>
-          <a href="/movimientos">Registrar primer movimiento</a>
+          <a href="/organizador">Abrir operaciones</a>
         </div>}
         <article className="ft-home-card ft-home-pulse ft-business-health">
           <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">ESTADO GENERAL · NEGOCIO</span><h2>Salud del negocio</h2></div><span className={`ft-business-health-status ${healthClass}`}>{healthStatus}</span></div>
