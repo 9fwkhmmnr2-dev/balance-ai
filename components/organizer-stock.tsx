@@ -61,9 +61,8 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
 
   const createProduct = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setSaving(true); setError(""); setNotice("");
-    const quantity = Math.max(0, Math.floor(Number(productForm.quantity)));
     const cost = Number(productForm.cost); const price = Number(productForm.price);
-    if (!productForm.name.trim() || !Number.isFinite(quantity) || !Number.isFinite(cost) || cost < 0 || !Number.isFinite(price) || price < 0) { setError("Revisá el nombre, las cantidades y los importes."); setSaving(false); return; }
+    if (!productForm.name.trim() || !Number.isFinite(cost) || cost < 0 || !Number.isFinite(price) || price < 0) { setError("Revisá el nombre y los importes."); setSaving(false); return; }
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); setSaving(false); return; }
     let productId = productForm.productId;
@@ -75,7 +74,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
     const { error: variantError } = await supabase.from("finance_organizer_stock_variants").insert({
       product_id: productId, user_id: auth.user.id, workspace_id: workspaceId,
       model: productForm.model.trim() || null, color: productForm.color.trim() || null, size: productForm.size.trim() || null, sku: productForm.sku.trim() || null,
-      quantity, average_cost: cost, sale_price: price,
+      quantity: 0, average_cost: cost, sale_price: price,
     });
     if (variantError) setError("El producto se guardó, pero no pudimos agregar la variante. " + variantError.message);
     else { setProductForm({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", productId: "" }); setShowProductForm(false); setNotice("Producto y variante guardados."); await load(); }
@@ -89,7 +88,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
     const quantity = Math.floor(Number(form.quantity));
     const amount = Number(form.total); const paid = Number(form.paid || 0);
     const unitCost = kind === "purchase" ? Number(purchaseForm.cost) : Number(variant?.average_cost ?? 0);
-    if (!variant || !Number.isFinite(quantity) || quantity < 1 || !Number.isFinite(amount) || amount < 0 || !Number.isFinite(paid) || paid < 0 || paid > amount || (kind === "purchase" && (!Number.isFinite(unitCost) || unitCost < 0))) {
+    if (!variant || !Number.isFinite(quantity) || quantity < 1 || !Number.isFinite(amount) || amount <= 0 || !Number.isFinite(paid) || paid < 0 || paid > amount || (kind === "purchase" && (!Number.isFinite(unitCost) || unitCost < 0))) {
       setError("Revisá la variante, la cantidad y los importes."); setSaving(false); return;
     }
     if (kind === "sale" && quantity > Number(variant.quantity)) { setError("No hay unidades suficientes para esa venta."); setSaving(false); return; }
@@ -173,7 +172,6 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
         <label>Color<input value={productForm.color} onChange={e => setProductForm(v => ({...v,color:e.target.value}))} /></label>
         <label>Talle<input value={productForm.size} onChange={e => setProductForm(v => ({...v,size:e.target.value}))} /></label>
         <label>SKU (opcional)<input value={productForm.sku} onChange={e => setProductForm(v => ({...v,sku:e.target.value}))} /></label>
-        <label>Unidades iniciales<input required type="number" min="0" step="1" value={productForm.quantity} onChange={e => setProductForm(v => ({...v,quantity:e.target.value}))} /></label>
         <label>Costo unitario<input required type="number" min="0" step="0.01" value={productForm.cost} onChange={e => setProductForm(v => ({...v,cost:e.target.value}))} /></label>
         <label>Precio de venta<input required type="number" min="0" step="0.01" value={productForm.price} onChange={e => setProductForm(v => ({...v,price:e.target.value}))} /></label>
       </div>
