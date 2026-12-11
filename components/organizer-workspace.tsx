@@ -11,8 +11,9 @@ import OrganizerWork from "@/components/organizer-work";
 import OrganizerOverview from "@/components/organizer-overview";
 import OrganizerBusinessOperations from "@/components/organizer-business-operations";
 import OrganizerBusinessAccounts from "@/components/organizer-business-accounts";
+import OrganizerStock from "@/components/organizer-stock";
 
-type WidgetId = "notes" | "tasks" | "calendar" | "budgets" | "work" | "operations" | "accounts" | "recurrences" | "overview";
+type WidgetId = "notes" | "tasks" | "calendar" | "budgets" | "work" | "operations" | "accounts" | "recurrences" | "overview" | "stock";
 type OrganizerFilter = "all" | "finance" | "activity" | "productivity" | "favorites";
 type ProfileContext = {
   income_sources: string[] | null;
@@ -33,13 +34,14 @@ const widgetDefinitions: Array<{ id: WidgetId; title: string; description: strin
   { id: "accounts", title: "Cuentas por cobrar y pagar", description: "Facturas, vencimientos y pagos parciales.", detail: "Controlá lo que te deben y tus compromisos con proveedores." },
   { id: "recurrences", title: "Reglas y recurrencias", description: "Ingresos y gastos que se repiten.", detail: "Prepará plantillas y reglas para evitar cargas repetidas." },
   { id: "overview", title: "Resumen y proyecciones", description: "Una visión consolidada de tu organización.", detail: "Reuní compromisos, presupuestos y actividad en un solo panorama." },
+  { id: "stock", title: "Stock", description: "Productos, variantes y existencias.", detail: "Administrá productos, compras, ventas y disponibilidad de mercadería." },
 ];
 const workspaceDefaults: Record<"personal" | "freelancer" | "enterprise", WidgetId[]> = {
   personal: ["budgets", "calendar", "recurrences", "tasks", "notes"],
   freelancer: ["work", "calendar", "budgets", "tasks", "notes", "overview"],
-  enterprise: ["work", "overview", "recurrences", "budgets", "calendar", "tasks", "notes"],
+  enterprise: ["work", "stock", "overview", "recurrences", "budgets", "calendar", "tasks", "notes"],
 };
-const defaultOrder: WidgetId[] = ["notes", "tasks", "calendar", "budgets", "work", "operations", "accounts", "recurrences", "overview"];
+const defaultOrder: WidgetId[] = ["notes", "tasks", "calendar", "budgets", "work", "operations", "accounts", "recurrences", "overview", "stock"];
 function workspaceKind(workspace: OrganizerWorkspaceRecord | null): "personal" | "freelancer" | "enterprise" {
   if (!workspace || workspace.workspace_type === "personal") return "personal";
   return workspace.business_profile === "freelancer" ? "freelancer" : "enterprise";
@@ -80,7 +82,8 @@ const widgetIconPaths: Record<WidgetId, string[]> = {
  operations:["M4 7h16v14H4z","M8 7V4h8v3","M4 12h16","M10 12v2h4v-2"],
  accounts:["M4 4h16v16H4z","M8 9h8M8 13h8M8 17h5"],
  recurrences:["M20 7v5h-5","M4 17v-5h5","M5.6 9A7 7 0 0 1 18 6l2 2","M18.4 15A7 7 0 0 1 6 18l-2-2"],
- overview:["M4 19V5M4 19h17","M8 15v-4M13 15V7M18 15V3"]
+ overview:["M4 19V5M4 19h17","M8 15v-4M13 15V7M18 15V3"],
+ stock:["M4 7h16v13H4z","M4 7l2-4h12l2 4","M9 11v5M15 11v5"]
 };
 
 function validWidgetIds(values: unknown): WidgetId[] {
@@ -189,8 +192,9 @@ export default function OrganizerWorkspace() {
       count(supabase.from("finance_organizer_projects").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("status","active")),
       count(supabase.from("finance_organizer_recurring_rules").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("is_active",true)),
       count(supabase.from("finance_organizer_suppliers").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("status","active")),
-      count(supabase.from("finance_organizer_business_accounts").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("status","open"))
-    ]).then(([tasks,calendar,budgets,clients,projects,recurrences,suppliers,accounts]) => {
+      count(supabase.from("finance_organizer_business_accounts").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("status","open")),
+      count(supabase.from("finance_organizer_stock_products").select("id",{count:"exact",head:true}).eq("workspace_id",activeWorkspaceId).eq("status","active"))
+    ]).then(([tasks,calendar,budgets,clients,projects,recurrences,suppliers,accounts,stock]) => {
       if(cancelled)return;
       setPreviews({
         notes:"Notas del espacio activo",
@@ -201,7 +205,8 @@ export default function OrganizerWorkspace() {
         operations:suppliers===null?"Proveedores":suppliers+" proveedores activos",
         accounts:accounts===null?"Cuentas empresariales":accounts+" cuentas abiertas",
         recurrences:recurrences===null?"Reglas recurrentes":recurrences+" reglas activas",
-        overview:"Datos del espacio activo"
+        overview:"Datos del espacio activo",
+        stock:stock===null?"Inventario del espacio":stock+" productos"
       });
     });
     return () => {cancelled=true;};
@@ -338,7 +343,7 @@ export default function OrganizerWorkspace() {
             <button type="button" className={"organizer-widget-favorite" + (favorites.includes(id)?" active":"")} onClick={() => setFavorites(current => current.includes(id)?current.filter(value=>value!==id):[...current,id])} aria-label={favorites.includes(id)?"Quitar de favoritos":"Agregar a favoritos"} aria-pressed={favorites.includes(id)}>★</button>
             {expanded && <section className="organizer-section-detail">
               <div className="organizer-section-detail-heading"><div><p>{item.detail}</p></div><button type="button" className="organizer-text-button organizer-back-to-panel" onClick={() => { setActiveSection(null); document.getElementById("organizer-dashboard")?.scrollIntoView({behavior:"smooth",block:"start"}); }}>← Volver a Organizador</button></div>
-              {id === "notes" ? <OrganizerNotes workspaceId={activeWorkspaceId} /> : id === "tasks" ? <OrganizerTasks workspaceId={activeWorkspaceId} /> : id === "calendar" ? <OrganizerCalendar workspaceId={activeWorkspaceId} /> : id === "budgets" ? <OrganizerBudgets workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "work" ? <><OrganizerWork workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} />{activeKind === "enterprise" && <OrganizerBusinessOperations workspaceId={activeWorkspaceId} businessProfile={activeWorkspace?.business_profile ?? null} />}</> : id === "operations" ? <OrganizerBusinessOperations workspaceId={activeWorkspaceId} businessProfile={activeWorkspace?.business_profile ?? null} /> : id === "accounts" ? <OrganizerBusinessAccounts workspaceId={activeWorkspaceId} /> : id === "recurrences" ? <OrganizerRecurrences workspaceId={activeWorkspaceId} /> : <OrganizerOverview workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} />}
+              {id === "notes" ? <OrganizerNotes workspaceId={activeWorkspaceId} /> : id === "tasks" ? <OrganizerTasks workspaceId={activeWorkspaceId} /> : id === "calendar" ? <OrganizerCalendar workspaceId={activeWorkspaceId} /> : id === "budgets" ? <OrganizerBudgets workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} /> : id === "work" ? <><OrganizerWork workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} />{activeKind === "enterprise" && <OrganizerBusinessOperations workspaceId={activeWorkspaceId} businessProfile={activeWorkspace?.business_profile ?? null} />}</> : id === "operations" ? <OrganizerBusinessOperations workspaceId={activeWorkspaceId} businessProfile={activeWorkspace?.business_profile ?? null} /> : id === "accounts" ? <OrganizerBusinessAccounts workspaceId={activeWorkspaceId} />  : id === "recurrences" ? <OrganizerRecurrences workspaceId={activeWorkspaceId} /> : id === "stock" ? <OrganizerStock workspaceId={activeWorkspaceId} currency={profile?.default_currency ?? profile?.currency ?? "ARS"} /> : <OrganizerOverview workspaceId={activeWorkspaceId} workspaceType={activeWorkspace?.workspace_type ?? "personal"} />}
             </section>}
           </div>;
         })}
