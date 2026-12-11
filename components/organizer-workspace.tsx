@@ -97,7 +97,8 @@ export default function OrganizerWorkspace() {
   const [activeSection, setActiveSection] = useState<WidgetId | null>(null);
   const [editing, setEditing] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);\n  const [deletingWorkspace, setDeletingWorkspace] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [deletingWorkspace, setDeletingWorkspace] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [workspaces, setWorkspaces] = useState<OrganizerWorkspaceRecord[]>([]);
