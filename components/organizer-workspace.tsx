@@ -36,40 +36,32 @@ const widgetDefinitions: Array<{ id: WidgetId; title: string; description: strin
   { id: "overview", title: "Resumen y proyecciones", description: "Una visión consolidada de tu organización.", detail: "Reuní compromisos, presupuestos y actividad en un solo panorama." },
   { id: "stock", title: "Stock", description: "Productos, variantes y existencias.", detail: "Administrá productos, compras, ventas y disponibilidad de mercadería." },
 ];
-const workspaceDefaults: Record<"personal" | "freelancer" | "enterprise", WidgetId[]> = {
+const workspaceDefaults: Record<"personal" | "enterprise", WidgetId[]> = {
   personal: ["budgets", "calendar", "recurrences", "tasks", "notes"],
-  freelancer: ["work", "calendar", "budgets", "tasks", "notes", "overview"],
-  enterprise: ["work", "stock", "overview", "recurrences", "budgets", "calendar", "tasks", "notes"],
+  enterprise: ["work", "stock", "overview", "operations", "accounts", "recurrences", "budgets", "calendar", "tasks", "notes"],
 };
 const defaultOrder: WidgetId[] = ["notes", "tasks", "calendar", "budgets", "work", "operations", "accounts", "recurrences", "overview", "stock"];
-function workspaceKind(workspace: OrganizerWorkspaceRecord | null): "personal" | "freelancer" | "enterprise" {
-  if (!workspace || workspace.workspace_type === "personal") return "personal";
-  return workspace.business_profile === "freelancer" ? "freelancer" : "enterprise";
+function workspaceKind(workspace: OrganizerWorkspaceRecord | null): "personal" | "enterprise" {
+  return !workspace || workspace.workspace_type === "personal" ? "personal" : "enterprise";
 }
 function workspaceToolOrder(workspace: OrganizerWorkspaceRecord | null, profile: ProfileContext | null): WidgetId[] {
   const kind = workspaceKind(workspace);
   return kind === "personal" ? workspaceDefaults.personal : workspaceDefaults[kind];
 }
-function widgetCopy(id: WidgetId, kind: "personal" | "freelancer" | "enterprise") {
+function widgetCopy(id: WidgetId, kind: "personal" | "enterprise") {
   if (id === "calendar") return kind === "personal"
     ? { title: "Calendario financiero", description: "Vencimientos y pagos personales.", detail: "Consultá vencimientos personales, pagos programados y recordatorios." }
-    : kind === "freelancer"
-      ? { title: "Calendario financiero", description: "Cobros, entregas y vencimientos.", detail: "Organizá fechas de cobro, entregas a clientes y vencimientos impositivos o de servicios." }
-      : { title: "Calendario financiero", description: "Pagos, cobros clave y vencimientos.", detail: "Centralizá compromisos de pago, cobros importantes y vencimientos críticos." };
+    : { title: "Calendario financiero", description: "Pagos, cobros y vencimientos del negocio.", detail: "Centralizá compromisos de pago, cobros importantes y vencimientos del negocio o proyecto." };
   if (id === "budgets") return kind === "personal"
     ? { title: "Presupuestos", description: "Límites mensuales por categoría.", detail: "Definí límites para comida, transporte, ocio y otras categorías, con alertas de consumo." }
-    : kind === "freelancer"
-      ? { title: "Presupuestos", description: "Gastos operativos y reinversión.", detail: "Controlá topes de gastos operativos o reinversión por mes y proyecto." }
-      : { title: "Presupuestos", description: "Control por área y línea de negocio.", detail: "Controlá presupuestos por área, categoría o línea de negocio." };
-  if (id === "work") return kind === "freelancer"
-    ? { title: "Actividad laboral", description: "Clientes, proyectos, entregas y cobros.", detail: "Administrá clientes, proyectos activos, entregas y cobros esperados por trabajo." }
-    : { title: "Actividad laboral", description: "Clientes, proyectos y actividad operativa.", detail: "Gestioná clientes, cartera de proyectos, proveedores e ingresos operativos." };
-  if (id === "overview") return { title: "Proyecciones", description: kind === "freelancer" ? "Ingresos de proyectos frente a gastos fijos." : "Flujo de caja y escenarios del negocio.", detail: kind === "freelancer" ? "Estimá ingresos de proyectos en curso y comparalos con tus gastos fijos." : "Consultá el resumen consolidado, el flujo de caja proyectado y distintos escenarios." };
+    : { title: "Presupuestos", description: "Gastos operativos y reinversión.", detail: "Controlá topes de gastos operativos, compras y reinversión." };
+  if (id === "work") return { title: "Actividad y proyectos", description: "Clientes, proyectos y actividad comercial.", detail: "Administrá clientes, proyectos, proveedores e ingresos operativos." };
+  if (id === "overview") return { title: "Proyecciones", description: "Flujo de caja y escenarios del negocio.", detail: "Consultá el resumen consolidado, el flujo de caja proyectado y distintos escenarios." };
   if (id === "recurrences") return kind === "personal"
     ? { title: "Reglas y recurrencias", description: "Gastos e ingresos fijos que se repiten.", detail: "Organizá suscripciones, cuotas, aportes y otros movimientos recurrentes." }
     : { title: "Reglas y recurrencias", description: "Facturación y costos operativos recurrentes.", detail: "Configurá facturación periódica, costos operativos y reglas automáticas." };
-  if (id === "tasks") return { title: "Tareas", description: kind === "personal" ? "Pendientes cotidianos y recordatorios." : kind === "freelancer" ? "Entregables y seguimientos a clientes." : "Pendientes operativos del equipo.", detail: kind === "personal" ? "Organizá pendientes cotidianos y recordatorios con fecha." : kind === "freelancer" ? "Priorizá entregables, seguimientos a clientes y tareas de la semana." : "Gestioná pendientes operativos y prioridades del espacio." };
-  if (id === "notes") return { title: "Notas", description: kind === "personal" ? "Ideas, listas y anotaciones rápidas." : kind === "freelancer" ? "Briefs, acuerdos y apuntes de reuniones." : "Documentación y notas internas.", detail: kind === "personal" ? "Guardá ideas, listas y anotaciones rápidas sin estructura pesada." : kind === "freelancer" ? "Conservá briefs de clientes, alcances, acuerdos y apuntes de reuniones." : "Centralizá documentación interna y notas del espacio." };
+  if (id === "tasks") return { title: "Tareas", description: kind === "personal" ? "Pendientes cotidianos y recordatorios." : "Pendientes, entregas y prioridades del negocio.", detail: kind === "personal" ? "Organizá pendientes cotidianos y recordatorios con fecha." : "Gestioná pendientes operativos, entregas y prioridades del espacio." };
+  if (id === "notes") return { title: "Notas", description: kind === "personal" ? "Ideas, listas y anotaciones rápidas." : "Ideas, acuerdos y documentación del negocio.", detail: kind === "personal" ? "Guardá ideas, listas y anotaciones rápidas sin estructura pesada." : "Centralizá acuerdos, información comercial y documentación del espacio." };
   return widgetDefinitions.find(item => item.id === id)!;
 }
 const widgetCategories: Record<WidgetId, OrganizerFilter[]> = { notes:["productivity"], tasks:["activity","productivity"], calendar:["finance","activity"], budgets:["finance"], work:["activity"], operations:["finance","activity"], accounts:["finance"], recurrences:["finance"], overview:["finance"], stock:["activity","finance"] };
@@ -107,7 +99,7 @@ export default function OrganizerWorkspace() {
   const [workspaces, setWorkspaces] = useState<OrganizerWorkspaceRecord[]>([]);
   const [activeWorkspaceId, setActiveWorkspaceId] = useState("");
   const [showWorkspaceForm, setShowWorkspaceForm] = useState(false);
-  const [workspaceForm, setWorkspaceForm] = useState({ name: "", business_profile: "freelancer" as "freelancer" | "venture" | "company", description: "" });
+  const [workspaceForm, setWorkspaceForm] = useState({ name: "", description: "" });
   const [isPlus, setIsPlus] = useState(false);
   const [previews, setPreviews] = useState<Partial<Record<WidgetId, string>>>({});
   const [filter, setFilter] = useState<OrganizerFilter>("all");
@@ -271,7 +263,7 @@ export default function OrganizerWorkspace() {
     event.preventDefault(); setSaving(true); setError(""); setNotice("");
     const { data: userData, error: userError } = await supabase.auth.getUser();
     if (userError || !userData.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); setSaving(false); return; }
-    const { data, error: insertError } = await supabase.from("finance_organizer_workspaces").insert({ user_id: userData.user.id, name: workspaceForm.name.trim(), workspace_type: "business", business_profile: workspaceForm.business_profile, description: workspaceForm.description.trim() || null }).select("id,name,workspace_type,business_profile,description,is_default").single();
+    const { data, error: insertError } = await supabase.from("finance_organizer_workspaces").insert({ user_id: userData.user.id, name: workspaceForm.name.trim(), workspace_type: "business", business_profile: "venture", description: workspaceForm.description.trim() || null }).select("id,name,workspace_type,business_profile,description,is_default").single();
     if (insertError) {
       const limitReached = insertError.message.includes("ORGANIZER_FREE_LIMIT: business_workspaces");
       setError(limitReached ? "El plan Free permite un espacio empresarial. FINANCE PLUS habilita espacios empresariales adicionales." : "No pudimos crear el espacio. " + insertError.message);
@@ -279,10 +271,10 @@ export default function OrganizerWorkspace() {
       const created = data as OrganizerWorkspaceRecord;
       setWorkspaces(current => [...current, created]); setActiveWorkspaceId(created.id); setShowWorkspaceForm(false);
       setOrder(workspaceToolOrder(created, profile)); setHidden([]); setCustomized(false); setFilter("all");
-      setWorkspaceForm({ name: "", business_profile: "freelancer", description: "" });
+      setWorkspaceForm({ name: "", description: "" });
       const { error: preferenceError } = await supabase.from("finance_organizer_preferences").upsert({ user_id: userData.user.id, active_workspace_id: created.id, updated_at: new Date().toISOString() }, { onConflict: "user_id" });
       if (preferenceError) setError("El espacio se creó, pero no pudimos guardar la selección. " + preferenceError.message);
-      else setNotice("Espacio empresarial creado. Ya podés organizar esta actividad por separado.");
+      else setNotice("Espacio de negocio o proyecto creado. Ya podés organizar esta actividad por separado.");
     }
     setSaving(false);
   };
@@ -293,20 +285,17 @@ export default function OrganizerWorkspace() {
       <div className="organizer-workspace-switcher-controls">
         <label className="organizer-workspace-select-label"><span>Espacio</span>
           <select value={activeWorkspaceId} onChange={event => void selectWorkspace(event.target.value)} aria-label="Cambiar espacio activo">
-            {workspaces.map(item => <option key={item.id} value={item.id}>{item.workspace_type === "personal" ? "Personal" : item.name + " · " + (item.business_profile === "freelancer" ? "Freelancer" : item.business_profile === "venture" ? "Emprendimiento" : "Empresa")}</option>)}
+            {workspaces.map(item => <option key={item.id} value={item.id}>{item.workspace_type === "personal" ? "Personal" : item.name + " · Negocio / Proyecto"}</option>)}
           </select>
         </label>
         <button type="button" className="organizer-secondary-button organizer-new-space-button" disabled={!canCreateBusinessWorkspace} onClick={() => setShowWorkspaceForm(value => !value)}>{showWorkspaceForm ? "Cerrar" : "+ Nuevo espacio"}</button>
       </div>
       <div className="organizer-workspace-meta"><span className="organizer-plan-label">{isPlus ? "FINANCE PLUS" : "FINANCE FREE"}</span></div>
-      {activeWorkspace?.workspace_type === "business" && <p className="organizer-workspace-context">Estás trabajando en <strong>{activeWorkspace.name}</strong>. Este panel está configurado para {activeKind === "freelancer" ? "trabajo independiente" : "gestión empresarial"}.</p>}
+      {activeWorkspace?.workspace_type === "business" && <p className="organizer-workspace-context">Estás trabajando en <strong>{activeWorkspace.name}</strong>. Este panel reúne la actividad económica, los proyectos y el stock de este espacio.</p>}
       {workspaces.length > 1 && <button type="button" className="organizer-delete-space-button" onClick={() => void deleteWorkspace()} disabled={deletingWorkspace}>{deletingWorkspace ? "Eliminando…" : "Eliminar este espacio"}</button>}
       {showWorkspaceForm && <form className="organizer-workspace-form" onSubmit={createBusinessWorkspace}>
-        <label>Nombre del espacio<input required maxLength={100} value={workspaceForm.name} onChange={event => setWorkspaceForm(current => ({ ...current, name: event.target.value }))} placeholder="Ej. Estudio creativo, Mi emprendimiento" /></label>
-        <div className="organizer-form-grid">
-          <label>Tipo de actividad<select value={workspaceForm.business_profile} onChange={event => setWorkspaceForm(current => ({ ...current, business_profile: event.target.value as "freelancer" | "venture" | "company" }))}><option value="freelancer">Freelancer / autónomo</option><option value="venture">Emprendimiento</option><option value="company">Empresa</option></select></label>
-          <label>Descripción (opcional)<input maxLength={240} value={workspaceForm.description} onChange={event => setWorkspaceForm(current => ({ ...current, description: event.target.value }))} placeholder="Actividad o rubro" /></label>
-        </div>
+        <label>Nombre del espacio<input required maxLength={100} value={workspaceForm.name} onChange={event => setWorkspaceForm(current => ({ ...current, name: event.target.value }))} placeholder="Ej. Mi negocio, Estudio creativo, Proyecto" /></label>
+        <label>Descripción (opcional)<input maxLength={240} value={workspaceForm.description} onChange={event => setWorkspaceForm(current => ({ ...current, description: event.target.value }))} placeholder="Actividad, rubro o proyecto" /></label>
         <div className="organizer-editor-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowWorkspaceForm(false)}>Cancelar</button><button type="submit" className="organizer-primary-button" disabled={saving}>{saving ? "Creando…" : "Crear espacio"}</button></div>
       </form>}
     </section>
