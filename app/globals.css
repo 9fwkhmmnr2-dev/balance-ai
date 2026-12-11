@@ -3516,3 +3516,8 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
 .organizer-stock-product>span>small{overflow-wrap:anywhere;line-height:1.4}
 .organizer-stock-product>button{flex:0 0 auto}
 @media(max-width:600px){.organizer-stock-product{flex-direction:column;align-items:stretch!important}.organizer-stock-product>button{align-self:flex-start}.organizer-stock-tabs button{font-size:10px;padding:6px 4px}}
+
+.organizer-stock-row-actions{display:flex;flex-direction:column;align-items:flex-end;gap:5px;flex:0 0 auto}
+.organizer-stock-row-actions>strong{white-space:nowrap}
+.organizer-stock-row-actions .organizer-text-button{font-size:11px;white-space:nowrap}
+@media(max-width:600px){.organizer-stock-row-actions{align-items:flex-start}.organizer-stock-row-actions>strong{font-size:12px}}
