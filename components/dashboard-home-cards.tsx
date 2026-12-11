@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import MobileMenu from "./mobile-menu";
 import HomeQuickAccess from "./home-quick-access";
+import type { ReactNode } from "react";
 
 type Movement = {
   id: string;
@@ -83,7 +84,7 @@ function Sparkline({ values }: { values: number[] }) {
   return <svg className="ft-home-sparkline" viewBox="0 0 200 34" role="img" aria-label="Tendencia diaria del balance neto"><polyline points={points} fill="none" stroke="#C8A96B" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
-export default function DashboardHomeCards({ currency, movements, accounts }: { currency: string; movements: Movement[]; accounts: Account[] }) {
+export default function DashboardHomeCards({ currency, movements, accounts, workspaceSelector }: { currency: string; movements: Movement[]; accounts: Account[]; workspaceSelector?: ReactNode }) {
   const [fxQuotes, setFxQuotes] = useState<Quote[]>([]);
   const [goal, setGoal] = useState<Goal | null>(null);
   const [goalSaved, setGoalSaved] = useState(0);
@@ -373,6 +374,7 @@ export default function DashboardHomeCards({ currency, movements, accounts }: { 
         <div className="ft-home-brand">FINANCE<span>.</span>TRACK<p>Entendé qué está pasando con tu dinero.</p></div>
       </header>
 
+      {workspaceSelector}
       <HomeQuickAccess />
 
       <section className="ft-home-grid" aria-label="Resumen financiero">
