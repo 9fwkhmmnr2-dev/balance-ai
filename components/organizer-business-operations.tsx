@@ -123,7 +123,7 @@ export default function OrganizerBusinessOperations({ workspaceId, businessProfi
   const clientNames = new Map(clients.map(item => [item.id, item.name]));
   const supplierNames = new Map(suppliers.map(item => [item.id, item.name]));
   const projectNames = new Map(projects.map(item => [item.id, item.title]));
-  const businessLabel = businessProfile === "freelancer" ? "Actividad profesional" : businessProfile === "venture" ? "Operaciones del emprendimiento" : "Operaciones de la empresa";
+  const businessLabel = "Operaciones del negocio";
 
   if (loading) return <div className="organizer-state">Cargando operaciones empresariales…</div>;
   return <div className="organizer-business-operations">
