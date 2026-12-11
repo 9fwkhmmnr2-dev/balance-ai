@@ -116,9 +116,9 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
     {error && <p className="organizer-message organizer-error" role="alert">{error}</p>}
     {notice && <p className="organizer-message organizer-success" role="status">{notice}</p>}
     {showProductForm && <form className="organizer-calendar-form" onSubmit={createProduct}>
-      <div className="organizer-calendar-form-heading"><strong>Agregar producto y variante</strong><span>Podés sumar más talles o colores al mismo producto después.</span></div>
+      <div className="organizer-calendar-form-heading"><strong>{productForm.productId ? "Agregar variante" : "Agregar producto y variante"}</strong><span>Un producto puede tener distintos modelos, colores y talles.</span></div>
       <div className="organizer-form-grid">
-        <label>Nombre del producto<input required maxLength={140} value={productForm.name} onChange={e => setProductForm(v => ({...v,name:e.target.value}))} placeholder="Ej. Zapatilla urbana" /></label>
+        {!productForm.productId && <label>Nombre del producto<input required maxLength={140} value={productForm.name} onChange={e => setProductForm(v => ({...v,name:e.target.value}))} placeholder="Ej. Zapatilla urbana" /></label>}
         <label>Marca<input value={productForm.brand} onChange={e => setProductForm(v => ({...v,brand:e.target.value}))} /></label>
         <label>Categoría<input value={productForm.category} onChange={e => setProductForm(v => ({...v,category:e.target.value}))} placeholder="Calzado" /></label>
         <label>Modelo<input value={productForm.model} onChange={e => setProductForm(v => ({...v,model:e.target.value}))} /></label>
@@ -166,6 +166,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
       {products.length ? <div className="organizer-work-ledger">{products.map(p => <div className="organizer-stock-product" key={p.id}>
         <span><strong>{p.name}</strong><small>{[p.brand,p.category].filter(Boolean).join(" · ") || "Sin detalles"}</small>
         {variants.filter(v => v.product_id === p.id).map(v => <small key={v.id}>{[v.model,v.color,v.size ? "Talle "+v.size : null].filter(Boolean).join(" · ") || "Variante general"} · {v.quantity} u. · Costo {money(Number(v.average_cost),currency)} · Venta {money(Number(v.sale_price),currency)}</small>)}</span>
+        <button type="button" className="organizer-text-button" onClick={() => { setProductForm({ name: p.name, brand: p.brand ?? "", category: p.category ?? "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", productId: p.id }); setShowProductForm(true); setShowSaleForm(false); setShowPurchaseForm(false); }}>Agregar variante</button>
       </div>)}</div> : <p className="organizer-overview-empty">Todavía no agregaste productos. Empezá cargando el primero.</p>}
     </section>}
     {tab === "movements" && <section className="organizer-overview-panel">
