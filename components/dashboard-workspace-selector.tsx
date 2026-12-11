@@ -22,7 +22,7 @@ export default function DashboardWorkspaceSelector({
           aria-pressed={selectedId === option.id}
           onClick={() => onSelect(option.id)}
         >
-          <span>{option.kind === "personal" ? "Personal" : option.label}</span>
+          <span>{option.kind === "personal" ? "Personal" : "Negocio · " + option.label}</span>
         </button>
       ))}
     </div>
