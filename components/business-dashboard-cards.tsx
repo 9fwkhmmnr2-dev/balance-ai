@@ -81,7 +81,7 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
   const grossMargin = useMemo(() => totalsByCurrency(currentStockMovements.filter(item => item.movement_type === "sale"), item => Number(item.total_amount) - Number(item.quantity) * Number(item.unit_cost)), [currentStockMovements]);
   const currencies = useMemo(() => Array.from(new Set([
     ...capital.keys(), ...operatingIncome.keys(), ...operatingExpenses.keys(), ...sales.keys(), ...purchases.keys(), ...stockValue.keys(),
-  ])).sort(), [capital, operatingIncome, operatingExpenses, sales, purchases, stockValue]);
+  ])).sort((a, b) => a === currency ? -1 : b === currency ? 1 : a.localeCompare(b)), [capital, operatingIncome, operatingExpenses, sales, purchases, stockValue, currency]);
 
   const metricCard = (title: string, subtitle: string, values: Map<string, number>, note?: string) => (
     <article className="ft-home-card">
@@ -105,14 +105,14 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
       <HomeQuickAccess />
       {error && <section className="ft-home-card"><p className="ft-home-card-note">{error}</p><button type="button" className="text-button" onClick={() => { setLoading(true); void load(); }}>Reintentar</button></section>}
       <section className="ft-home-grid" aria-label="Resumen financiero del negocio">
-        {metricCard("Capital aportado", "Aportes registrados por separado de las ventas y los ingresos operativos.")}
-        {metricCard("Ventas del mes", "Ventas registradas en Stock durante el mes actual.")}
-        {metricCard("Compras de mercadería", "Valor total de las compras registradas en Stock este mes.")}
-        {metricCard("Stock valorizado", "Existencias actuales por costo promedio, sin mezclar monedas.")}
-        {metricCard("Ingresos operativos", "Ingresos generales del negocio registrados este mes.")}
-        {metricCard("Gastos operativos", "Gastos generales del negocio registrados este mes.")}
-        {metricCard("Cobros de ventas", "Dinero efectivamente cobrado por ventas este mes.")}
-        {metricCard("Pagos de mercadería", "Dinero efectivamente pagado por compras este mes.")}
+        {metricCard("Capital aportado", "Aportes registrados por separado de las ventas y los ingresos operativos.", capital)}
+        {metricCard("Ventas del mes", "Ventas registradas en Stock durante el mes actual.", sales)}
+        {metricCard("Compras de mercadería", "Valor total de las compras registradas en Stock este mes.", purchases)}
+        {metricCard("Stock valorizado", "Existencias actuales por costo promedio, sin mezclar monedas.", stockValue)}
+        {metricCard("Ingresos operativos", "Ingresos generales del negocio registrados este mes.", operatingIncome)}
+        {metricCard("Gastos operativos", "Gastos generales del negocio registrados este mes.", operatingExpenses)}
+        {metricCard("Cobros de ventas", "Dinero efectivamente cobrado por ventas este mes.", collected)}
+        {metricCard("Pagos de mercadería", "Dinero efectivamente pagado por compras este mes.", paidForStock)}
         <article className="ft-home-card ft-home-pulse">
           <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">ANÁLISIS · COMPARACIONES</span><h2>Capital y evolución del negocio</h2></div><a href="/organizador">Ver Organizador</a></div>
           {currencies.length ? currencies.map(code => {
