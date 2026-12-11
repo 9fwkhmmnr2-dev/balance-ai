@@ -5,7 +5,8 @@ import { supabase } from "@/lib/supabase";
 
 type Product = { id: string; name: string; brand: string | null; category: string | null; status: string };
 type Variant = { id: string; product_id: string; model: string | null; color: string | null; size: string | null; sku: string | null; quantity: number; average_cost: number; sale_price: number };
-type StockMovement = { id: string; product_id: string; variant_id: string; movement_type: "purchase" | "sale" | "return" | "adjustment"; quantity: number; unit_cost: number; unit_price: number; total_amount: number; amount_paid: number; payment_status: string; movement_date: string; notes: string | null };
+type StockMovement = { id: string; product_id: string; variant_id: string; movement_type: "purchase" | "sale" | "return" | "adjustment"; quantity: number; unit_cost: number; unit_price: number; total_amount: number; amount_paid: number; payment_status: string; currency: string; movement_date: string; notes: string | null };
+type Account = { id: string; name: string; currency: string };
 type Tab = "products" | "movements" | "summary";
 const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-"); };
 const money = (value: number, currency: string) => { try { return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 0 }).format(value); } catch { return value.toLocaleString("es-AR") + " " + currency; } };
@@ -14,6 +15,9 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
   const [products, setProducts] = useState<Product[]>([]);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [movements, setMovements] = useState<StockMovement[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [settlementTarget, setSettlementTarget] = useState<StockMovement | null>(null);
+  const [settlementForm, setSettlementForm] = useState({ accountId: "", amount: "", date: today(), notes: "" });
   const [tab, setTab] = useState<Tab>("products");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -23,19 +27,21 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
   const [showSaleForm, setShowSaleForm] = useState(false);
   const [showPurchaseForm, setShowPurchaseForm] = useState(false);
   const [productForm, setProductForm] = useState({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", productId: "" });
-  const [saleForm, setSaleForm] = useState({ variantId: "", quantity: "1", total: "", paid: "", date: today(), notes: "" });
-  const [purchaseForm, setPurchaseForm] = useState({ variantId: "", quantity: "1", cost: "", total: "", paid: "", date: today(), notes: "" });
+  const [saleForm, setSaleForm] = useState({ variantId: "", quantity: "1", total: "", paid: "", accountId: "", date: today(), notes: "" });
+  const [purchaseForm, setPurchaseForm] = useState({ variantId: "", quantity: "1", cost: "", total: "", paid: "", accountId: "", date: today(), notes: "" });
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
-    const [p, v, m] = await Promise.all([
+    const [p, v, m, accountsResult] = await Promise.all([
       supabase.from("finance_organizer_stock_products").select("id,name,brand,category,status").eq("workspace_id", workspaceId).eq("status", "active").order("name"),
       supabase.from("finance_organizer_stock_variants").select("id,product_id,model,color,size,sku,quantity,average_cost,sale_price").eq("workspace_id", workspaceId).order("created_at"),
-      supabase.from("finance_organizer_stock_movements").select("id,product_id,variant_id,movement_type,quantity,unit_cost,unit_price,total_amount,amount_paid,payment_status,movement_date,notes").eq("workspace_id", workspaceId).order("movement_date", { ascending: false }).limit(150),
+      supabase.from("finance_organizer_stock_movements").select("id,product_id,variant_id,movement_type,quantity,unit_cost,unit_price,total_amount,amount_paid,payment_status,currency,movement_date,notes").eq("workspace_id", workspaceId).order("movement_date", { ascending: false }).limit(150),
+      supabase.from("financial_accounts").select("id,name,currency").eq("is_archived", false).order("name"),
     ]);
     const failed = [p,v,m].find(x => x.error);
     if (failed?.error) setError("No pudimos cargar Stock. " + failed.error.message);
-    setProducts((p.data ?? []) as Product[]); setVariants((v.data ?? []) as Variant[]); setMovements((m.data ?? []) as StockMovement[]);
+    if (accountsResult.error) setError("No pudimos cargar las cuentas para vincular los cobros y pagos.");
+    setProducts((p.data ?? []) as Product[]); setVariants((v.data ?? []) as Variant[]); setMovements((m.data ?? []) as StockMovement[]); setAccounts((accountsResult.data ?? []) as Account[]);
     setLoading(false);
   }, [workspaceId]);
   useEffect(() => { void load(); }, [load]);
@@ -89,16 +95,29 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
     if (kind === "sale" && quantity > Number(variant.quantity)) { setError("No hay unidades suficientes para esa venta."); setSaving(false); return; }
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); setSaving(false); return; }
-    const { error: insertError } = await supabase.from("finance_organizer_stock_movements").insert({
+    const accountId = kind === "sale" ? saleForm.accountId : purchaseForm.accountId;
+    const matchingAccount = accounts.find(a => a.id === accountId && a.currency === currency);
+    if (paid > 0 && !matchingAccount) { setError("Elegí una cuenta activa en " + currency + " para vincular el cobro o pago."); setSaving(false); return; }
+    const { data: stockRow, error: insertError } = await supabase.from("finance_organizer_stock_movements").insert({
       user_id: auth.user.id, workspace_id: workspaceId, product_id: variant.product_id, variant_id: variant.id,
       movement_type: kind, quantity, unit_cost: unitCost, unit_price: kind === "sale" ? amount / quantity : Number(variant.sale_price),
-      total_amount: amount, amount_paid: paid, payment_status: paid >= amount ? "paid" : paid > 0 ? "partial" : "pending",
+      total_amount: amount, amount_paid: 0, payment_status: "pending", currency,
       movement_date: form.date, notes: form.notes.trim() || null,
-    });
-    if (insertError) setError("No pudimos registrar el movimiento. " + insertError.message);
+    }).select("id").single();
+    if (insertError || !stockRow) setError("No pudimos registrar el movimiento. " + (insertError?.message ?? ""));
     else {
-      if (kind === "sale") { setSaleForm({ variantId: "", quantity: "1", total: "", paid: "", date: today(), notes: "" }); setShowSaleForm(false); setNotice("Venta registrada. El stock se actualizó y el cobro quedó identificado."); }
-      else { setPurchaseForm({ variantId: "", quantity: "1", cost: "", total: "", paid: "", date: today(), notes: "" }); setShowPurchaseForm(false); setNotice("Compra registrada. El stock y el costo promedio se actualizaron."); }
+      let settlementError: string | null = null;
+      if (paid > 0 && matchingAccount) {
+        const { error } = await supabase.from("finance_organizer_stock_settlements").insert({
+          stock_movement_id: stockRow.id, user_id: auth.user.id, workspace_id: workspaceId,
+          account_id: matchingAccount.id, settlement_type: kind === "sale" ? "income" : "expense",
+          amount: paid, currency, settlement_date: form.date,
+        });
+        if (error) settlementError = error.message;
+      }
+      if (kind === "sale") { setSaleForm({ variantId: "", quantity: "1", total: "", paid: "", accountId: "", date: today(), notes: "" }); setShowSaleForm(false); }
+      else { setPurchaseForm({ variantId: "", quantity: "1", cost: "", total: "", paid: "", accountId: "", date: today(), notes: "" }); setShowPurchaseForm(false); }
+      setNotice(settlementError ? "La operación y el stock se guardaron, pero no se pudo vincular el cobro/pago. Podés registrarlo desde el movimiento pendiente." : paid > 0 ? "Operación registrada y vinculada a Movimientos y a la cuenta elegida." : "Operación registrada. El importe quedó pendiente de cobro/pago.");
       await load();
     }
     setSaving(false);
