@@ -3190,6 +3190,15 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
 /* FINANCE.TRACK · Inicio rediseñado sobre tarjetas nativas */
 .ft-home{width:100%;max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:14px;min-width:0}
 .ft-home-header{display:flex;align-items:center;gap:14px;padding:2px 0 4px}
+
+.ft-home-context-switch{display:flex;align-items:center;gap:5px;width:max-content;max-width:100%;overflow-x:auto;padding:4px;margin:2px 0 3px;border:1px solid rgba(214,184,121,.16);border-radius:13px;background:#11110F;scrollbar-width:none}
+.ft-home-context-switch::-webkit-scrollbar{display:none}
+.ft-home-context-switch button{flex:0 0 auto;min-height:34px;padding:0 16px;border:1px solid transparent;border-radius:9px;background:transparent;color:#A9A398;font-size:11px;font-weight:650;white-space:nowrap;cursor:pointer;transition:background .18s ease,color .18s ease,border-color .18s ease}
+.ft-home-context-switch button.active{background:linear-gradient(135deg,rgba(214,184,121,.18),rgba(214,184,121,.08));border-color:rgba(214,184,121,.3);color:#E6D2A7}
+.ft-home-business-comparison{padding:7px 0;border-top:1px solid rgba(255,255,255,.06)}
+.ft-home-business-comparison:first-of-type{border-top:0}
+@media(max-width:560px){.ft-home-context-switch{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.ft-home-context-switch button{min-width:0;padding:0 8px}.ft-home-business-comparison{padding:5px 0}}
+
 .ft-home-brand{font-size:19px;font-weight:800;letter-spacing:.12em;color:#F0EEE8}
 .ft-home-brand span{color:#D6B879}
 .ft-home-header p{margin:5px 0 0;color:#99958C;font-size:12px}
