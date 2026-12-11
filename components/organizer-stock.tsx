@@ -203,7 +203,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
       </div>
     </div>
     <BusinessStockSale />
-    {error && <p className="organizer-message organizer-error" role="alert">{error}</p>
+    {error && <p className="organizer-message organizer-error" role="alert">{error}</p>}
     {notice && <p className="organizer-message organizer-success" role="status">{notice}</p>}
     {showInvestmentForm && <form className="organizer-calendar-form" onSubmit={registerInvestment}>
       <div className="organizer-calendar-form-heading"><strong>Registrar aporte de capital</strong><span>Dinero que ingresa al negocio como inversión. Se registra por separado de las ventas y las compras de mercadería.</span></div>
