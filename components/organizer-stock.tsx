@@ -123,6 +123,34 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
     setSaving(false);
   };
 
+  const registerSettlement = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!settlementTarget) return;
+    setSaving(true); setError(""); setNotice("");
+    const amount = Number(settlementForm.amount);
+    const remaining = Number(settlementTarget.total_amount) - Number(settlementTarget.amount_paid);
+    const account = accounts.find(a => a.id === settlementForm.accountId && a.currency === settlementTarget.currency);
+    if (!Number.isFinite(amount) || amount <= 0 || amount > remaining || !account) {
+      setError("Revisá el importe pendiente y elegí una cuenta activa en " + settlementTarget.currency + ".");
+      setSaving(false); return;
+    }
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); setSaving(false); return; }
+    const { error: settlementError } = await supabase.from("finance_organizer_stock_settlements").insert({
+      stock_movement_id: settlementTarget.id, user_id: auth.user.id, workspace_id: workspaceId,
+      account_id: account.id, settlement_type: settlementTarget.movement_type === "sale" ? "income" : "expense",
+      amount, currency: settlementTarget.currency, settlement_date: settlementForm.date, notes: settlementForm.notes.trim() || null,
+    });
+    if (settlementError) setError("No pudimos registrar el cobro o pago. " + settlementError.message);
+    else {
+      setSettlementTarget(null); setSettlementForm({ accountId: "", amount: "", date: today(), notes: "" });
+      setNotice("Cobro/pago registrado en Movimientos y actualizado en la cuenta.");
+      window.dispatchEvent(new Event("finance:movement-saved"));
+      await load();
+    }
+    setSaving(false);
+  };
+
   if (loading) return <div className="organizer-state">Cargando Stock…</div>;
   return <div className="organizer-stock">
     <div className="organizer-work-toolbar">
@@ -157,6 +185,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
         <label>Unidades<input required type="number" min="1" step="1" value={saleForm.quantity} onChange={e => setSaleForm(v => ({...v,quantity:e.target.value}))} /></label>
         <label>Total de la venta<input required type="number" min="0" step="0.01" value={saleForm.total} onChange={e => setSaleForm(v => ({...v,total:e.target.value}))} /></label>
         <label>Importe cobrado<input required type="number" min="0" step="0.01" value={saleForm.paid} onChange={e => setSaleForm(v => ({...v,paid:e.target.value}))} /></label>
+        <label>Cuenta donde se cobra<select required={Number(saleForm.paid) > 0} value={saleForm.accountId} onChange={e => setSaleForm(v => ({...v,accountId:e.target.value}))}><option value="">No cobrado todavía</option>{accounts.filter(a => a.currency === currency).map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select></label>
         <label>Fecha<input required type="date" value={saleForm.date} onChange={e => setSaleForm(v => ({...v,date:e.target.value}))} /></label>
       </div>
       <label>Nota (opcional)<input value={saleForm.notes} onChange={e => setSaleForm(v => ({...v,notes:e.target.value}))} /></label>
@@ -170,10 +199,21 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
         <label>Costo unitario<input required type="number" min="0" step="0.01" value={purchaseForm.cost} onChange={e => setPurchaseForm(v => ({...v,cost:e.target.value,total:String(Number(v.quantity)*Number(v.cost||0))}))} /></label>
         <label>Total de compra<input required type="number" min="0" step="0.01" value={purchaseForm.total} onChange={e => setPurchaseForm(v => ({...v,total:e.target.value}))} /></label>
         <label>Importe pagado<input required type="number" min="0" step="0.01" value={purchaseForm.paid} onChange={e => setPurchaseForm(v => ({...v,paid:e.target.value}))} /></label>
+        <label>Cuenta desde donde se paga<select required={Number(purchaseForm.paid) > 0} value={purchaseForm.accountId} onChange={e => setPurchaseForm(v => ({...v,accountId:e.target.value}))}><option value="">Pendiente de pago</option>{accounts.filter(a => a.currency === currency).map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select></label>
         <label>Fecha<input required type="date" value={purchaseForm.date} onChange={e => setPurchaseForm(v => ({...v,date:e.target.value}))} /></label>
       </div>
       <label>Nota (opcional)<input value={purchaseForm.notes} onChange={e => setPurchaseForm(v => ({...v,notes:e.target.value}))} /></label>
       <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowPurchaseForm(false)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving ? "Guardando…" : "Confirmar compra"}</button></div>
+    </form>}
+    {settlementTarget && <form className="organizer-calendar-form" onSubmit={registerSettlement}>
+      <div className="organizer-calendar-form-heading"><strong>{settlementTarget.movement_type === "sale" ? "Registrar cobro pendiente" : "Registrar pago pendiente"}</strong><span>Restante: {money(Number(settlementTarget.total_amount)-Number(settlementTarget.amount_paid),settlementTarget.currency)}</span></div>
+      <div className="organizer-form-grid">
+        <label>Importe<input required type="number" min="0.01" max={Number(settlementTarget.total_amount)-Number(settlementTarget.amount_paid)} step="0.01" value={settlementForm.amount} onChange={e => setSettlementForm(v => ({...v,amount:e.target.value}))} /></label>
+        <label>Cuenta<select required value={settlementForm.accountId} onChange={e => setSettlementForm(v => ({...v,accountId:e.target.value}))}><option value="">Seleccionar cuenta</option>{accounts.filter(a => a.currency === settlementTarget.currency).map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select></label>
+        <label>Fecha<input required type="date" value={settlementForm.date} onChange={e => setSettlementForm(v => ({...v,date:e.target.value}))} /></label>
+      </div>
+      <label>Nota (opcional)<input value={settlementForm.notes} onChange={e => setSettlementForm(v => ({...v,notes:e.target.value}))} /></label>
+      <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={() => setSettlementTarget(null)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving ? "Guardando…" : "Confirmar"}</button></div>
     </form>}
     <div className="organizer-stock-tabs" role="tablist" aria-label="Secciones de Stock">
       <button type="button" role="tab" aria-selected={tab==="products"} className={tab==="products"?"active":""} onClick={() => setTab("products")}>Productos</button>
@@ -190,7 +230,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
     </section>}
     {tab === "movements" && <section className="organizer-overview-panel">
       <div className="organizer-section-heading"><div><h5>Movimientos de stock</h5><p>Entradas, ventas, devoluciones y ajustes registrados.</p></div><button type="button" className="organizer-text-button" onClick={() => { setShowPurchaseForm(true); setShowSaleForm(false); setShowProductForm(false); }}>Registrar entrada</button></div>
-      {movements.length ? <div className="organizer-work-ledger">{movements.map(m => <div key={m.id}><span><strong>{({purchase:"Compra",sale:"Venta",return:"Devolución",adjustment:"Ajuste"} as Record<string,string>)[m.movement_type]}</strong><small>{variantLabels.get(m.variant_id) ?? productNames.get(m.product_id) ?? "Producto"} · {m.quantity} u. · {new Date(m.movement_date+"T12:00:00").toLocaleDateString("es-AR")} · {m.payment_status === "paid" ? "Cobrado/pagado" : m.payment_status === "partial" ? "Parcial" : m.payment_status === "pending" ? "Pendiente" : "Sin cobro"}</small></span><strong>{money(Number(m.total_amount),currency)}</strong></div>)}</div> : <p className="organizer-overview-empty">Todavía no hay movimientos de stock.</p>}
+      {movements.length ? <div className="organizer-work-ledger">{movements.map(m => <div key={m.id}><span><strong>{({purchase:"Compra",sale:"Venta",return:"Devolución",adjustment:"Ajuste"} as Record<string,string>)[m.movement_type]}</strong><small>{variantLabels.get(m.variant_id) ?? productNames.get(m.product_id) ?? "Producto"} · {m.quantity} u. · {new Date(m.movement_date+"T12:00:00").toLocaleDateString("es-AR")} · {m.payment_status === "paid" ? "Cobrado/pagado" : m.payment_status === "partial" ? "Parcial" : m.payment_status === "pending" ? "Pendiente" : "Sin cobro"} · {money(Number(m.amount_paid),m.currency)} de {money(Number(m.total_amount),m.currency)}</small></span><span className="organizer-stock-row-actions"><strong>{money(Number(m.total_amount),m.currency)}</strong>{(m.movement_type === "sale" || m.movement_type === "purchase") && Number(m.amount_paid) < Number(m.total_amount) && <button type="button" className="organizer-text-button" onClick={() => { setSettlementTarget(m); setSettlementForm({ accountId: accounts.find(a => a.currency === m.currency)?.id ?? "", amount: String(Number(m.total_amount)-Number(m.amount_paid)), date: today(), notes: "" }); }}>Registrar {m.movement_type === "sale" ? "cobro" : "pago"}</button>}</span></div>)}</div> : <p className="organizer-overview-empty">Todavía no hay movimientos de stock.</p>}
     </section>}
     {tab === "summary" && <section className="organizer-overview-panel">
       <div className="organizer-section-heading"><div><h5>Resumen del inventario</h5><p>Indicadores calculados con los registros de este espacio.</p></div></div>
