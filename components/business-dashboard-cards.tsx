@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { supabase } from "@/lib/supabase";
 import MobileMenu from "./mobile-menu";
-import HomeQuickAccess from "./home-quick-access";
 
 type Movement = { id: string; type: "income" | "expense"; amount: number; currency: string; movement_date: string; category: string | null; voided_at: string | null };
 type BusinessMovement = { id: string; type: "income" | "expense"; amount: number; currency: string; movement_date: string; category: string | null };
@@ -93,7 +92,12 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedCurrency, setSelectedCurrency] = useState(currency);
-  const month = todayKey().slice(0, 7);
+  const [selectedMonth, setSelectedMonth] = useState(todayKey().slice(0, 7));
+  const month = selectedMonth;
+  const monthOptions = Array.from({ length: 12 }, (_, index) => {
+    const date = new Date(new Date().getFullYear(), new Date().getMonth() - index, 1);
+    return { value: [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0")].join("-"), label: new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric" }).format(date) };
+  });
 
   const load = useCallback(async () => {
     setError("");
@@ -199,11 +203,14 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
       <header className="ft-home-header dashboard-identity-compact">
         <MobileMenu />
         <div className="ft-home-brand">FINANCE<span>.</span>TRACK<p>Panorama financiero · {workspaceName}</p></div>
+        {workspaceSelector}
       </header>
-      {workspaceSelector}
-      <HomeQuickAccess />
       {error && <section className="ft-home-card"><p className="ft-home-card-note">{error}</p><button type="button" className="text-button" onClick={() => { setLoading(true); void load(); }}>Reintentar</button></section>}
       <section className="ft-home-grid" aria-label="Resumen y análisis del negocio">
+        {!capitalMovements.length && !businessMovements.length && !stockMovements.length && !variants.length && <div className="ft-business-empty-banner">
+          <div><strong>Tu negocio todavía no tiene movimientos.</strong><span>Registrá el primero para empezar a ver su salud y evolución.</span></div>
+          <a href="/movimientos">Registrar primer movimiento</a>
+        </div>}
         <article className="ft-home-card ft-home-pulse ft-business-health">
           <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">ESTADO GENERAL · NEGOCIO</span><h2>Salud del negocio</h2></div><span className={`ft-business-health-status ${healthClass}`}>{healthStatus}</span></div>
           <div className="ft-business-health-main">
@@ -221,12 +228,13 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
         {comparisonCard("Ingresos vs. gastos operativos", "Ingresos", operatingIncome, "Gastos", operatingExpenses, "Resultado operativo", code => (operatingIncome.get(code) ?? 0) - (operatingExpenses.get(code) ?? 0), "Movimientos generales del negocio del mes actual. Los aportes de capital no cuentan como ingresos operativos.")}
         {comparisonCard("Ventas vs. compras de mercadería", "Ventas", sales, "Compras", purchases, "Diferencia de ventas y compras", code => (sales.get(code) ?? 0) - (purchases.get(code) ?? 0), "Importes totales de Stock del mes. Esta diferencia no equivale a ganancia: no descuenta todos los costos.")}
 
-        <article className="ft-home-card ft-business-currency-picker">
-          <div><span className="ft-home-eyebrow">MONEDA DE ANÁLISIS</span><strong>{selectedCurrency}</strong></div>
-          <select aria-label="Moneda de análisis" value={selectedCurrency} onChange={event => setSelectedCurrency(event.target.value)}>
-            {Array.from(new Set([currency, ...currencies])).map(code => <option key={code} value={code}>{code}</option>)}
-          </select>
-        </article>
+        <div className="ft-business-analysis-toolbar">
+          <div><span className="ft-home-eyebrow">ANÁLISIS DEL NEGOCIO</span><strong>Gráficos y evolución</strong></div>
+          <div className="ft-business-analysis-filters">
+            <label><span>Mes</span><select aria-label="Mes de análisis" value={selectedMonth} onChange={event => setSelectedMonth(event.target.value)}>{monthOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
+            <label><span>Moneda</span><select aria-label="Moneda de análisis" value={selectedCurrency} onChange={event => setSelectedCurrency(event.target.value)}>{Array.from(new Set([currency, ...currencies])).map(code => <option key={code} value={code}>{code}</option>)}</select></label>
+          </div>
+        </div>
         <ComparisonChart title="Ingresos y gastos" description="Actividad operativa de los últimos seis meses." data={operatingChart} firstLabel="Ingresos" secondLabel="Gastos" currency={selectedCurrency} />
         <ComparisonChart title="Ventas y compras" description="Movimientos de mercadería de los últimos seis meses." data={stockChart} firstLabel="Ventas" secondLabel="Compras" currency={selectedCurrency} />
 
