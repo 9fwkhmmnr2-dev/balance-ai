@@ -48,8 +48,6 @@ function ComparisonChart({ title, description, data, firstLabel, secondLabel, cu
 }) {
   const maximum = Math.max(1, ...data.flatMap(item => [item.first, item.second]));
   const chartWidth = 360;
-  const chartHeight = 116;
-  const top = 8;
   const base = 91;
   const groupWidth = chartWidth / Math.max(1, data.length);
   const barWidth = 13;
