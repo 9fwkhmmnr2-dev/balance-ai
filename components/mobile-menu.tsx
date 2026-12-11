@@ -59,13 +59,6 @@ export default function MobileMenu() {
           })}
         </nav>
       )}
-      <nav className="ft-bottom-tabs" aria-label="Navegación inferior">
-        <a href="/" className={pathname === "/" ? "active" : ""} aria-current={pathname === "/" ? "page" : undefined}><NavigationIcon name="home" /><span>Inicio</span></a>
-        <a href="/movimientos" className={pathname.startsWith("/movimientos") ? "active" : ""} aria-current={pathname.startsWith("/movimientos") ? "page" : undefined}><NavigationIcon name="receipt" /><span>Movimientos</span></a>
-        <button type="button" className="ft-bottom-add" aria-label="Registrar movimiento" onClick={() => window.dispatchEvent(new Event("finance:open-quick-movement"))}>＋</button>
-        <a href="/plan-ahorro" className={pathname.startsWith("/plan-ahorro") ? "active" : ""} aria-current={pathname.startsWith("/plan-ahorro") ? "page" : undefined}><NavigationIcon name="basket" /><span>Mi lista</span></a>
-        <button type="button" className={open ? "active" : ""} onClick={() => setOpen(value => !value)} aria-expanded={open}><NavigationIcon name="settings" /><span>Más</span></button>
-      </nav>
     </div>
   );
 }
