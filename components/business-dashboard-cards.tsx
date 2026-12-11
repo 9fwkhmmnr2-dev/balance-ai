@@ -206,6 +206,7 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
         <div className="ft-home-brand">FINANCE<span>.</span>TRACK<p>Panorama financiero · {workspaceName}</p></div>
         {workspaceSelector}
       </header>
+      <HomeQuickAccess />
       {error && <section className="ft-home-card"><p className="ft-home-card-note">{error}</p><button type="button" className="text-button" onClick={() => { setLoading(true); void load(); }}>Reintentar</button></section>}
       <section className="ft-home-grid" aria-label="Resumen y análisis del negocio">
         {!capitalMovements.length && !businessMovements.length && !stockMovements.length && !variants.length && <div className="ft-business-empty-banner">
