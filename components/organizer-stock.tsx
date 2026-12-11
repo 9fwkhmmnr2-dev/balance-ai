@@ -26,6 +26,8 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
   const [showProductForm, setShowProductForm] = useState(false);
   const [showSaleForm, setShowSaleForm] = useState(false);
   const [showPurchaseForm, setShowPurchaseForm] = useState(false);
+  const [showInvestmentForm, setShowInvestmentForm] = useState(false);
+  const [investmentForm, setInvestmentForm] = useState({ amount: "", currency, accountId: "", date: today(), notes: "" });
   const [productForm, setProductForm] = useState({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", currency, productId: "" });
   const [saleForm, setSaleForm] = useState({ variantId: "", quantity: "1", total: "", paid: "0", accountId: "", date: today(), notes: "" });
   const [purchaseForm, setPurchaseForm] = useState({ variantId: "", quantity: "1", cost: "", total: "", paid: "0", accountId: "", date: today(), notes: "" });
@@ -45,7 +47,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
     setLoading(false);
   }, [workspaceId]);
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { setShowProductForm(false); setShowSaleForm(false); setShowPurchaseForm(false); setTab("products"); }, [workspaceId]);
+  useEffect(() => { setShowProductForm(false); setShowSaleForm(false); setShowPurchaseForm(false); setShowInvestmentForm(false); setTab("products"); }, [workspaceId]);
 
   const productNames = useMemo(() => new Map(products.map(p => [p.id, p.name])), [products]);
   const variantLabels = useMemo(() => new Map(variants.map(v => [v.id, [productNames.get(v.product_id) ?? "Producto", v.model, v.color, v.size ? "Talle " + v.size : null, v.currency].filter(Boolean).join(" · ")])), [variants, productNames]);
@@ -122,6 +124,31 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
     setSaving(false);
   };
 
+  const registerInvestment = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault(); setSaving(true); setError(""); setNotice("");
+    const amount = Number(investmentForm.amount);
+    const account = accounts.find(a => a.id === investmentForm.accountId && a.currency === investmentForm.currency);
+    if (!Number.isFinite(amount) || amount <= 0 || !account) {
+      setError("Ingresá un importe válido y elegí una cuenta en la misma moneda."); setSaving(false); return;
+    }
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); setSaving(false); return; }
+    const { error: insertError } = await supabase.from("movements").insert({
+      user_id: auth.user.id, workspace_id: workspaceId, account_id: account.id,
+      description: "Aporte de capital al negocio", type: "income", amount,
+      currency: investmentForm.currency, category: "Aporte de capital",
+      movement_date: investmentForm.date,
+    });
+    if (insertError) setError("No pudimos registrar el aporte de capital. " + insertError.message);
+    else {
+      setInvestmentForm({ amount: "", currency, accountId: "", date: today(), notes: "" });
+      setShowInvestmentForm(false);
+      setNotice("Aporte de capital registrado en Movimientos y acreditado en la cuenta elegida. No modifica las ventas ni el inventario.");
+      window.dispatchEvent(new Event("finance:movement-saved"));
+    }
+    setSaving(false);
+  };
+
   const registerSettlement = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!settlementTarget) return;
@@ -156,11 +183,22 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
       <div><h4>Stock</h4><p>Productos, existencias y movimientos del espacio.</p></div>
       <div className="organizer-calendar-actions">
         <button type="button" className="organizer-secondary-button" onClick={() => { setProductForm(v => ({ ...v, productId: "" })); setShowProductForm(v => !v); setShowSaleForm(false); }}>Agregar producto</button>
-        <button type="button" className="organizer-primary-button" onClick={() => { setShowSaleForm(v => !v); setShowProductForm(false); setShowPurchaseForm(false); setTab("products"); }}>Registrar venta</button>
+        <button type="button" className="organizer-secondary-button" onClick={() => { setShowInvestmentForm(v => !v); setShowProductForm(false); setShowSaleForm(false); setShowPurchaseForm(false); setInvestmentForm(v => ({...v, currency, accountId: accounts.find(a => a.currency === currency)?.id ?? ""})); }}>Registrar inversión</button>
+        <button type="button" className="organizer-primary-button" onClick={() => { setShowSaleForm(v => !v); setShowProductForm(false); setShowPurchaseForm(false); setShowInvestmentForm(false); setTab("products"); }}>Registrar venta</button>
       </div>
     </div>
     {error && <p className="organizer-message organizer-error" role="alert">{error}</p>}
     {notice && <p className="organizer-message organizer-success" role="status">{notice}</p>}
+    {showInvestmentForm && <form className="organizer-calendar-form" onSubmit={registerInvestment}>
+      <div className="organizer-calendar-form-heading"><strong>Registrar aporte de capital</strong><span>Dinero que ingresa al negocio como inversión. Se registra por separado de las ventas y las compras de mercadería.</span></div>
+      <div className="organizer-form-grid">
+        <label>Importe<input required type="number" min="0.01" step="0.01" value={investmentForm.amount} onChange={e => setInvestmentForm(v => ({...v,amount:e.target.value}))} /></label>
+        <label>Moneda<select value={investmentForm.currency} onChange={e => setInvestmentForm(v => ({...v,currency:e.target.value,accountId:accounts.find(a => a.currency === e.target.value)?.id ?? ""}))}><option value="ARS">ARS</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
+        <label>Cuenta que recibe el aporte<select required value={investmentForm.accountId} onChange={e => setInvestmentForm(v => ({...v,accountId:e.target.value}))}><option value="">Seleccionar cuenta</option>{accounts.filter(a => a.currency === investmentForm.currency).map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select></label>
+        <label>Fecha<input required type="date" value={investmentForm.date} onChange={e => setInvestmentForm(v => ({...v,date:e.target.value}))} /></label>
+      </div>
+      <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowInvestmentForm(false)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving ? "Guardando…" : "Registrar inversión"}</button></div>
+    </form>}
     {showProductForm && <form className="organizer-calendar-form" onSubmit={createProduct}>
       <div className="organizer-calendar-form-heading"><strong>{productForm.productId ? "Agregar variante" : "Agregar producto y variante"}</strong><span>Un producto puede tener distintos modelos, colores y talles.</span></div>
       <div className="organizer-form-grid">
