@@ -9,6 +9,7 @@ type Movement = { id: string; type: "income" | "expense"; amount: number; curren
 type BusinessMovement = { id: string; type: "income" | "expense"; amount: number; currency: string; movement_date: string; category: string | null };
 type StockMovement = { id: string; movement_type: "purchase" | "sale" | "return" | "adjustment"; quantity: number; total_amount: number; amount_paid: number; unit_cost: number; currency: string; movement_date: string };
 type Variant = { quantity: number; average_cost: number; currency: string };
+type MonthlyValue = { key: string; label: string; first: number; second: number };
 
 const todayKey = () => {
   const date = new Date();
@@ -24,6 +25,62 @@ const totalsByCurrency = (rows: Array<{ currency: string }>, value: (row: any) =
   return totals;
 };
 const lines = (values: Map<string, number>) => Array.from(values.entries()).filter(([, amount]) => amount !== 0).sort(([a], [b]) => a.localeCompare(b));
+const monthRange = () => {
+  const now = new Date();
+  return Array.from({ length: 6 }, (_, index) => {
+    const date = new Date(now.getFullYear(), now.getMonth() - 5 + index, 1);
+    const key = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0")].join("-");
+    return { key, label: new Intl.DateTimeFormat("es-AR", { month: "short" }).format(date).replace(".", "") };
+  });
+};
+const buildMonthly = <T extends { movement_date: string; currency: string }>(
+  rows: T[], currency: string, first: (row: T) => number, second: (row: T) => number,
+): MonthlyValue[] => {
+  const months = monthRange();
+  return months.map(month => {
+    const matches = rows.filter(row => row.currency === currency && row.movement_date.slice(0, 7) === month.key);
+    return { ...month, first: matches.reduce((sum, row) => sum + first(row), 0), second: matches.reduce((sum, row) => sum + second(row), 0) };
+  });
+};
+
+function ComparisonChart({ title, description, data, firstLabel, secondLabel, currency }: {
+  title: string; description: string; data: MonthlyValue[]; firstLabel: string; secondLabel: string; currency: string;
+}) {
+  const maximum = Math.max(1, ...data.flatMap(item => [item.first, item.second]));
+  const chartWidth = 360;
+  const chartHeight = 116;
+  const top = 8;
+  const base = 91;
+  const groupWidth = chartWidth / Math.max(1, data.length);
+  const barWidth = 13;
+  const heightFor = (value: number) => Math.max(value > 0 ? 2 : 0, value / maximum * 74);
+  return (
+    <article className="ft-home-card ft-business-chart-card">
+      <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">EVOLUCIÓN · {currency}</span><h2>{title}</h2></div></div>
+      <p className="ft-home-card-note">{description}</p>
+      <div className="ft-business-chart-legend">
+        <span><i className="income" />{firstLabel}</span><span><i className="expense" />{secondLabel}</span>
+      </div>
+      <svg className="ft-business-chart" viewBox={`0 0 ${chartWidth} 116`} role="img" aria-label={title + ", últimos seis meses"}>
+        <line x1="0" y1={base} x2={chartWidth} y2={base} stroke="rgba(255,255,255,.12)" strokeWidth="1" />
+        {data.map((item, index) => {
+          const center = groupWidth * index + groupWidth / 2;
+          const firstHeight = heightFor(item.first);
+          const secondHeight = heightFor(item.second);
+          return (
+            <g key={item.key}>
+              <rect x={center - barWidth - 2} y={base - firstHeight} width={barWidth} height={firstHeight} rx="3" fill="#9EBCA5" opacity=".95" />
+              <rect x={center + 2} y={base - secondHeight} width={barWidth} height={secondHeight} rx="3" fill="#D58C83" opacity=".95" />
+              <text x={center} y="108" textAnchor="middle" fill="#938D82" fontSize="9">{item.label}</text>
+            </g>
+          );
+        })}
+      </svg>
+      {!data.some(item => item.first || item.second) && <p className="ft-home-chart-empty">Todavía no hay movimientos en este período.</p>}
+      <p className="ft-home-footnote">Importes registrados por mes. No se convierten ni se mezclan monedas.</p>
+    </article>
+  );
+}
 
 export default function BusinessDashboardCards({ workspaceId, workspaceName, currency, workspaceSelector }: {
   workspaceId: string;
@@ -37,6 +94,7 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
   const [variants, setVariants] = useState<Variant[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [selectedCurrency, setSelectedCurrency] = useState(currency);
   const month = todayKey().slice(0, 7);
 
   const load = useCallback(async () => {
@@ -84,14 +142,55 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
   const currencies = useMemo(() => Array.from(new Set([
     ...capital.keys(), ...operatingIncome.keys(), ...operatingExpenses.keys(), ...sales.keys(), ...purchases.keys(), ...stockValue.keys(),
   ])).sort((a, b) => a === currency ? -1 : b === currency ? 1 : a.localeCompare(b)), [capital, operatingIncome, operatingExpenses, sales, purchases, stockValue, currency]);
+  useEffect(() => {
+    if (currencies.length && !currencies.includes(selectedCurrency)) setSelectedCurrency(currencies[0]);
+    else if (!currencies.length && selectedCurrency !== currency) setSelectedCurrency(currency);
+  }, [currencies, selectedCurrency, currency]);
 
-  const metricCard = (title: string, subtitle: string, values: Map<string, number>, note?: string) => (
+  const operatingResult = (operatingIncome.get(selectedCurrency) ?? 0) - (operatingExpenses.get(selectedCurrency) ?? 0);
+  const stockMargin = grossMargin.get(selectedCurrency) ?? 0;
+  const invested = capital.get(selectedCurrency) ?? 0;
+  const inventory = stockValue.get(selectedCurrency) ?? 0;
+  const hasOperatingData = currentBusinessMovements.some(item => item.currency === selectedCurrency);
+  const hasStockSales = currentStockMovements.some(item => item.currency === selectedCurrency && item.movement_type === "sale");
+  const hasHealthData = hasOperatingData || hasStockSales;
+  const healthStatus = !hasHealthData ? "Sin datos suficientes" : operatingResult >= 0 && (!hasStockSales || stockMargin >= 0) ? "Panorama favorable" : operatingResult < 0 && (!hasStockSales || stockMargin < 0) ? "Requiere atención" : "Panorama mixto";
+  const healthClass = !hasHealthData ? "neutral" : healthStatus === "Panorama favorable" ? "positive" : healthStatus === "Requiere atención" ? "negative" : "neutral";
+
+  const operatingChart = useMemo(() => buildMonthly(
+    businessMovements.filter(item => item.type === "income" || item.type === "expense"),
+    selectedCurrency,
+    item => item.type === "income" ? Number(item.amount) : 0,
+    item => item.type === "expense" ? Number(item.amount) : 0,
+  ), [businessMovements, selectedCurrency]);
+  const stockChart = useMemo(() => buildMonthly(
+    stockMovements.filter(item => item.movement_type === "sale" || item.movement_type === "purchase"),
+    selectedCurrency,
+    item => item.movement_type === "sale" ? Number(item.total_amount) : 0,
+    item => item.movement_type === "purchase" ? Number(item.total_amount) : 0,
+  ), [stockMovements, selectedCurrency]);
+
+  const metricCard = (title: string, subtitle: string, values: Map<string, number>) => (
     <article className="ft-home-card">
       <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">NEGOCIO · {workspaceName}</span><h2>{title}</h2></div></div>
       {lines(values).length ? lines(values).map(([code, amount]) => (
         <div className="ft-home-currency-line" key={code}><span>{code}</span><strong>{money(amount, code)}</strong></div>
       )) : <p className="ft-home-card-note">Todavía no hay registros para mostrar.</p>}
-      <p className="ft-home-card-note">{subtitle}{note ? " · " + note : ""}</p>
+      <p className="ft-home-card-note">{subtitle}</p>
+    </article>
+  );
+
+  const comparisonCard = (title: string, firstLabel: string, first: Map<string, number>, secondLabel: string, second: Map<string, number>, resultLabel: string, result: (code: string) => number, subtitle: string) => (
+    <article className="ft-home-card">
+      <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">COMPARACIÓN · {workspaceName}</span><h2>{title}</h2></div></div>
+      {currencies.length ? currencies.map(code => (
+        <div className="ft-business-comparison-block" key={code}>
+          <div className="ft-home-quote"><span>{code} · {firstLabel}</span><strong>{money(first.get(code) ?? 0, code)}</strong></div>
+          <div className="ft-home-quote"><span>{secondLabel}</span><strong>{money(second.get(code) ?? 0, code)}</strong></div>
+          <div className="ft-home-quote"><span>{resultLabel}</span><strong className={result(code) >= 0 ? "is-positive" : "is-negative"}>{money(result(code), code)}</strong></div>
+        </div>
+      )) : <p className="ft-home-card-note">Cuando registres operaciones, vas a ver la comparación por moneda.</p>}
+      <p className="ft-home-card-note">{subtitle}</p>
     </article>
   );
 
@@ -106,36 +205,36 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
       {workspaceSelector}
       <HomeQuickAccess />
       {error && <section className="ft-home-card"><p className="ft-home-card-note">{error}</p><button type="button" className="text-button" onClick={() => { setLoading(true); void load(); }}>Reintentar</button></section>}
-      <section className="ft-home-grid" aria-label="Resumen financiero del negocio">
-        {metricCard("Capital aportado", "Aportes registrados por separado de las ventas y los ingresos operativos.", capital)}
-        {metricCard("Ventas del mes", "Ventas registradas en Stock durante el mes actual.", sales)}
-        {metricCard("Compras de mercadería", "Valor total de las compras registradas en Stock este mes.", purchases)}
-        {metricCard("Stock valorizado", "Existencias actuales por costo promedio, sin mezclar monedas.", stockValue)}
-        {metricCard("Ingresos operativos", "Ingresos generales del negocio registrados este mes.", operatingIncome)}
-        {metricCard("Gastos operativos", "Gastos generales del negocio registrados este mes.", operatingExpenses)}
-        {metricCard("Cobros de ventas", "Dinero efectivamente cobrado por ventas este mes.", collected)}
-        {metricCard("Pagos de mercadería", "Dinero efectivamente pagado por compras este mes.", paidForStock)}
-        <article className="ft-home-card ft-home-pulse">
-          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">ANÁLISIS · COMPARACIONES</span><h2>Capital y evolución del negocio</h2></div><a href="/organizador">Ver Organizador</a></div>
-          {currencies.length ? currencies.map(code => {
-            const invested = capital.get(code) ?? 0;
-            const inventory = stockValue.get(code) ?? 0;
-            const income = operatingIncome.get(code) ?? 0;
-            const expense = operatingExpenses.get(code) ?? 0;
-            const margin = grossMargin.get(code) ?? 0;
-            const ratio = invested > 0 ? Math.round(inventory / invested * 100) : null;
-            return (
-              <div className="ft-home-business-comparison" key={code}>
-                <div className="ft-home-quote"><span>{code} · Capital aportado</span><strong>{money(invested, code)}</strong></div>
-                <div className="ft-home-quote"><span>Valor actual del stock</span><strong>{money(inventory, code)}</strong></div>
-                {ratio !== null && <div className="ft-home-quote"><span>Stock / capital aportado</span><strong>{ratio}%</strong></div>}
-                <div className="ft-home-quote"><span>Resultado operativo del mes</span><strong className={income - expense >= 0 ? "is-positive" : "is-negative"}>{money(income - expense, code)}</strong></div>
-                <div className="ft-home-quote"><span>Margen bruto de Stock este mes</span><strong className={margin >= 0 ? "is-positive" : "is-negative"}>{money(margin, code)}</strong></div>
-              </div>
-            );
-          }) : <p className="ft-home-card-note">Cuando registres aportes, operaciones o productos, vas a ver las comparaciones por moneda.</p>}
-          <p className="ft-home-footnote">Las métricas se calculan con registros reales. El capital aportado no se suma a los ingresos operativos; las monedas se mantienen separadas. La relación entre stock y capital es una comparación de valores, no una medida de rentabilidad.</p>
+      <section className="ft-home-grid" aria-label="Resumen y análisis del negocio">
+        <article className="ft-home-card ft-home-pulse ft-business-health">
+          <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">ESTADO GENERAL · NEGOCIO</span><h2>Salud del negocio</h2></div><span className={`ft-business-health-status ${healthClass}`}>{healthStatus}</span></div>
+          <div className="ft-business-health-main">
+            <div><strong className={operatingResult >= 0 ? "is-positive" : "is-negative"}>{money(operatingResult, selectedCurrency)}</strong><span>Resultado operativo del mes</span></div>
+            <div><strong className={stockMargin >= 0 ? "is-positive" : "is-negative"}>{money(stockMargin, selectedCurrency)}</strong><span>Margen bruto de ventas en Stock</span></div>
+          </div>
+          <div className="ft-business-health-details">
+            <div><span>Capital aportado</span><strong>{money(invested, selectedCurrency)}</strong></div>
+            <div><span>Stock valorizado</span><strong>{money(inventory, selectedCurrency)}</strong></div>
+            <div><span>Stock / capital</span><strong>{invested > 0 ? Math.round(inventory / invested * 100) + "%" : "—"}</strong></div>
+          </div>
+          <p className="ft-home-footnote">Estado orientativo según ingresos y gastos operativos, y margen bruto de ventas. No representa una calificación crediticia ni reemplaza un balance contable.</p>
         </article>
+
+        {comparisonCard("Ingresos vs. gastos operativos", "Ingresos", operatingIncome, "Gastos", operatingExpenses, "Resultado operativo", code => (operatingIncome.get(code) ?? 0) - (operatingExpenses.get(code) ?? 0), "Movimientos generales del negocio del mes actual. Los aportes de capital no cuentan como ingresos operativos.")}
+        {comparisonCard("Ventas vs. compras de mercadería", "Ventas", sales, "Compras", purchases, "Diferencia de ventas y compras", code => (sales.get(code) ?? 0) - (purchases.get(code) ?? 0), "Importes totales de Stock del mes. Esta diferencia no equivale a ganancia: no descuenta todos los costos.")}
+
+        <article className="ft-home-card ft-business-currency-picker">
+          <div><span className="ft-home-eyebrow">MONEDA DE ANÁLISIS</span><strong>{selectedCurrency}</strong></div>
+          <select aria-label="Moneda de análisis" value={selectedCurrency} onChange={event => setSelectedCurrency(event.target.value)}>
+            {Array.from(new Set([currency, ...currencies])).map(code => <option key={code} value={code}>{code}</option>)}
+          </select>
+        </article>
+        <ComparisonChart title="Ingresos y gastos" description="Actividad operativa de los últimos seis meses." data={operatingChart} firstLabel="Ingresos" secondLabel="Gastos" currency={selectedCurrency} />
+        <ComparisonChart title="Ventas y compras" description="Movimientos de mercadería de los últimos seis meses." data={stockChart} firstLabel="Ventas" secondLabel="Compras" currency={selectedCurrency} />
+
+        {metricCard("Capital aportado", "Aportes registrados aparte de las ventas y los ingresos operativos.", capital)}
+        {metricCard("Stock valorizado", "Valor actual de las existencias según costo promedio.", stockValue)}
+        {comparisonCard("Cobros vs. pagos de mercadería", "Cobrado por ventas", collected, "Pagado por compras", paidForStock, "Diferencia de caja", code => (collected.get(code) ?? 0) - (paidForStock.get(code) ?? 0), "Solo dinero efectivamente cobrado y pagado; no incluye saldos pendientes.")}
       </section>
     </div>
   );
