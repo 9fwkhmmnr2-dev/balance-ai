@@ -91,3 +91,18 @@ end;
 $$;
 drop trigger if exists prevent_delete_linked_stock_movement_trigger on public.movements;
 create trigger prevent_delete_linked_stock_movement_trigger before delete on public.movements for each row execute function public.prevent_delete_linked_stock_movement();
+
+
+create or replace function public.prevent_edit_linked_stock_movement()
+returns trigger language plpgsql set search_path = public, pg_temp as $$
+begin
+  if old.source_stock_settlement_id is not null then
+    raise exception 'Este movimiento está vinculado a Stock. Gestioná el cobro o pago desde el espacio empresarial.';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists prevent_edit_linked_stock_movement_trigger on public.movements;
+create trigger prevent_edit_linked_stock_movement_trigger
+before update on public.movements
+for each row execute function public.prevent_edit_linked_stock_movement();
