@@ -137,7 +137,7 @@ function MovementsContent() {
     setLoading(false);
   }, []);
 
-  useEffect(() => { void loadMovements(); const refresh = () => { void loadMovements(); }; window.addEventListener("finance:transfer-saved", refresh); return () => window.removeEventListener("finance:transfer-saved", refresh); }, [loadMovements]);
+  useEffect(() => { void loadMovements(); const refresh = () => { void loadMovements(); }; window.addEventListener("finance:transfer-saved", refresh); window.addEventListener("finance:movement-saved", refresh); return () => { window.removeEventListener("finance:transfer-saved", refresh); window.removeEventListener("finance:movement-saved", refresh); }; }, [loadMovements]);
 
   const categoriesInData = useMemo(() => Array.from(new Set(items.map((item) => item.category).filter(Boolean))).sort((a, b) => a.localeCompare(b, "es")), [items]);
   const activeFilterCount = [search.trim() !== "", typeFilter !== "all", periodFilter !== "all", categoryFilter !== "all", currencyFilter !== "all", sortOrder !== "newest"].filter(Boolean).length;
