@@ -3504,3 +3504,15 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
  .movements-fab-wrap{right:16px;bottom:18px}
  .movements-fab{width:54px;height:54px}
 }
+
+
+/* Organizador · Stock */
+.organizer-stock{display:grid;gap:14px;min-width:0}
+.organizer-stock-tabs{display:flex;gap:6px;padding:4px;border:1px solid rgba(255,255,255,.08);border-radius:11px;background:#171715}
+.organizer-stock-tabs button{flex:1;min-height:36px;padding:7px 10px;border:1px solid transparent;border-radius:8px;background:transparent;color:#A6A197;font-size:11px;font-weight:650}
+.organizer-stock-tabs button.active{border-color:rgba(214,184,121,.35);background:rgba(214,184,121,.1);color:#E6D2A7}
+.organizer-stock-product{align-items:flex-start!important;gap:10px}
+.organizer-stock-product>span{display:grid;gap:4px;min-width:0}
+.organizer-stock-product>span>small{overflow-wrap:anywhere;line-height:1.4}
+.organizer-stock-product>button{flex:0 0 auto}
+@media(max-width:600px){.organizer-stock-product{flex-direction:column;align-items:stretch!important}.organizer-stock-product>button{align-self:flex-start}.organizer-stock-tabs button{font-size:10px;padding:6px 4px}}
