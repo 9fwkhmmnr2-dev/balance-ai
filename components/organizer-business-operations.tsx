@@ -99,7 +99,7 @@ export default function OrganizerBusinessOperations({ workspaceId, businessProfi
     if (insertError) setError("No pudimos registrar la operación. " + insertError.message);
     else {
       setMovementForm({ type: "expense", description: "", amount: "", currency: "ARS", movement_date: today(), category: "Otros gastos", organizer_project_id: "", organizer_client_id: "", organizer_supplier_id: "" });
-      setShowMovementForm(false); setNotice("Operación registrada en el espacio empresarial, sin modificar tus cuentas personales."); await load();
+      setShowMovementForm(false); setNotice("Operación registrada en el espacio de negocio, sin modificar tus cuentas personales."); window.dispatchEvent(new Event("finance:business-movement-saved")); await load();
     }
     setSaving(false);
   };
