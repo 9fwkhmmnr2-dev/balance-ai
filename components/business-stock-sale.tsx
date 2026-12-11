@@ -128,6 +128,7 @@ export default function BusinessStockSale() {
     } else {
       setResult({ total, profit, currency: selectedVariant.currency, product: variantLabel(selectedVariant), quantity: units });
       setNotice("Venta registrada. El cobro se acreditó en la cuenta y el inventario se actualizó.");
+      setVariants(current => current.map(variant => variant.id === selectedVariant.id ? { ...variant, quantity: Number(variant.quantity) - units } : variant));
       setVariantId("");
       setQuantity("1");
       setAccountId("");
@@ -137,15 +138,16 @@ export default function BusinessStockSale() {
   }
 
   if (loading || !workspaceId) return null;
-  if (products.length === 0 || availableVariants.length === 0) return null;
+  if (products.length === 0) return null;
 
   return (
     <section className="stock-sale-tool">
       <div className="stock-sale-tool-heading">
         <div><p className="eyebrow">OPERACIÓN COMERCIAL</p><h2>Registrar venta</h2><p>El total, el cobro y la ganancia se calculan con los precios de Stock.</p></div>
-        <button type="button" className="stock-sale-toggle" onClick={() => { setOpen(value => !value); setError(""); }}>{open ? "Cerrar" : "Nueva venta"}</button>
+        {availableVariants.length > 0 && <button type="button" className="stock-sale-toggle" onClick={() => { setOpen(value => !value); setError(""); }}>{open ? "Cerrar" : "Nueva venta"}</button>}
       </div>
-      {open && <form className="stock-sale-form" onSubmit={submitSale}>
+      {availableVariants.length === 0 && <p className="stock-sale-empty">No hay unidades disponibles para vender.</p>}
+      {open && availableVariants.length > 0 && <form className="stock-sale-form" onSubmit={submitSale}>
         <div className="stock-sale-grid">
           <label>Producto y variante<select required value={variantId} onChange={event => { const next = variants.find(item => item.id === event.target.value); setVariantId(event.target.value); setAccountId(accounts.find(account => account.currency === next?.currency)?.id ?? ""); setResult(null); }}><option value="">Seleccionar producto</option>{availableVariants.map(variant => <option key={variant.id} value={variant.id}>{variantLabel(variant)} · {variant.quantity} disponibles</option>)}</select></label>
           <label>Cantidad<input required type="number" min="1" max={selectedVariant?.quantity ?? undefined} step="1" value={quantity} onChange={event => { setQuantity(event.target.value); setResult(null); }} /></label>
@@ -161,7 +163,7 @@ export default function BusinessStockSale() {
         <div className="stock-sale-actions"><button type="submit" disabled={saving || !selectedVariant || !accountId || total <= 0}>{saving ? "Registrando…" : "Confirmar venta"}</button></div>
       </form>}
       {notice && <p className="stock-sale-notice" role="status">{notice}</p>}
-      {result && <div className="stock-sale-result"><strong>{result.product} · {result.quantity} u.</strong><div><span>Cobrado</span><b>{money(result.total, result.currency)}</b></div><div><span>Ganancia bruta</span><b>{money(result.profit, result.currency)}</b></div></div>}
+      {result && <div className="stock-sale-result"><strong>{result.product} · {result.quantity} u.</strong><div><span>Cobrado</span><b>{money(result.total, result.currency)}</b></div><div><span>Ganancia bruta</span><b className={result.profit >= 0 ? "is-positive" : "is-negative"}>{money(result.profit, result.currency)}</b></div></div>}
       {error && !open && <p className="stock-sale-error" role="alert">{error}</p>}
     </section>
   );
