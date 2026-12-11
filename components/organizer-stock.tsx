@@ -27,8 +27,8 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
   const [showSaleForm, setShowSaleForm] = useState(false);
   const [showPurchaseForm, setShowPurchaseForm] = useState(false);
   const [productForm, setProductForm] = useState({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", productId: "" });
-  const [saleForm, setSaleForm] = useState({ variantId: "", quantity: "1", total: "", paid: "", accountId: "", date: today(), notes: "" });
-  const [purchaseForm, setPurchaseForm] = useState({ variantId: "", quantity: "1", cost: "", total: "", paid: "", accountId: "", date: today(), notes: "" });
+  const [saleForm, setSaleForm] = useState({ variantId: "", quantity: "1", total: "", paid: "0", accountId: "", date: today(), notes: "" });
+  const [purchaseForm, setPurchaseForm] = useState({ variantId: "", quantity: "1", cost: "", total: "", paid: "0", accountId: "", date: today(), notes: "" });
 
   const load = useCallback(async () => {
     setLoading(true); setError("");
@@ -53,7 +53,6 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
   const stockValue = variants.reduce((sum, v) => sum + Number(v.quantity) * Number(v.average_cost), 0);
   const month = today().slice(0,7);
   const monthSales = movements.filter(m => m.movement_type === "sale" && m.movement_date.slice(0,7) === month);
-  const monthPurchases = movements.filter(m => m.movement_type === "purchase" && m.movement_date.slice(0,7) === month);
   const salesTotal = monthSales.reduce((sum,m) => sum + Number(m.total_amount),0);
   const collectedTotal = monthSales.reduce((sum,m) => sum + Number(m.amount_paid),0);
   const costOfSales = monthSales.reduce((sum,m) => sum + Number(m.quantity) * Number(m.unit_cost),0);
@@ -114,7 +113,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
         });
         if (error) settlementError = error.message;
       }
-      if (kind === "sale") { setSaleForm({ variantId: "", quantity: "1", total: "", paid: "", accountId: "", date: today(), notes: "" }); setShowSaleForm(false); }
+      if (kind === "sale") { setSaleForm({ variantId: "", quantity: "1", total: "", paid: "0", accountId: "", date: today(), notes: "" }); setShowSaleForm(false); }
       else { setPurchaseForm({ variantId: "", quantity: "1", cost: "", total: "", paid: "", accountId: "", date: today(), notes: "" }); setShowPurchaseForm(false); }
       setNotice(settlementError ? "La operación y el stock se guardaron, pero no se pudo vincular el cobro/pago. Podés registrarlo desde el movimiento pendiente." : paid > 0 ? "Operación registrada y vinculada a Movimientos y a la cuenta elegida." : "Operación registrada. El importe quedó pendiente de cobro/pago.");
       if (paid > 0 && !settlementError) window.dispatchEvent(new Event("finance:movement-saved"));
@@ -183,7 +182,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
         <label>Producto y variante<select required value={saleForm.variantId} onChange={e => setSaleForm(v => ({...v,variantId:e.target.value,total:""}))}><option value="">Seleccionar</option>{variants.filter(v => v.quantity > 0).map(v => <option key={v.id} value={v.id}>{variantLabels.get(v.id)} · {v.quantity} disponibles</option>)}</select></label>
         <label>Unidades<input required type="number" min="1" step="1" value={saleForm.quantity} onChange={e => setSaleForm(v => ({...v,quantity:e.target.value}))} /></label>
         <label>Total de la venta<input required type="number" min="0" step="0.01" value={saleForm.total} onChange={e => setSaleForm(v => ({...v,total:e.target.value}))} /></label>
-        <label>Importe cobrado<input required type="number" min="0" step="0.01" value={saleForm.paid} onChange={e => setSaleForm(v => ({...v,paid:e.target.value}))} /></label>
+        <label>Importe cobrado<input type="number" min="0" step="0.01" value={saleForm.paid} onChange={e => setSaleForm(v => ({...v,paid:e.target.value}))} /></label>
         <label>Cuenta donde se cobra<select required={Number(saleForm.paid) > 0} value={saleForm.accountId} onChange={e => setSaleForm(v => ({...v,accountId:e.target.value}))}><option value="">No cobrado todavía</option>{accounts.filter(a => a.currency === currency).map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select></label>
         <label>Fecha<input required type="date" value={saleForm.date} onChange={e => setSaleForm(v => ({...v,date:e.target.value}))} /></label>
       </div>
@@ -194,10 +193,10 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
       <div className="organizer-calendar-form-heading"><strong>Registrar compra o reposición</strong><span>El costo promedio se recalcula al ingresar mercadería.</span></div>
       <div className="organizer-form-grid">
         <label>Producto y variante<select required value={purchaseForm.variantId} onChange={e => setPurchaseForm(v => ({...v,variantId:e.target.value}))}><option value="">Seleccionar</option>{variants.map(v => <option key={v.id} value={v.id}>{variantLabels.get(v.id)}</option>)}</select></label>
-        <label>Unidades<input required type="number" min="1" step="1" value={purchaseForm.quantity} onChange={e => setPurchaseForm(v => ({...v,quantity:e.target.value}))} /></label>
+        <label>Unidades<input required type="number" min="1" step="1" value={purchaseForm.quantity} onChange={e => setPurchaseForm(v => ({...v,quantity:e.target.value,total:String(Number(e.target.value)*Number(v.cost||0))}))} /></label>
         <label>Costo unitario<input required type="number" min="0" step="0.01" value={purchaseForm.cost} onChange={e => setPurchaseForm(v => ({...v,cost:e.target.value,total:String(Number(v.quantity)*Number(v.cost||0))}))} /></label>
         <label>Total de compra<input required type="number" min="0" step="0.01" value={purchaseForm.total} onChange={e => setPurchaseForm(v => ({...v,total:e.target.value}))} /></label>
-        <label>Importe pagado<input required type="number" min="0" step="0.01" value={purchaseForm.paid} onChange={e => setPurchaseForm(v => ({...v,paid:e.target.value}))} /></label>
+        <label>Importe pagado<input type="number" min="0" step="0.01" value={purchaseForm.paid} onChange={e => setPurchaseForm(v => ({...v,paid:e.target.value}))} /></label>
         <label>Cuenta desde donde se paga<select required={Number(purchaseForm.paid) > 0} value={purchaseForm.accountId} onChange={e => setPurchaseForm(v => ({...v,accountId:e.target.value}))}><option value="">Pendiente de pago</option>{accounts.filter(a => a.currency === currency).map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select></label>
         <label>Fecha<input required type="date" value={purchaseForm.date} onChange={e => setPurchaseForm(v => ({...v,date:e.target.value}))} /></label>
       </div>
