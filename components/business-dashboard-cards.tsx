@@ -159,6 +159,32 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
   const hasHealthData = hasOperatingData || hasStockSales;
   const healthStatus = !hasHealthData ? "Sin datos suficientes" : operatingResult >= 0 && (!hasStockSales || stockMargin >= 0) ? "Panorama favorable" : operatingResult < 0 && (!hasStockSales || stockMargin < 0) ? "Requiere atención" : "Panorama mixto";
   const healthClass = !hasHealthData ? "neutral" : healthStatus === "Panorama favorable" ? "positive" : healthStatus === "Requiere atención" ? "negative" : "neutral";
+  const clampScore = (value: number) => Math.max(0, Math.min(100, Math.round(value)));
+  const operatingScore = hasOperatingData
+    ? clampScore(50 + ((operatingIncome.get(selectedCurrency) ?? 0) > 0 ? operatingResult / (operatingIncome.get(selectedCurrency) ?? 1) * 100 : 0))
+    : null;
+  const salesTotal = sales.get(selectedCurrency) ?? 0;
+  const marginScore = hasStockSales && salesTotal > 0 ? clampScore((stockMargin / salesTotal) * 200) : null;
+  const stockVariants = variants.filter(item => item.currency === selectedCurrency);
+  const inventoryScore = stockVariants.length
+    ? clampScore(stockVariants.some(item => Number(item.quantity) > 0) ? 85 : 35)
+    : null;
+  const stockTransactions = currentStockMovements.filter(item => item.currency === selectedCurrency && (item.movement_type === "sale" || item.movement_type === "purchase"));
+  const transactionTotal = stockTransactions.reduce((sum, item) => sum + Number(item.total_amount), 0);
+  const settledTotal = stockTransactions.reduce((sum, item) => sum + Number(item.amount_paid), 0);
+  const cashScore = transactionTotal > 0 ? clampScore((settledTotal / transactionTotal) * 100) : null;
+  const healthComponents = [
+    { label: "Resultado operativo", score: operatingScore, weight: 30 },
+    { label: "Margen de ventas", score: marginScore, weight: 30 },
+    { label: "Control de inventario", score: inventoryScore, weight: 20 },
+    { label: "Cobros y pagos", score: cashScore, weight: 20 },
+  ].filter((item): item is { label: string; score: number; weight: number } => item.score !== null);
+  const healthWeight = healthComponents.reduce((sum, item) => sum + item.weight, 0);
+  const healthScore = healthWeight > 0
+    ? Math.round(healthComponents.reduce((sum, item) => sum + item.score * item.weight, 0) / healthWeight)
+    : null;
+  const healthTone = healthScore === null ? "is-incomplete" : healthScore >= 80 ? "is-good" : healthScore >= 60 ? "is-medium" : "is-attention";
+  const healthLabel = healthScore === null ? "Datos insuficientes" : healthScore >= 80 ? "Salud favorable" : healthScore >= 60 ? "En observación" : "Requiere atención";
 
   const operatingChart = useMemo(() => buildMonthly(
     businessMovements.filter(item => item.type === "income" || item.type === "expense"),
@@ -215,16 +241,26 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
         </div>}
         <article className="ft-home-card ft-home-pulse ft-business-health">
           <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">ESTADO GENERAL · NEGOCIO</span><h2>Salud del negocio</h2></div><span className={`ft-business-health-status ${healthClass}`}>{healthStatus}</span></div>
-          <div className="ft-business-health-main">
-            <div><strong className={operatingResult >= 0 ? "is-positive" : "is-negative"}>{money(operatingResult, selectedCurrency)}</strong><span>Resultado operativo del mes</span></div>
-            <div><strong className={stockMargin >= 0 ? "is-positive" : "is-negative"}>{money(stockMargin, selectedCurrency)}</strong><span>Margen bruto de ventas en Stock</span></div>
+          <div className="ft-home-health-layout">
+            <div className={"ft-home-health-score " + healthTone}>
+              <strong>{healthScore === null ? "—" : healthScore}</strong><span>/100</span><small>{healthLabel}</small>
+            </div>
+            <div className="ft-home-health-details">
+              <div className="ft-home-health-summary">
+                <div><span>Resultado operativo</span><strong className={operatingResult >= 0 ? "is-positive" : "is-negative"}>{money(operatingResult, selectedCurrency)}</strong></div>
+                <div><span>Margen bruto de ventas</span><strong className={stockMargin >= 0 ? "is-positive" : "is-negative"}>{money(stockMargin, selectedCurrency)}</strong></div>
+                <div><span>Stock valorizado</span><strong>{money(inventory, selectedCurrency)}</strong></div>
+              </div>
+              <div className="ft-home-health-components">
+                {healthComponents.map(item => <div className="ft-home-health-component" key={item.label}><span>{item.label}</span><div><i className={item.score >= 80 ? "is-good" : item.score >= 60 ? "is-medium" : "is-attention"} style={{ width: item.score + "%" }} /></div><strong>{item.score}</strong></div>)}
+              </div>
+              <small className="ft-home-footnote">{healthScore === null ? "Necesitamos movimientos o inventario para calcular el diagnóstico." : healthComponents.length < 4 ? "Índice parcial: algunas dimensiones todavía no tienen datos suficientes." : "Índice orientativo basado en operaciones, margen, inventario y cobros/pagos. No reemplaza un balance contable."}</small>
+            </div>
           </div>
           <div className="ft-business-health-details">
             <div><span>Capital aportado</span><strong>{money(invested, selectedCurrency)}</strong></div>
-            <div><span>Stock valorizado</span><strong>{money(inventory, selectedCurrency)}</strong></div>
             <div><span>Stock / capital</span><strong>{invested > 0 ? Math.round(inventory / invested * 100) + "%" : "—"}</strong></div>
           </div>
-          <p className="ft-home-footnote">Estado orientativo según ingresos y gastos operativos, y margen bruto de ventas. No representa una calificación crediticia ni reemplaza un balance contable.</p>
         </article>
 
         {comparisonCard("Ingresos vs. gastos operativos", "Ingresos", operatingIncome, "Gastos", operatingExpenses, "Resultado operativo", code => (operatingIncome.get(code) ?? 0) - (operatingExpenses.get(code) ?? 0), "Movimientos generales del negocio del mes actual. Los aportes de capital no cuentan como ingresos operativos.")}
