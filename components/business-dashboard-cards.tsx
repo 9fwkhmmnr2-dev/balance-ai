@@ -93,12 +93,7 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedCurrency, setSelectedCurrency] = useState(currency);
-  const [selectedMonth, setSelectedMonth] = useState(todayKey().slice(0, 7));
-  const month = selectedMonth;
-  const monthOptions = Array.from({ length: 12 }, (_, index) => {
-    const date = new Date(new Date().getFullYear(), new Date().getMonth() - index, 1);
-    return { value: [date.getFullYear(), String(date.getMonth() + 1).padStart(2, "0")].join("-"), label: new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric" }).format(date) };
-  });
+  const month = todayKey().slice(0, 7);
 
   const load = useCallback(async () => {
     setError("");
@@ -265,12 +260,6 @@ export default function BusinessDashboardCards({ workspaceId, workspaceName, cur
         {comparisonCard("Ingresos vs. gastos operativos", "Ingresos", operatingIncome, "Gastos", operatingExpenses, "Resultado operativo", code => (operatingIncome.get(code) ?? 0) - (operatingExpenses.get(code) ?? 0), "Movimientos generales del negocio del mes actual. Los aportes de capital no cuentan como ingresos operativos.")}
         {comparisonCard("Ventas vs. compras de mercadería", "Ventas", sales, "Compras", purchases, "Diferencia de ventas y compras", code => (sales.get(code) ?? 0) - (purchases.get(code) ?? 0), "Importes totales de Stock del mes. Esta diferencia no equivale a ganancia: no descuenta todos los costos.")}
 
-        <div className="ft-business-analysis-toolbar">
-          <div className="ft-business-analysis-filters">
-            <label><span>Mes</span><select aria-label="Mes de análisis" value={selectedMonth} onChange={event => setSelectedMonth(event.target.value)}>{monthOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select></label>
-            <label><span>Moneda</span><select aria-label="Moneda de análisis" value={selectedCurrency} onChange={event => setSelectedCurrency(event.target.value)}>{Array.from(new Set([currency, ...currencies])).map(code => <option key={code} value={code}>{code}</option>)}</select></label>
-          </div>
-        </div>
         <ComparisonChart title="Ingresos y gastos" description="Actividad operativa de los últimos seis meses." data={operatingChart} firstLabel="Ingresos" secondLabel="Gastos" currency={selectedCurrency} />
         <ComparisonChart title="Ventas y compras" description="Movimientos de mercadería de los últimos seis meses." data={stockChart} firstLabel="Ventas" secondLabel="Compras" currency={selectedCurrency} />
 
