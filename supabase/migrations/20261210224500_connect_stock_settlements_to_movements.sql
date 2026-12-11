@@ -25,14 +25,13 @@ create unique index if not exists organizer_stock_settlements_linked_movement_ui
 
 alter table public.finance_organizer_stock_settlements enable row level security;
 drop policy if exists "Users manage own stock settlements" on public.finance_organizer_stock_settlements;
-create policy "Users manage own stock settlements" on public.finance_organizer_stock_settlements for all to authenticated
-using (user_id = auth.uid())
-with check (
+create policy "Users view own stock settlements" on public.finance_organizer_stock_settlements for select to authenticated using (user_id = auth.uid());
+create policy "Users add own stock settlements" on public.finance_organizer_stock_settlements for insert to authenticated with check (
   user_id = auth.uid()
   and exists (select 1 from public.finance_organizer_stock_movements sm where sm.id = stock_movement_id and sm.user_id = auth.uid() and sm.workspace_id = finance_organizer_stock_settlements.workspace_id)
   and exists (select 1 from public.financial_accounts a where a.id = account_id and a.user_id = auth.uid() and a.is_archived = false and a.currency = finance_organizer_stock_settlements.currency)
 );
-grant select, insert, update, delete on public.finance_organizer_stock_settlements to authenticated;
+grant select, insert on public.finance_organizer_stock_settlements to authenticated;
 
 alter table public.movements add column if not exists source_stock_settlement_id uuid references public.finance_organizer_stock_settlements(id) on delete set null;
 create unique index if not exists movements_source_stock_settlement_uidx on public.movements(source_stock_settlement_id) where source_stock_settlement_id is not null;
