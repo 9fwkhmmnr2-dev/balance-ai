@@ -118,6 +118,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
       if (kind === "sale") { setSaleForm({ variantId: "", quantity: "1", total: "", paid: "", accountId: "", date: today(), notes: "" }); setShowSaleForm(false); }
       else { setPurchaseForm({ variantId: "", quantity: "1", cost: "", total: "", paid: "", accountId: "", date: today(), notes: "" }); setShowPurchaseForm(false); }
       setNotice(settlementError ? "La operación y el stock se guardaron, pero no se pudo vincular el cobro/pago. Podés registrarlo desde el movimiento pendiente." : paid > 0 ? "Operación registrada y vinculada a Movimientos y a la cuenta elegida." : "Operación registrada. El importe quedó pendiente de cobro/pago.");
+      if (paid > 0 && !settlementError) window.dispatchEvent(new Event("finance:movement-saved"));
       await load();
     }
     setSaving(false);
