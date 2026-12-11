@@ -8,7 +8,7 @@ type Workspace = { id: string; workspace_type: string; business_profile: string 
 type Product = { id: string; name: string };
 type Variant = { id: string; product_id: string; model: string | null; color: string | null; size: string | null; quantity: number; average_cost: number; sale_price: number; currency: string };
 type Account = { id: string; name: string; currency: string };
-type SaleResult = { total: number; profit: number; currency: string; product: string; quantity: number };
+type SaleResult = { total: number; profit: number; unitProfit: number; costPerUnit: number; salePricePerUnit: number; currency: string; product: string; quantity: number };
 
 const todayKey = () => {
   const date = new Date();
@@ -128,7 +128,7 @@ export default function BusinessStockSale() {
     if (settlementError) {
       setError("La venta y el descuento de stock quedaron registrados, pero no pudimos acreditar el cobro. Revisá el cobro pendiente en Stock antes de volver a registrar esta venta.");
     } else {
-      setResult({ total, profit, currency: selectedVariant.currency, product: variantLabel(selectedVariant), quantity: units });
+      setResult({ total, profit, unitProfit: Number(selectedVariant.sale_price) - Number(selectedVariant.average_cost), costPerUnit: Number(selectedVariant.average_cost), salePricePerUnit: Number(selectedVariant.sale_price), currency: selectedVariant.currency, product: variantLabel(selectedVariant), quantity: units });
       setNotice("Venta registrada. El cobro se acreditó en la cuenta y el inventario se actualizó.");
       setVariantId("");
       setQuantity("1");
@@ -156,15 +156,16 @@ export default function BusinessStockSale() {
           <label>Cuenta que recibe el cobro<select required value={accountId} onChange={event => setAccountId(event.target.value)}><option value="">Seleccionar cuenta</option>{accounts.filter(account => account.currency === selectedVariant?.currency).map(account => <option key={account.id} value={account.id}>{account.name} · {account.currency}</option>)}</select></label>
         </div>
         <div className="stock-sale-calculation">
-          <div><span>Total cobrado</span><strong>{money(total, selectedVariant?.currency ?? "ARS")}</strong></div>
-          <div><span>Ganancia bruta</span><strong>{money(profit, selectedVariant?.currency ?? "ARS")}</strong></div>
-          {selectedVariant && <small>{money(Number(selectedVariant.sale_price), selectedVariant.currency)} de venta − {money(Number(selectedVariant.average_cost), selectedVariant.currency)} de compra por unidad.</small>}
+          {selectedVariant && <div className="stock-sale-unit-prices"><span>Costo por unidad: {money(Number(selectedVariant.average_cost), selectedVariant.currency)}</span><span>Venta por unidad: {money(Number(selectedVariant.sale_price), selectedVariant.currency)}</span></div>}
+          <div className="stock-sale-total"><span>Total cobrado</span><strong>{money(total, selectedVariant?.currency ?? "ARS")}</strong></div>
+          <div className="stock-sale-total"><span>Ganancia bruta total</span><strong className={profit >= 0 ? "is-positive" : "is-negative"}>{money(profit, selectedVariant?.currency ?? "ARS")}</strong></div>
+          <div className="stock-sale-unit-profit"><span>Ganancia por unidad</span><strong className={profit >= 0 ? "is-positive" : "is-negative"}>{money(selectedVariant ? Number(selectedVariant.sale_price) - Number(selectedVariant.average_cost) : 0, selectedVariant?.currency ?? "ARS")}</strong></div>
         </div>
         {error && <p className="stock-sale-error" role="alert">{error}</p>}
         <div className="stock-sale-actions"><button type="submit" disabled={saving || !selectedVariant || !accountId || total <= 0}>{saving ? "Registrando…" : "Confirmar venta"}</button></div>
       </form>}
       {notice && <p className="stock-sale-notice" role="status">{notice}</p>}
-      {result && <div className="stock-sale-result"><strong>{result.product} · {result.quantity} u.</strong><div><span>Cobrado</span><b>{money(result.total, result.currency)}</b></div><div><span>Ganancia bruta</span><b className={result.profit >= 0 ? "is-positive" : "is-negative"}>{money(result.profit, result.currency)}</b></div></div>}
+      {result && <div className="stock-sale-result"><strong>{result.product} · {result.quantity} u.</strong><div className="stock-sale-result-unit-prices"><span>Costo por unidad: {money(result.costPerUnit, result.currency)}</span><span>Venta por unidad: {money(result.salePricePerUnit, result.currency)}</span></div><div className="stock-sale-result-main"><span>Total cobrado</span><b>{money(result.total, result.currency)}</b></div><div className="stock-sale-result-main"><span>Ganancia bruta total</span><b className={result.profit >= 0 ? "is-positive" : "is-negative"}>{money(result.profit, result.currency)}</b></div><div className="stock-sale-result-unit-profit"><span>Ganancia por unidad</span><b className={result.unitProfit >= 0 ? "is-positive" : "is-negative"}>{money(result.unitProfit, result.currency)}</b></div></div>}
       {error && !open && <p className="stock-sale-error" role="alert">{error}</p>}
     </section>
   );
