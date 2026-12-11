@@ -4,7 +4,7 @@ import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react
 import { supabase } from "@/lib/supabase";
 
 type Product = { id: string; name: string; brand: string | null; category: string | null; status: string };
-type Variant = { id: string; product_id: string; model: string | null; color: string | null; size: string | null; sku: string | null; quantity: number; average_cost: number; sale_price: number };
+type Variant = { id: string; product_id: string; model: string | null; color: string | null; size: string | null; sku: string | null; quantity: number; average_cost: number; sale_price: number; currency: string };
 type StockMovement = { id: string; product_id: string; variant_id: string; movement_type: "purchase" | "sale" | "return" | "adjustment"; quantity: number; unit_cost: number; unit_price: number; total_amount: number; amount_paid: number; payment_status: string; currency: string; movement_date: string; notes: string | null };
 type Account = { id: string; name: string; currency: string };
 type Tab = "products" | "movements" | "summary";
@@ -26,7 +26,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
   const [showProductForm, setShowProductForm] = useState(false);
   const [showSaleForm, setShowSaleForm] = useState(false);
   const [showPurchaseForm, setShowPurchaseForm] = useState(false);
-  const [productForm, setProductForm] = useState({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", productId: "" });
+  const [productForm, setProductForm] = useState({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", currency, productId: "" });
   const [saleForm, setSaleForm] = useState({ variantId: "", quantity: "1", total: "", paid: "0", accountId: "", date: today(), notes: "" });
   const [purchaseForm, setPurchaseForm] = useState({ variantId: "", quantity: "1", cost: "", total: "", paid: "0", accountId: "", date: today(), notes: "" });
 
@@ -34,7 +34,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
     setLoading(true); setError("");
     const [p, v, m, accountsResult] = await Promise.all([
       supabase.from("finance_organizer_stock_products").select("id,name,brand,category,status").eq("workspace_id", workspaceId).eq("status", "active").order("name"),
-      supabase.from("finance_organizer_stock_variants").select("id,product_id,model,color,size,sku,quantity,average_cost,sale_price").eq("workspace_id", workspaceId).order("created_at"),
+      supabase.from("finance_organizer_stock_variants").select("id,product_id,model,color,size,sku,quantity,average_cost,sale_price,currency").eq("workspace_id", workspaceId).order("created_at"),
       supabase.from("finance_organizer_stock_movements").select("id,product_id,variant_id,movement_type,quantity,unit_cost,unit_price,total_amount,amount_paid,payment_status,currency,movement_date,notes").eq("workspace_id", workspaceId).order("movement_date", { ascending: false }).limit(150),
       supabase.from("financial_accounts").select("id,name,currency").eq("is_archived", false).order("name"),
     ]);
@@ -50,13 +50,13 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
   const productNames = useMemo(() => new Map(products.map(p => [p.id, p.name])), [products]);
   const variantLabels = useMemo(() => new Map(variants.map(v => [v.id, [productNames.get(v.product_id) ?? "Producto", v.model, v.color, v.size ? "Talle " + v.size : null].filter(Boolean).join(" · ")])), [variants, productNames]);
   const totalUnits = variants.reduce((sum, v) => sum + Number(v.quantity), 0);
-  const stockValue = variants.reduce((sum, v) => sum + Number(v.quantity) * Number(v.average_cost), 0);
+  const stockValueByCurrency = variants.reduce((map, v) => map.set(v.currency, (map.get(v.currency) ?? 0) + Number(v.quantity) * Number(v.average_cost)), new Map<string, number>());
   const month = today().slice(0,7);
   const monthSales = movements.filter(m => m.movement_type === "sale" && m.movement_date.slice(0,7) === month);
-  const salesTotal = monthSales.reduce((sum,m) => sum + Number(m.total_amount),0);
-  const collectedTotal = monthSales.reduce((sum,m) => sum + Number(m.amount_paid),0);
-  const costOfSales = monthSales.reduce((sum,m) => sum + Number(m.quantity) * Number(m.unit_cost),0);
-  const grossProfit = salesTotal - costOfSales;
+  const sumByCurrency = (rows: StockMovement[], value: (row: StockMovement) => number) => rows.reduce((map,row) => map.set(row.currency,(map.get(row.currency) ?? 0)+value(row)),new Map<string,number>());
+  const salesByCurrency = sumByCurrency(monthSales,m => Number(m.total_amount));
+  const collectedByCurrency = sumByCurrency(monthSales,m => Number(m.amount_paid));
+  const grossProfitByCurrency = sumByCurrency(monthSales,m => Number(m.total_amount)-Number(m.quantity)*Number(m.unit_cost));
 
   const createProduct = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault(); setSaving(true); setError(""); setNotice("");
@@ -73,10 +73,10 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
     const { error: variantError } = await supabase.from("finance_organizer_stock_variants").insert({
       product_id: productId, user_id: auth.user.id, workspace_id: workspaceId,
       model: productForm.model.trim() || null, color: productForm.color.trim() || null, size: productForm.size.trim() || null, sku: productForm.sku.trim() || null,
-      quantity: 0, average_cost: cost, sale_price: price,
+      quantity: 0, average_cost: cost, sale_price: price, currency: productForm.currency,
     });
     if (variantError) setError("El producto se guardó, pero no pudimos agregar la variante. " + variantError.message);
-    else { setProductForm({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", productId: "" }); setShowProductForm(false); setNotice("Producto y variante guardados."); await load(); }
+    else { setProductForm({ name: "", brand: "", category: "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", currency, productId: "" }); setShowProductForm(false); setNotice("Producto y variante guardados."); await load(); }
     setSaving(false);
   };
 
@@ -94,12 +94,12 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) { setError("Tu sesión venció. Volvé a iniciar sesión."); setSaving(false); return; }
     const accountId = kind === "sale" ? saleForm.accountId : purchaseForm.accountId;
-    const matchingAccount = accounts.find(a => a.id === accountId && a.currency === currency);
-    if (paid > 0 && !matchingAccount) { setError("Elegí una cuenta activa en " + currency + " para vincular el cobro o pago."); setSaving(false); return; }
+    const matchingAccount = accounts.find(a => a.id === accountId && a.currency === variant.currency);
+    if (paid > 0 && !matchingAccount) { setError("Elegí una cuenta activa en " + variant.currency + " para vincular el cobro o pago."); setSaving(false); return; }
     const { data: stockRow, error: insertError } = await supabase.from("finance_organizer_stock_movements").insert({
       user_id: auth.user.id, workspace_id: workspaceId, product_id: variant.product_id, variant_id: variant.id,
       movement_type: kind, quantity, unit_cost: unitCost, unit_price: kind === "sale" ? amount / quantity : Number(variant.sale_price),
-      total_amount: amount, amount_paid: 0, payment_status: "pending", currency,
+      total_amount: amount, amount_paid: 0, payment_status: "pending", currency: variant.currency,
       movement_date: form.date, notes: form.notes.trim() || null,
     }).select("id").single();
     if (insertError || !stockRow) setError("No pudimos registrar el movimiento. " + (insertError?.message ?? ""));
@@ -109,7 +109,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
         const { error } = await supabase.from("finance_organizer_stock_settlements").insert({
           stock_movement_id: stockRow.id, user_id: auth.user.id, workspace_id: workspaceId,
           account_id: matchingAccount.id, settlement_type: kind === "sale" ? "income" : "expense",
-          amount: paid, currency, settlement_date: form.date,
+          amount: paid, currency: variant.currency, settlement_date: form.date,
         });
         if (error) settlementError = error.message;
       }
@@ -173,6 +173,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
         <label>SKU (opcional)<input value={productForm.sku} onChange={e => setProductForm(v => ({...v,sku:e.target.value}))} /></label>
         <label>Costo unitario<input required type="number" min="0" step="0.01" value={productForm.cost} onChange={e => setProductForm(v => ({...v,cost:e.target.value}))} /></label>
         <label>Precio de venta<input required type="number" min="0" step="0.01" value={productForm.price} onChange={e => setProductForm(v => ({...v,price:e.target.value}))} /></label>
+        <label>Moneda<select value={productForm.currency} onChange={e => setProductForm(v => ({...v,currency:e.target.value}))}><option value="ARS">ARS</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
       </div>
       <div className="organizer-calendar-form-footer"><button type="button" className="organizer-secondary-button" onClick={() => setShowProductForm(false)}>Cancelar</button><button className="organizer-primary-button" disabled={saving}>{saving ? "Guardando…" : "Guardar producto"}</button></div>
     </form>}
@@ -183,7 +184,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
         <label>Unidades<input required type="number" min="1" step="1" value={saleForm.quantity} onChange={e => setSaleForm(v => ({...v,quantity:e.target.value}))} /></label>
         <label>Total de la venta<input required type="number" min="0" step="0.01" value={saleForm.total} onChange={e => setSaleForm(v => ({...v,total:e.target.value}))} /></label>
         <label>Importe cobrado<input type="number" min="0" step="0.01" value={saleForm.paid} onChange={e => setSaleForm(v => ({...v,paid:e.target.value}))} /></label>
-        <label>Cuenta donde se cobra<select required={Number(saleForm.paid) > 0} value={saleForm.accountId} onChange={e => setSaleForm(v => ({...v,accountId:e.target.value}))}><option value="">No cobrado todavía</option>{accounts.filter(a => a.currency === currency).map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select></label>
+        <label>Cuenta donde se cobra<select required={Number(saleForm.paid) > 0} value={saleForm.accountId} onChange={e => setSaleForm(v => ({...v,accountId:e.target.value}))}><option value="">No cobrado todavía</option>{accounts.filter(a => a.currency === variants.find(v => v.id === saleForm.variantId)?.currency).map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select></label>
         <label>Fecha<input required type="date" value={saleForm.date} onChange={e => setSaleForm(v => ({...v,date:e.target.value}))} /></label>
       </div>
       <label>Nota (opcional)<input value={saleForm.notes} onChange={e => setSaleForm(v => ({...v,notes:e.target.value}))} /></label>
@@ -197,7 +198,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
         <label>Costo unitario<input required type="number" min="0" step="0.01" value={purchaseForm.cost} onChange={e => setPurchaseForm(v => ({...v,cost:e.target.value,total:String(Number(v.quantity)*Number(v.cost||0))}))} /></label>
         <label>Total de compra<input required type="number" min="0" step="0.01" value={purchaseForm.total} onChange={e => setPurchaseForm(v => ({...v,total:e.target.value}))} /></label>
         <label>Importe pagado<input type="number" min="0" step="0.01" value={purchaseForm.paid} onChange={e => setPurchaseForm(v => ({...v,paid:e.target.value}))} /></label>
-        <label>Cuenta desde donde se paga<select required={Number(purchaseForm.paid) > 0} value={purchaseForm.accountId} onChange={e => setPurchaseForm(v => ({...v,accountId:e.target.value}))}><option value="">Pendiente de pago</option>{accounts.filter(a => a.currency === currency).map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select></label>
+        <label>Cuenta desde donde se paga<select required={Number(purchaseForm.paid) > 0} value={purchaseForm.accountId} onChange={e => setPurchaseForm(v => ({...v,accountId:e.target.value}))}><option value="">Pendiente de pago</option>{accounts.filter(a => a.currency === variants.find(v => v.id === purchaseForm.variantId)?.currency).map(a => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}</select></label>
         <label>Fecha<input required type="date" value={purchaseForm.date} onChange={e => setPurchaseForm(v => ({...v,date:e.target.value}))} /></label>
       </div>
       <label>Nota (opcional)<input value={purchaseForm.notes} onChange={e => setPurchaseForm(v => ({...v,notes:e.target.value}))} /></label>
@@ -222,8 +223,8 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
       <div className="organizer-section-heading"><div><h5>Productos y variantes</h5><p>{products.length} productos · {totalUnits} unidades disponibles</p></div><button type="button" className="organizer-text-button" onClick={() => { setShowPurchaseForm(true); setShowProductForm(false); setShowSaleForm(false); }}>Registrar compra</button></div>
       {products.length ? <div className="organizer-work-ledger">{products.map(p => <div className="organizer-stock-product" key={p.id}>
         <span><strong>{p.name}</strong><small>{[p.brand,p.category].filter(Boolean).join(" · ") || "Sin detalles"}</small>
-        {variants.filter(v => v.product_id === p.id).map(v => <small key={v.id}>{[v.model,v.color,v.size ? "Talle "+v.size : null].filter(Boolean).join(" · ") || "Variante general"} · {v.quantity} u. · Costo {money(Number(v.average_cost),currency)} · Venta {money(Number(v.sale_price),currency)}</small>)}</span>
-        <button type="button" className="organizer-text-button" onClick={() => { setProductForm({ name: p.name, brand: p.brand ?? "", category: p.category ?? "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", productId: p.id }); setShowProductForm(true); setShowSaleForm(false); setShowPurchaseForm(false); }}>Agregar variante</button>
+        {variants.filter(v => v.product_id === p.id).map(v => <small key={v.id}>{[v.model,v.color,v.size ? "Talle "+v.size : null].filter(Boolean).join(" · ") || "Variante general"} · {v.quantity} u. · Costo {money(Number(v.average_cost),v.currency)} · Venta {money(Number(v.sale_price),v.currency)} · {v.currency}</small>)}</span>
+        <button type="button" className="organizer-text-button" onClick={() => { setProductForm({ name: p.name, brand: p.brand ?? "", category: p.category ?? "", model: "", color: "", size: "", sku: "", quantity: "0", cost: "0", price: "0", currency: variants.find(v => v.product_id === p.id)?.currency ?? currency, productId: p.id }); setShowProductForm(true); setShowSaleForm(false); setShowPurchaseForm(false); }}>Agregar variante</button>
       </div>)}</div> : <p className="organizer-overview-empty">Todavía no agregaste productos. Empezá cargando el primero.</p>}
     </section>}
     {tab === "movements" && <section className="organizer-overview-panel">
@@ -235,10 +236,10 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
       <div className="organizer-work-summary">
         <article><span>Productos</span><strong>{products.length}</strong></article>
         <article><span>Unidades disponibles</span><strong>{totalUnits}</strong></article>
-        <article><span>Capital en stock</span><strong>{money(stockValue,currency)}</strong></article>
-        <article><span>Ventas del mes</span><strong>{money(salesTotal,currency)}</strong></article>
-        <article><span>Dinero cobrado</span><strong>{money(collectedTotal,currency)}</strong></article>
-        <article><span>Ganancia bruta estimada</span><strong>{money(grossProfit,currency)}</strong></article>
+        <article><span>Capital en stock</span><strong>{Array.from(stockValueByCurrency,([code,value]) => money(value,code)).join(" · ") || money(0,currency)}</strong></article>
+        <article><span>Ventas del mes</span><strong>{Array.from(salesByCurrency,([code,value]) => money(value,code)).join(" · ") || money(0,currency)}</strong></article>
+        <article><span>Dinero cobrado</span><strong>{Array.from(collectedByCurrency,([code,value]) => money(value,code)).join(" · ") || money(0,currency)}</strong></article>
+        <article><span>Ganancia bruta estimada</span><strong>{Array.from(grossProfitByCurrency,([code,value]) => money(value,code)).join(" · ") || money(0,currency)}</strong></article>
       </div>
       <p className="organizer-calendar-footnote">Las ventas y cobros se muestran por separado. Los importes se expresan en la moneda configurada para este resumen; registrá operaciones en una misma moneda para que la comparación sea válida. Las ganancias son estimaciones con el costo promedio vigente al registrar cada venta.</p>
     </section>}
