@@ -48,7 +48,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
   useEffect(() => { setShowProductForm(false); setShowSaleForm(false); setShowPurchaseForm(false); setTab("products"); }, [workspaceId]);
 
   const productNames = useMemo(() => new Map(products.map(p => [p.id, p.name])), [products]);
-  const variantLabels = useMemo(() => new Map(variants.map(v => [v.id, [productNames.get(v.product_id) ?? "Producto", v.model, v.color, v.size ? "Talle " + v.size : null].filter(Boolean).join(" · ")])), [variants, productNames]);
+  const variantLabels = useMemo(() => new Map(variants.map(v => [v.id, [productNames.get(v.product_id) ?? "Producto", v.model, v.color, v.size ? "Talle " + v.size : null, v.currency].filter(Boolean).join(" · ")])), [variants, productNames]);
   const totalUnits = variants.reduce((sum, v) => sum + Number(v.quantity), 0);
   const stockValueByCurrency = variants.reduce((map, v) => map.set(v.currency, (map.get(v.currency) ?? 0) + Number(v.quantity) * Number(v.average_cost)), new Map<string, number>());
   const month = today().slice(0,7);
@@ -180,7 +180,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
     {showSaleForm && <form className="organizer-calendar-form" onSubmit={e => void recordMovement(e,"sale")}>
       <div className="organizer-calendar-form-heading"><strong>Registrar venta</strong><span>La venta descuenta unidades. El importe cobrado se separa del saldo pendiente.</span></div>
       <div className="organizer-form-grid">
-        <label>Producto y variante<select required value={saleForm.variantId} onChange={e => setSaleForm(v => ({...v,variantId:e.target.value,total:""}))}><option value="">Seleccionar</option>{variants.filter(v => v.quantity > 0).map(v => <option key={v.id} value={v.id}>{variantLabels.get(v.id)} · {v.quantity} disponibles</option>)}</select></label>
+        <label>Producto y variante<select required value={saleForm.variantId} onChange={e => setSaleForm(v => ({...v,variantId:e.target.value,total:"",accountId:accounts.find(a => a.currency === variants.find(item => item.id === e.target.value)?.currency)?.id ?? ""}))}><option value="">Seleccionar</option>{variants.filter(v => v.quantity > 0).map(v => <option key={v.id} value={v.id}>{variantLabels.get(v.id)} · {v.quantity} disponibles</option>)}</select></label>
         <label>Unidades<input required type="number" min="1" step="1" value={saleForm.quantity} onChange={e => setSaleForm(v => ({...v,quantity:e.target.value}))} /></label>
         <label>Total de la venta<input required type="number" min="0" step="0.01" value={saleForm.total} onChange={e => setSaleForm(v => ({...v,total:e.target.value}))} /></label>
         <label>Importe cobrado<input type="number" min="0" step="0.01" value={saleForm.paid} onChange={e => setSaleForm(v => ({...v,paid:e.target.value}))} /></label>
@@ -193,7 +193,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
     {showPurchaseForm && <form className="organizer-calendar-form" onSubmit={e => void recordMovement(e,"purchase")}>
       <div className="organizer-calendar-form-heading"><strong>Registrar compra o reposición</strong><span>El costo promedio se recalcula al ingresar mercadería.</span></div>
       <div className="organizer-form-grid">
-        <label>Producto y variante<select required value={purchaseForm.variantId} onChange={e => setPurchaseForm(v => ({...v,variantId:e.target.value}))}><option value="">Seleccionar</option>{variants.map(v => <option key={v.id} value={v.id}>{variantLabels.get(v.id)}</option>)}</select></label>
+        <label>Producto y variante<select required value={purchaseForm.variantId} onChange={e => setPurchaseForm(v => ({...v,variantId:e.target.value,accountId:accounts.find(a => a.currency === variants.find(item => item.id === e.target.value)?.currency)?.id ?? ""}))}><option value="">Seleccionar</option>{variants.map(v => <option key={v.id} value={v.id}>{variantLabels.get(v.id)}</option>)}</select></label>
         <label>Unidades<input required type="number" min="1" step="1" value={purchaseForm.quantity} onChange={e => setPurchaseForm(v => ({...v,quantity:e.target.value,total:String(Number(e.target.value)*Number(v.cost||0))}))} /></label>
         <label>Costo unitario<input required type="number" min="0" step="0.01" value={purchaseForm.cost} onChange={e => setPurchaseForm(v => ({...v,cost:e.target.value,total:String(Number(v.quantity)*Number(v.cost||0))}))} /></label>
         <label>Total de compra<input required type="number" min="0" step="0.01" value={purchaseForm.total} onChange={e => setPurchaseForm(v => ({...v,total:e.target.value}))} /></label>
@@ -241,7 +241,7 @@ export default function OrganizerStock({ workspaceId, currency = "ARS" }: { work
         <article><span>Dinero cobrado</span><strong>{Array.from(collectedByCurrency,([code,value]) => money(value,code)).join(" · ") || money(0,currency)}</strong></article>
         <article><span>Ganancia bruta estimada</span><strong>{Array.from(grossProfitByCurrency,([code,value]) => money(value,code)).join(" · ") || money(0,currency)}</strong></article>
       </div>
-      <p className="organizer-calendar-footnote">Las ventas y cobros se muestran por separado. Los importes se expresan en la moneda configurada para este resumen; registrá operaciones en una misma moneda para que la comparación sea válida. Las ganancias son estimaciones con el costo promedio vigente al registrar cada venta.</p>
+      <p className="organizer-calendar-footnote">Las ventas y cobros se muestran por separado. Los importes se agrupan por moneda y no se suman entre divisas. Las ganancias son estimaciones con el costo promedio vigente al registrar cada venta.</p>
     </section>}
   </div>;
 }
