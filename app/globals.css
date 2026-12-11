@@ -3573,7 +3573,7 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
 
 /* Navegación móvil compacta y selector de perfil */
 @media(max-width:700px){
-  .ft-home-header{position:sticky;top:0;z-index:80;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 0 10px;background:rgba(13,13,12,.96);backdrop-filter:blur(16px)}
+  .ft-home-header{position:sticky;top:0;z-index:80;display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px 0 10px;background:rgba(13,13,12,.98)}
   .ft-home-header .ft-home-brand{display:none}
   .ft-home-header .ft-home-brand p{display:none}
   .ft-profile-trigger{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;gap:7px;max-width:100%;min-height:34px;padding:0 11px;border:1px solid rgba(214,184,121,.35);border-radius:999px;background:rgba(214,184,121,.08);color:#E6D2A7;font-family:inherit;font-size:10px;font-weight:600;white-space:nowrap}
