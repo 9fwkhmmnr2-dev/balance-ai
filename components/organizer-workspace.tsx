@@ -235,7 +235,7 @@ export default function OrganizerWorkspace() {
   const deleteWorkspace = async () => {
     if (!activeWorkspace || workspaces.length <= 1 || deletingWorkspace) return;
     const label = activeWorkspace.workspace_type === "personal" ? "Personal" : activeWorkspace.name;
-    const confirmed = window.confirm("¿Eliminar el espacio «" + label + "»? Esta acción también puede eliminar sus tareas, notas, presupuestos y demás datos asociados. No se puede deshacer.");
+    const confirmed = window.confirm("¿Eliminar definitivamente el espacio «" + label + "»? Se borrarán también sus tareas, notas, movimientos vinculados, proyectos, clientes, proveedores, presupuestos, reglas y eventos. Las cuentas financieras no se eliminarán. Esta acción no se puede deshacer.");
     if (!confirmed) return;
     setDeletingWorkspace(true); setError(""); setNotice("");
     try {
@@ -243,7 +243,7 @@ export default function OrganizerWorkspace() {
       if (userError || !userData.user) throw new Error("Tu sesión venció. Volvé a iniciar sesión.");
       const fallback = workspaces.find(item => item.id !== activeWorkspace.id);
       if (!fallback) throw new Error("Debe quedar al menos un espacio en tu Organizador.");
-      const { error: deleteError } = await supabase.from("finance_organizer_workspaces").delete().eq("id", activeWorkspace.id).eq("user_id", userData.user.id);
+      const { error: deleteError } = await supabase.rpc("delete_finance_organizer_workspace", { p_workspace_id: activeWorkspace.id });
       if (deleteError) throw deleteError;
       setWorkspaces(current => current.filter(item => item.id !== activeWorkspace.id));
       setActiveWorkspaceId(fallback.id); setActiveSection(null); setEditing(false);
