@@ -472,3 +472,11 @@
 .organizer-widget-chevron{display:none}
 
 @media(max-width:650px){.organizer-vera-assistant{bottom:calc(84px + env(safe-area-inset-bottom))!important}}
+
+
+/* Organizador · limpieza de navegación y espacio superior */
+.organizer-bottom-nav{display:none!important}
+@media(max-width:650px){
+ .organizer-main{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+ .organizer-vera-assistant{bottom:14px!important}
+}
