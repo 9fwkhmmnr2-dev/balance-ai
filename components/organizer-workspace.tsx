@@ -32,7 +32,7 @@ const widgetDefinitions: Array<{ id: WidgetId; title: string; description: strin
   { id: "operations", title: "Operaciones del negocio", description: "Proveedores, ingresos y gastos generales.", detail: "Administrá la actividad económica que no siempre pertenece a un proyecto." },
   { id: "accounts", title: "Cuentas por cobrar y pagar", description: "Facturas, vencimientos y pagos parciales.", detail: "Controlá lo que te deben y tus compromisos con proveedores." },
   { id: "overview", title: "Resumen y proyecciones", description: "Una visión consolidada de tu organización.", detail: "Reuní compromisos, presupuestos y actividad en un solo panorama." },
-  { id: "stock", title: "Stock", description: "Productos, variantes y existencias.", detail: "Administrá productos, compras, ventas y disponibilidad de mercadería." },
+  { id: "stock", title: "Stock", description: "Productos, variantes y existencias.", detail: "Administrá productos, variantes y cantidades disponibles." },
 ];
 const workspaceDefaults: Record<"personal" | "enterprise", WidgetId[]> = {
   personal: ["budgets", "calendar", "tasks", "notes"],
