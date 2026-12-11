@@ -18,7 +18,7 @@ const expenseCategories = ["Alquiler", "Servicios", "Herramientas y software", "
 const today = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-"); };
 const money = (value: number, currency: string) => { try { return new Intl.NumberFormat("es-AR", { style: "currency", currency, maximumFractionDigits: 2 }).format(value); } catch { return value.toLocaleString("es-AR") + " " + currency; } };
 
-export default function OrganizerBusinessOperations({ workspaceId, businessProfile }: { workspaceId: string; businessProfile: "freelancer" | "venture" | "company" | null }) {
+export default function OrganizerBusinessOperations({ workspaceId }: { workspaceId: string }) {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [clients, setClients] = useState<Client[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
