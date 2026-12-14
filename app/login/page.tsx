@@ -111,7 +111,7 @@ export default function LoginPage() {
         {mode === "register" && <div style={{ display: "grid", gap: 9, marginBottom: 18 }}>
           <label className="login-label" htmlFor="registration-birth-date">Fecha de nacimiento</label>
           <input id="registration-birth-date" type="date" required max={new Date().toISOString().slice(0, 10)} value={birthDate} onChange={e => setBirthDate(e.target.value)} style={{ width: "100%", boxSizing: "border-box", padding: 12, border: "1px solid #3B3D45", borderRadius: 9, background: "#101116", color: "#F2F0EB" }} />
-          <label style={{ display: "flex", gap: 9, alignItems: "flex-start", fontSize: 12, lineHeight: 1.5 }}><input type="checkbox" required checked={confirmAge} onChange={e => setConfirmAge(e.target.checked)} style={{ marginTop: 2 }} /><span>Confirmo que mi fecha de nacimiento es correcta. Entiendo que VERA requiere tener 18 años o más.</span></label>
+          <label style={{ display: "flex", gap: 9, alignItems: "flex-start", fontSize: 12, lineHeight: 1.5 }}><input type="checkbox" required checked={confirmAge} onChange={e => setConfirmAge(e.target.checked)} style={{ marginTop: 2 }} /><span>Confirmo que mi fecha de nacimiento es correcta. FINANCE.TRACK permite organizar tus finanzas; VERA y sus funciones de IA requieren tener 18 años o más.</span></label>
         </div>}
         <label className="login-label">Correo electrónico</label>
         <input type="email" required value={email} onChange={e => setEmail(e.target.value)} style={{ width: "100%", boxSizing: "border-box", padding: 12, border: "1px solid #3B3D45", borderRadius: 9, background: "#101116", color: "#F2F0EB", marginBottom: 18 }} />
