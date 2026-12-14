@@ -171,10 +171,10 @@ export default function OnboardingGate({
   const [step, setStep] = useState(0);
   const [frequency, setFrequency] = useState<Frequency | "">("");
   const [income, setIncome] = useState("");
-  const [currency, setCurrency] = useState("ARS");
-  const [countryCode, setCountryCode] = useState("AR");
-  const [nationalityCode, setNationalityCode] = useState("AR");
-  const [defaultCurrency, setDefaultCurrency] = useState("ARS");
+  const [currency, setCurrency] = useState("");
+  const [countryCode, setCountryCode] = useState("");
+  const [nationalityCode, setNationalityCode] = useState("");
+  const [defaultCurrency, setDefaultCurrency] = useState("");
   const [countries, setCountries] = useState<{ code: string; name: string; currencies: { code: string; name: string; symbol?: string }[] }[]>([]);
   const [nextPayDate, setNextPayDate] = useState("");
   const [incomeSources, setIncomeSources] = useState<string[]>([]);
@@ -183,14 +183,14 @@ export default function OnboardingGate({
   const [name, setName] = useState("");
   const [category, setCategory] = useState("housing");
   const [amount, setAmount] = useState("");
-  const [commitmentCurrency, setCommitmentCurrency] = useState("ARS");
+  const [commitmentCurrency, setCommitmentCurrency] = useState("");
   const [commitmentFrequency, setCommitmentFrequency] = useState<"weekly" | "monthly" | "yearly">("monthly");
   const [dueDate, setDueDate] = useState("");
   const [amountType, setAmountType] = useState<"exact" | "approximate">("exact");
   const [costType, setCostType] = useState<"fixed" | "variable">("fixed");
   const [isShared, setIsShared] = useState(false);
   const [reserveAmount, setReserveAmount] = useState("");
-  const [reserveCurrency, setReserveCurrency] = useState("ARS");
+  const [reserveCurrency, setReserveCurrency] = useState("");
   const [algorithmMode, setAlgorithmMode] = useState<"automatic" | "on-demand" | "follow-up" | "deep">("on-demand");
   const [priorities, setPriorities] = useState<string[]>(["saving", "expense_organization"]);
   const [alertIntensity, setAlertIntensity] = useState<"important_only" | "balanced" | "detailed">("balanced");
@@ -244,15 +244,15 @@ export default function OnboardingGate({
       if (profile) {
         if (profile.pay_frequency && profile.pay_frequency !== "not_set") setFrequency(profile.pay_frequency);
         setIncome(profile.typical_income?.toString() ?? "");
-        setCurrency(profile.currency ?? "ARS");
-        setCountryCode(profile.country_code ?? "AR");
-        setNationalityCode(profile.nationality_code ?? profile.country_code ?? "AR");
-        setDefaultCurrency(profile.default_currency ?? profile.currency ?? "ARS");
+        setCurrency(profile.currency ?? "");
+        setCountryCode(profile.country_code ?? "");
+        setNationalityCode(profile.nationality_code ?? "");
+        setDefaultCurrency(profile.default_currency ?? "");
         setNextPayDate(profile.next_pay_date ?? "");
         setIncomeSources(profile.income_sources ?? []);
         setExpenseCategories(profile.expense_categories ?? []);
         setReserveAmount(profile.protected_reserve_amount?.toString() ?? "");
-        setReserveCurrency(profile.protected_reserve_currency ?? profile.currency ?? "ARS");
+        setReserveCurrency(profile.protected_reserve_currency ?? "");
         if (profile.onboarding_completed && mode === "onboarding") setCompleted(true);
       }
       const { data: savedPreferences, error: preferencesError } = await supabase
@@ -309,7 +309,9 @@ export default function OnboardingGate({
 
   async function saveIncome() {
     if (!countryCode) throw new Error("Seleccioná tu país de residencia.");
+    if (!nationalityCode) throw new Error("Seleccioná tu país de origen.");
     if (!defaultCurrency) throw new Error("Seleccioná tu moneda predeterminada.");
+    if (income.trim() && !currency) throw new Error("Seleccioná la moneda de tu ingreso.");
     if (!frequency) throw new Error("Seleccioná la frecuencia de tus ingresos o indicá que actualmente no tenés ingresos.");
     const parsed = income ? parseLocalizedAmount(income) : null;
     if (income && (parsed === null || parsed < 0)) throw new Error("Ingresá un importe válido.");
@@ -344,6 +346,7 @@ export default function OnboardingGate({
     const parsed = parseLocalizedAmount(amount);
     if (!name.trim()) { setError("Ingresá un nombre para el gasto o compromiso."); return; }
     if (parsed === null || parsed <= 0) { setError("Ingresá un importe válido mayor que cero."); return; }
+    if (!commitmentCurrency) { setError("Seleccioná la moneda del importe."); return; }
     setSaving(true);
     const { data, error: insertError } = await supabase.from("financial_commitments").insert({
       user_id: userId,
@@ -369,6 +372,7 @@ export default function OnboardingGate({
   async function saveReserve() {
     const parsed = reserveAmount ? parseLocalizedAmount(reserveAmount) : null;
     if (reserveAmount && (parsed === null || parsed < 0)) throw new Error("Ingresá un importe válido para tu reserva.");
+    if (reserveAmount && !reserveCurrency) throw new Error("Seleccioná la moneda de tu reserva.");
     const { error: saveError } = await supabase.from("financial_profiles").update({
       protected_reserve_amount: parsed,
       protected_reserve_currency: reserveCurrency,
@@ -405,7 +409,7 @@ export default function OnboardingGate({
       }).eq("user_id", userId);
       if (finishError) throw finishError;
       setCompleted(true);
-      if (mode === "edit") router.push("/perfil");
+      router.replace("/");
     } catch {
       setError("No pudimos finalizar la configuración. Tus datos guardados siguen disponibles; intentá nuevamente.");
     } finally { setSaving(false); }
@@ -415,6 +419,7 @@ export default function OnboardingGate({
     setSaving(true); setError("");
     try {
       if (step === 0) await saveIncome();
+      if ((step === 1 || step === 2) && !expenseCategories.some((value) => (step === 1 ? essentialCategories : otherCategories).some((item) => item.value === value)) && !commitments.some((item) => (step === 1 ? essentialCategories : otherCategories).some((category) => category.value === item.category))) throw new Error("Elegí al menos una categoría o registrá un compromiso para continuar.");
       if (step === 1 || step === 2) await saveCategories();
       if (step === 3) await saveReserve();
       if (step === 4) {
@@ -499,7 +504,7 @@ export default function OnboardingGate({
   if (loading) return <FinanceTrackLoader message="Preparando tu espacio" />;
   if (completed) return <>{children}</>;
 
-  const progressWidth = ((step + 1) / steps.length) * 100;
+  const progressWidth = completion;
   const currentCategories = step === 1 ? essentialCategories : otherCategories;
   const countryOptions: PickerOption[] = countries.map((item) => ({
     value: item.code,
@@ -542,10 +547,7 @@ export default function OnboardingGate({
                 setCountryCode(nextCode);
                 if (selected?.currencies.length) {
                   const preferred = selected.currencies.find((item) => item.code === "USD") ?? selected.currencies[0];
-                  setDefaultCurrency(preferred.code);
-                  setCurrency(preferred.code);
-                  setCommitmentCurrency(preferred.code);
-                  setReserveCurrency(preferred.code);
+                  setDefaultCurrency("");
                 }
               }} />
             </div>
@@ -683,7 +685,7 @@ export default function OnboardingGate({
           <button type="button" className="onboarding-skip" disabled={saving || step === 0} onClick={() => { setError(""); setStep((current) => current - 1); }}>Anterior</button>
           <button type="button" className="onboarding-submit" disabled={saving} onClick={next}>{saving ? "Guardando..." : step === 4 ? "Guardar preferencias y continuar" : step === 5 ? "Continuar a revisión" : step === 6 ? "Finalizar configuración" : "Guardar y continuar"}</button>
         </div>
-        {step < 5 && <button type="button" className="onboarding-skip" disabled={saving} onClick={skipStep}>Completar esta etapa más tarde</button>}
+        {step > 0 && step < 5 && <button type="button" className="onboarding-skip" disabled={saving} onClick={skipStep}>Completar esta etapa más tarde</button>}
         {mode === "edit" && <a className="onboarding-skip" href="/perfil">Volver al perfil</a>}
         <p className="onboarding-privacy">Tus datos son privados, podés modificarlos y eliminar compromisos cuando quieras.</p>
       </section>
