@@ -4,12 +4,14 @@ import OnboardingGate from "../components/onboarding-gate";
 import DashboardStats from "../components/dashboard-stats";
 import QuickMovement from "../components/quick-movement";
 import NavigationIcon, { type NavigationIconName } from "../components/navigation-icon";
+import PublicHomeGate from "../components/public-home";
 
 const navigation: Array<{ label: string; href: string; icon: NavigationIconName }> = [{ label: "Inicio", href: "/", icon: "home" }, { label: "Movimientos", href: "/movimientos", icon: "receipt" }, { label: "Mis cuentas", href: "/cuentas", icon: "wallet" }, { label: "Organizador", href: "/organizador", icon: "activity" }, { label: "Objetivos", href: "/objetivos", icon: "target" }, { label: "Conversor", href: "/conversor", icon: "exchange" }, { label: "Notificaciones", href: "/notificaciones", icon: "bell" }, { label: "FINANCE WRAPPED", href: "/wrapped", icon: "sparkles" }, { label: "VERA IA", href: "/vera", icon: "vera" }];
 
 export default function Home() {
   return (
-    <AuthGuard>
+    <PublicHomeGate>
+      <AuthGuard>
       <OnboardingGate>
         <div className="dashboard">
           <aside className="sidebar">
@@ -29,6 +31,7 @@ export default function Home() {
           <QuickMovement showButton />
         </div>
       </OnboardingGate>
-    </AuthGuard>
+      </AuthGuard>
+    </PublicHomeGate>
   );
 }
