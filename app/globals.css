@@ -3592,3 +3592,24 @@ button[role="tab"][aria-selected="true"]{background:#493260;border-color:#9b7bd1
   .ft-business-analysis-filters label{display:flex;align-items:center;gap:4px;color:#A6A095;font-size:9px}
   .ft-business-analysis-filters select{max-width:110px;padding:6px 7px;border:1px solid rgba(214,184,121,.25);border-radius:8px;background:#201E1A;color:#E6D2A7;font-size:9px}
 }
+
+/* CTA flotante: respetar el área segura en móviles */
+.quick-add-button {
+  bottom: max(20px, calc(env(safe-area-inset-bottom) + 14px));
+}
+.quick-add-button.is-compact .quick-add-label {
+  display: none;
+}
+.ft-profile-trigger-icon svg,
+.ft-profile-option-icon svg {
+  width: 19px;
+  height: 19px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ft-profile-trigger-icon.is-personal,
+.ft-profile-option-icon.is-personal { color: #C6A56A; }
+.ft-profile-trigger-icon.is-business,
+.ft-profile-option-icon.is-business { color: #A99BEA; }
