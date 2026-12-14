@@ -94,10 +94,10 @@ export default function CurrencyPicker({ value, onChange, label = "Moneda", disa
   }
 
   return (
-    <div>
+    <div style={{ width: "100%", minWidth: 0, maxWidth: "100%" }}>
       <button type="button" disabled={disabled} aria-haspopup="dialog" aria-expanded={open} onClick={() => { setQuery(""); setFavoriteError(""); setOpen(true); }}
-        style={{ width: "100%", minHeight: variant === "light" ? 45 : 44, boxSizing: "border-box", padding: "10px 12px", borderRadius: variant === "light" ? 9 : 10, border: variant === "light" ? "1px solid #E3DFD5" : "1px solid #343640", background: variant === "light" ? "#FFFFFF" : "#17191F", color: variant === "light" ? "#0D0D0D" : "#F2F0EB", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, textAlign: "left", cursor: disabled ? "not-allowed" : "pointer" }}>
-        <span>{selected ? <><strong>{selected.code}</strong> · {selected.name}</> : value || "Seleccionar moneda"}</span><span aria-hidden="true">⌄</span>
+        style={{ width: "100%", minWidth: 0, maxWidth: "100%", minHeight: variant === "light" ? 45 : 44, boxSizing: "border-box", padding: "10px 12px", borderRadius: variant === "light" ? 9 : 10, border: variant === "light" ? "1px solid #E3DFD5" : "1px solid #343640", background: variant === "light" ? "#FFFFFF" : "#17191F", color: variant === "light" ? "#0D0D0D" : "#F2F0EB", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, textAlign: "left", cursor: disabled ? "not-allowed" : "pointer" }}>
+        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{selected ? <><strong>{selected.code}</strong> · {selected.name}</> : value || "Seleccionar moneda"}</span><span aria-hidden="true" style={{ flexShrink: 0 }}>⌄</span>
       </button>
       {open && (
         <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setOpen(false); }}
