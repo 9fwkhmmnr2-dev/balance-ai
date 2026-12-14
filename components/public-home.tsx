@@ -48,12 +48,6 @@ function WelcomePage() {
         <section className="welcome-features">
           <div className="welcome-section-heading"><small>MÁS CLARIDAD. MEJORES DECISIONES.</small><h2>Todo lo importante, conectado.</h2></div>
           <div className="welcome-feature-grid">
-            <article className="welcome-feature"><span className="welcome-feature-index">01 / DIAGNÓSTICO</span><h3>Conocé tu salud financiera</h3><p>Un diagnóstico que se actualiza con tus movimientos y te ayuda a entender cómo evoluciona tu situación.</p></article>
-            <article className="welcome-feature"><span className="welcome-feature-index">02 / FLEXIBILIDAD</span><h3>Personal o Negocio, en un toque</h3><p>Organizá tus finanzas personales y las de tu actividad desde una misma experiencia.</p></article>
-            <article className="welcome-feature"><span className="welcome-feature-index">03 / INTELIGENCIA</span><h3>Decidí mejor con VERA</h3><p>Analizá tu información financiera y encontrá nuevas perspectivas para planificar.</p></article>
-          </div>
-        </div>
-          <div className="welcome-feature-grid">
             <article className="welcome-feature"><span className="welcome-feature-index">01</span><h3>Diagnóstico financiero actualizado</h3></article>
             <article className="welcome-feature"><span className="welcome-feature-index">02</span><h3>Personal o Negocio en un toque</h3></article>
             <article className="welcome-feature"><span className="welcome-feature-index">03</span><h3>Análisis inteligente con VERA</h3></article>
