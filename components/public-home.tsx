@@ -46,7 +46,10 @@ function WelcomePage() {
         </section>
 
         <section className="welcome-features">
-          <div className="welcome-section-heading"><small>MÁS CLARIDAD. MEJORES DECISIONES.</small><h2>Todo lo importante, conectado.</h2></div>
+          <div className="welcome-section-heading">
+            <small>MÁS CLARIDAD. MEJORES DECISIONES.</small>
+            <h2>Todo lo importante, conectado.</h2>
+          </div>
           <div className="welcome-feature-grid">
             <article className="welcome-feature"><span className="welcome-feature-index">01</span><h3>Diagnóstico financiero actualizado</h3></article>
             <article className="welcome-feature"><span className="welcome-feature-index">02</span><h3>Personal o Negocio en un toque</h3></article>
