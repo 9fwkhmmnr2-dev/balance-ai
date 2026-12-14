@@ -11,14 +11,25 @@ export default function AuthCallbackPage() {
   useEffect(() => {
     let active = true;
     async function confirmAccount() {
-      const code = new URLSearchParams(window.location.search).get("code");
-      if (!code) {
-        setMessage("No encontramos el código de confirmación. Volvé a registrarte o iniciá sesión.");
-        return;
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get("code");
+      const tokenHash = params.get("token_hash");
+      let confirmationError: Error | null = null;
+      if (tokenHash) {
+        const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type: "signup" });
+        confirmationError = error;
+      } else if (code) {
+        const { error } = await supabase.auth.exchangeCodeForSession(code);
+        confirmationError = error;
+      } else {
+        const { data: existingSession } = await supabase.auth.getSession();
+        if (!existingSession.session) {
+          setMessage("No encontramos un enlace de confirmación válido. Abrí el enlace más reciente del correo o solicitá uno nuevo.");
+          return;
+        }
       }
-      const { error } = await supabase.auth.exchangeCodeForSession(code);
-      if (error) {
-        setMessage("No pudimos confirmar tu cuenta. El enlace puede haber vencido.");
+      if (confirmationError) {
+        setMessage("No pudimos confirmar tu cuenta. Si abriste el correo en otro navegador, solicitá un nuevo enlace de confirmación.");
         return;
       }
       const { data: auth } = await supabase.auth.getUser();
@@ -35,13 +46,13 @@ export default function AuthCallbackPage() {
       if (typeof birthDate === "string" && acceptedTerms && acceptedPrivacy) {
         const { data: session } = await supabase.auth.getSession();
         if (!session.session) {
-          setMessage("Tu cuenta se confirmó, pero necesitamos que vuelvas a iniciar sesión para terminar el registro.");
+          setMessage("Tu correo se confirmó, pero no pudimos recuperar la sesión en este navegador. Iniciá sesión para continuar.");
           return;
         }
         const response = await fetch("/api/legal/accept", {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.session.access_token}` },
-          body: JSON.stringify({ birthDate, acceptedTerms, acceptedPrivacy, aiDataConsent }),
+          body: JSON.stringify({ birthDate, acceptedTerms, acceptedPrivacy, aiDataConsent, confirmAdult: true }),
         });
         const payload = await response.json();
         if (!response.ok) {
