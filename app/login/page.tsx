@@ -6,11 +6,11 @@ import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabase";
 import { PRIVACY_VERSION, TERMS_VERSION } from "../../lib/legal-versions";
 
-async function saveAcceptance(accessToken: string, input: { acceptedTerms: boolean; acceptedPrivacy: boolean; aiDataConsent: boolean }) {
+async function saveAcceptance(accessToken: string, input: { acceptedTerms: boolean; acceptedPrivacy: boolean; aiDataConsent: boolean; birthDate: string }) {
   const response = await fetch("/api/legal/accept", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${accessToken}` },
-    body: JSON.stringify(input),
+    body: JSON.stringify({ ...input, confirmAdult: true }),
   });
   const payload = await response.json();
   if (!response.ok) throw new Error(payload.error || "No pudimos guardar la aceptación.");
@@ -42,7 +42,7 @@ export default function LoginPage() {
       if (mode === "register") {
         if (!acceptedTerms || !acceptedPrivacy) throw new Error("Tenés que aceptar los Términos y la Política de Privacidad.");
         if (!birthDate || !confirmAge) throw new Error("Ingresá y confirmá tu fecha de nacimiento.");
-        const acceptance = { acceptedTerms, acceptedPrivacy, aiDataConsent };
+        const acceptance = { acceptedTerms, acceptedPrivacy, aiDataConsent, birthDate };
         const { data, error } = await supabase.auth.signUp({
           email,
           password,
