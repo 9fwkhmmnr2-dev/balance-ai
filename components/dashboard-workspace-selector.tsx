@@ -16,7 +16,9 @@ export default function DashboardWorkspaceSelector({ options, selectedId, onSele
   return (
     <>
       <button type="button" className="ft-profile-trigger" onClick={() => setOpen(true)} aria-haspopup="dialog" aria-expanded={open}>
-        <span className="ft-profile-trigger-icon" aria-hidden="true">{active.kind === "personal" ? "♙" : "▣"}</span>
+        <span className={`ft-profile-trigger-icon ${active.kind === "personal" ? "is-personal" : "is-business"}`} aria-hidden="true">
+          {active.kind === "personal" ? <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.2" /><path d="M5.5 19c.5-3.1 2.8-5 6.5-5s6 1.9 6.5 5" /></svg> : <svg viewBox="0 0 24 24" fill="none"><path d="M4 20V8.5L12 4l8 4.5V20H4Z" /><path d="M8 20v-5h8v5M8 9h.01M12 9h.01M16 9h.01" /></svg>}
+        </span>
         <span>{label}</span><span className="ft-profile-chevron" aria-hidden="true">▾</span>
       </button>
       {open && <div className="ft-profile-sheet-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) setOpen(false); }}>
@@ -27,7 +29,9 @@ export default function DashboardWorkspaceSelector({ options, selectedId, onSele
             {options.map(option => {
               const selected = option.id === active.id;
               return <button type="button" key={option.id} className={selected ? "active" : ""} onClick={() => { onSelect(option.id); setOpen(false); }}>
-                <span className="ft-profile-option-icon" aria-hidden="true">{option.kind === "personal" ? "♙" : "▣"}</span>
+                <span className={`ft-profile-option-icon ${option.kind === "personal" ? "is-personal" : "is-business"}`} aria-hidden="true">
+                  {option.kind === "personal" ? <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.2" /><path d="M5.5 19c.5-3.1 2.8-5 6.5-5s6 1.9 6.5 5" /></svg> : <svg viewBox="0 0 24 24" fill="none"><path d="M4 20V8.5L12 4l8 4.5V20H4Z" /><path d="M8 20v-5h8v5M8 9h.01M12 9h.01M16 9h.01" /></svg>}
+                </span>
                 <span>{option.kind === "personal" ? "Personal" : "Negocio · " + option.label}</span>
                 {selected && <strong aria-label="Perfil activo">✓</strong>}
               </button>;
