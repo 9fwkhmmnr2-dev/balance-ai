@@ -26,7 +26,7 @@ export default function Home() {
             <DashboardStats />
             <footer className="dashboard-footer">FINANCETRACK · Entendé tu dinero</footer>
           </main>
-          <QuickMovement showButton={false} />
+          <QuickMovement showButton />
         </div>
       </OnboardingGate>
     </AuthGuard>
