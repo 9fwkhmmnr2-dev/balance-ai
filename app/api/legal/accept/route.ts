@@ -5,15 +5,22 @@ import { AI_CONSENT_VERSION, PRIVACY_VERSION, TERMS_VERSION, VERA_PRIVACY_VERSIO
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-function isAdult(birthDate: unknown) {
-  if (typeof birthDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return false;
+function parseBirthDate(birthDate: unknown) {
+  if (typeof birthDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return null;
   const [year, month, day] = birthDate.split("-").map(Number);
   const date = new Date(Date.UTC(year, month - 1, day));
-  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return false;
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  if (date.getTime() > Date.now()) return null;
+  return { year, month, day };
+}
+
+function isAdult(birthDate: unknown) {
+  const parsed = parseBirthDate(birthDate);
+  if (!parsed) return false;
   const now = new Date();
-  let age = now.getUTCFullYear() - year;
-  const beforeBirthday = now.getUTCMonth() + 1 < month ||
-    (now.getUTCMonth() + 1 === month && now.getUTCDate() < day);
+  let age = now.getUTCFullYear() - parsed.year;
+  const beforeBirthday = now.getUTCMonth() + 1 < parsed.month ||
+    (now.getUTCMonth() + 1 === parsed.month && now.getUTCDate() < parsed.day);
   if (beforeBirthday) age -= 1;
   return age >= 18;
 }
@@ -60,18 +67,19 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Indicá tu preferencia para el procesamiento mediante IA." }, { status: 400 });
     }
     const verifiesAge = body.birthDate !== undefined;
-    if (verifiesAge && (body.confirmAdult !== true || !isAdult(body.birthDate))) {
-      return NextResponse.json({ error: "VERA está disponible únicamente para personas de 18 años o más. No guardamos tu fecha de nacimiento." }, { status: 403 });
+    if (verifiesAge && (body.confirmAdult !== true || !parseBirthDate(body.birthDate))) {
+      return NextResponse.json({ error: "Confirmá una fecha de nacimiento válida. No guardamos tu fecha de nacimiento." }, { status: 400 });
     }
+    const ageEligible = verifiesAge && isAdult(body.birthDate);
 
     const acceptedAt = new Date().toISOString();
     const acceptanceValues = {
       ...(verifiesAge ? {
-        age_eligible: true,
+        age_eligible: ageEligible,
         minimum_age_years: 18,
-        vera_terms_version: VERA_TERMS_VERSION,
-        vera_privacy_version: VERA_PRIVACY_VERSION,
-        vera_accepted_at: acceptedAt,
+        vera_terms_version: ageEligible ? VERA_TERMS_VERSION : null,
+        vera_privacy_version: ageEligible ? VERA_PRIVACY_VERSION : null,
+        vera_accepted_at: ageEligible ? acceptedAt : null,
       } : {}),
       terms_version: TERMS_VERSION,
       privacy_version: PRIVACY_VERSION,
@@ -97,7 +105,7 @@ export async function POST(request: Request) {
         return NextResponse.json({ error: "No pudimos crear el registro de aceptaciones. Intentá nuevamente." }, { status: 503 });
       }
     }
-    return NextResponse.json({ ok: true, ageEligible: verifiesAge });
+    return NextResponse.json({ ok: true, ageEligible });
   } catch {
     return NextResponse.json({ error: "No pudimos completar la actualización." }, { status: 400 });
   }
