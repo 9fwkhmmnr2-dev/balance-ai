@@ -244,7 +244,7 @@ export default function OnboardingGate({
       if (profile) {
         if (profile.pay_frequency && profile.pay_frequency !== "not_set") setFrequency(profile.pay_frequency);
         setIncome(profile.typical_income?.toString() ?? "");
-        setCurrency(profile.currency ?? "");
+        setCurrency(profile.currency ?? profile.default_currency ?? "");
         setCountryCode(profile.country_code ?? "");
         setNationalityCode(profile.nationality_code ?? "");
         setDefaultCurrency(profile.default_currency ?? "");
@@ -252,7 +252,7 @@ export default function OnboardingGate({
         setIncomeSources(profile.income_sources ?? []);
         setExpenseCategories(profile.expense_categories ?? []);
         setReserveAmount(profile.protected_reserve_amount?.toString() ?? "");
-        setReserveCurrency(profile.protected_reserve_currency ?? "");
+        setReserveCurrency(profile.protected_reserve_currency ?? profile.default_currency ?? "");
         if (profile.onboarding_completed && mode === "onboarding") setCompleted(true);
       }
       const { data: savedPreferences, error: preferencesError } = await supabase
