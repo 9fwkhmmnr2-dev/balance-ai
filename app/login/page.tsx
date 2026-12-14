@@ -56,7 +56,14 @@ export default function LoginPage() {
             },
           },
         });
-        if (error) throw error;
+        if (error) {
+          if (/already registered|already exists|user exists/i.test(error.message)) {
+            setExistingAccount(true);
+            setMessage("Esta cuenta ya está creada. Iniciá sesión con tu contraseña.");
+            return;
+          }
+          throw error;
+        }
         if (!data.session && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
           setExistingAccount(true);
           setMessage("Esta cuenta ya está creada. Iniciá sesión con tu contraseña.");
