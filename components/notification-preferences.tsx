@@ -32,7 +32,6 @@ export default function NotificationPreferences() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const [emailSaved, setEmailSaved] = useState(false);
   const [accountEmail, setAccountEmail] = useState<string | null>(null);
   const [error, setError] = useState("");
 
@@ -49,7 +48,6 @@ export default function NotificationPreferences() {
         if (!response.ok) throw new Error(payload.error || "No pudimos cargar las preferencias.");
         if (active) {
           setPreferences({ ...defaults, ...payload.preferences, module_preferences: { ...defaults.module_preferences, ...(payload.preferences?.module_preferences ?? {}) } });
-          setEmailSaved(Boolean(payload.preferences?.email_enabled));
           setAccountEmail(payload.email ?? null);
         }
       } catch (cause) { if (active) setError(cause instanceof Error ? cause.message : "No pudimos cargar las preferencias."); }
@@ -78,7 +76,6 @@ export default function NotificationPreferences() {
       const payload = await response.json();
       if (!response.ok) throw new Error(payload.error || "No pudimos guardar tus preferencias.");
       setPreferences({ ...defaults, ...payload.preferences, module_preferences: { ...defaults.module_preferences, ...(payload.preferences?.module_preferences ?? {}) } });
-      setEmailSaved(Boolean(payload.preferences?.email_enabled));
       setMessage("Preferencias guardadas correctamente.");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "No pudimos guardar tus preferencias."); }
     finally { setSaving(false); }
