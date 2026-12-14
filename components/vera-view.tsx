@@ -1001,11 +1001,26 @@ export default function VeraView() {
                 </span>
                 <span className="chevron" aria-hidden="true">{showGoldModeMenu ? "⌃" : "⌄"}</span>
               </button>
-              {showGoldModeMenu && <div className="vera-mode-menu" id="vera-main-mode-menu" role="listbox" aria-label="Elegir modo de VERA">{!isPlus ? "<button type=\"button\" className=\"vera-mode-option active\" aria-pressed=\"true\" onClick={() => { setSelectedMode(\"gold\"); setShowGoldModeMenu(false); }}><span className=\"mode-symbol\" aria-hidden=\"true\">✧</span><span className=\"mode-copy\"><strong>VERA</strong><small>Asistente financiero</small></span><span className=\"mode-state\">Activo</span></button>" : <>{goldButton}<button type="button" className={"vera-mode-option agent" + (selectedMode === "agent" ? " active" : "")} aria-pressed={selectedMode === "agent"} onClick={() => { setSelectedMode("agent"); setShowGoldModeMenu(false); }}>
-                  <span className="mode-symbol" aria-hidden="true">◇</span>
-                  <span className="mode-copy"><strong>AGENT</strong><small>Prepara acciones para tu aprobación</small></span>
-                  {selectedMode === "agent" && <span className="mode-state">Activo</span>}
-                </button></>}</div>}
+              {showGoldModeMenu && <div className="vera-mode-menu" id="vera-main-mode-menu" role="listbox" aria-label="Elegir modo de VERA">
+                {!isPlus ? (
+                  <button type="button" className="vera-mode-option active" aria-pressed="true" onClick={() => { setSelectedMode("gold"); setShowGoldModeMenu(false); }}>
+                    <span className="mode-symbol" aria-hidden="true">✧</span>
+                    <span className="mode-copy"><strong>VERA</strong><small>Asistente financiero</small></span>
+                    <span className="mode-state">Activo</span>
+                  </button>
+                ) : <>
+                  <button type="button" className={"vera-mode-option" + (selectedMode === "gold" ? " active" : "")} aria-pressed={selectedMode === "gold"} onClick={() => { setSelectedMode("gold"); setShowGoldModeMenu(false); }}>
+                    <span className="mode-symbol" aria-hidden="true">✧</span>
+                    <span className="mode-copy"><strong>VERA GOLD</strong><small>Copilot y Planner integrados</small></span>
+                    {selectedMode === "gold" && <span className="mode-state">Activo</span>}
+                  </button>
+                  <button type="button" className={"vera-mode-option agent" + (selectedMode === "agent" ? " active" : "")} aria-pressed={selectedMode === "agent"} onClick={() => { setSelectedMode("agent"); setShowGoldModeMenu(false); }}>
+                    <span className="mode-symbol" aria-hidden="true">◇</span>
+                    <span className="mode-copy"><strong>AGENT</strong><small>Prepara acciones para tu aprobación</small></span>
+                    {selectedMode === "agent" && <span className="mode-state">Activo</span>}
+                  </button>
+                </>}
+              </div>}
             </div>
           </div>
           {usage && <div aria-live="polite" style={{ padding: "0 18px 8px", textAlign: "right", fontSize: "11px", color: "#b9a8d7" }}>{usage.remaining} de {usage.maxCredits} mensajes disponibles · {usage.plan === "plus" ? "FINANCE PLUS" : "FREE"}</div>}
