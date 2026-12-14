@@ -83,7 +83,6 @@ export default function NotificationPreferences() {
 
   const toggle = (key: keyof Preferences, value: boolean) => {
     setPreferences(current => ({ ...current, [key]: value }));
-    if (key === "email_enabled") setEmailSaved(false);
   };
 
   if (loading) return <div style={card}>Cargando preferencias de comunicación…</div>;
