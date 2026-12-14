@@ -43,7 +43,7 @@ const periodLabels: Record<Period, string> = { daily: "Hoy", weekly: "Últimos 7
 type VeraMode = "gold" | "agent";
 
 const veraCapabilities: Record<VeraMode, { title: string; description: string; examples: string[] }> = {
-  gold: { title: "VERA GOLD", description: "Análisis inteligente, recomendaciones y planificación en una sola experiencia. Copilot y Planner trabajan integrados para ayudarte a comprender tus finanzas, detectar oportunidades y organizar tus próximos pasos, sin modificar registros.", examples: ["¿En qué categorías gasté más este mes?", "Organizá mis tareas de esta semana por prioridad.", "¿Qué oportunidades de ahorro encontrás en mis gastos?"] },
+  gold: { title: "VERA", description: "Análisis inteligente, recomendaciones y planificación en una sola experiencia. Copilot y Planner trabajan integrados para ayudarte a comprender tus finanzas, detectar oportunidades y organizar tus próximos pasos, sin modificar registros.", examples: ["¿En qué categorías gasté más este mes?", "Organizá mis tareas de esta semana por prioridad.", "¿Qué oportunidades de ahorro encontrás en mis gastos?"] },
   agent: { title: "AGENT · ejecución con aprobación", description: "AGENT prepara acciones sobre los módulos habilitados. Siempre vas a poder revisar cada propuesta y aprobarla antes de que se guarde.", examples: ["Creá una tarea para revisar mis gastos del mes.", "Reprogramá mi tarea de seguimiento para el 15 de diciembre de 2026.", "Agregá estos productos a mi lista de compras."] }
 };
 
@@ -996,23 +996,16 @@ export default function VeraView() {
                 onClick={() => setShowGoldModeMenu((current) => !current)}
               >
                 <span>
-                  <strong>{selectedMode === "agent" ? "AGENT" : "VERA GOLD"}</strong>
-                  <small>{selectedMode === "agent" ? "Acciones con aprobación" : "Análisis, recomendaciones y planificación"}</small>
+                  <strong>{isPlus ? (selectedMode === "agent" ? "AGENT" : "VERA GOLD") : "VERA"}</strong>
+                  <small>{!isPlus ? "Asistente financiero" : selectedMode === "agent" ? "Acciones con aprobación" : "Análisis, recomendaciones y planificación"}</small>
                 </span>
                 <span className="chevron" aria-hidden="true">{showGoldModeMenu ? "⌃" : "⌄"}</span>
               </button>
-              {showGoldModeMenu && <div className="vera-mode-menu" id="vera-main-mode-menu" role="listbox" aria-label="Elegir modo de VERA">
-                <button type="button" className={"vera-mode-option" + (selectedMode === "gold" ? " active" : "")} aria-pressed={selectedMode === "gold"} onClick={() => { setSelectedMode("gold"); setShowGoldModeMenu(false); }}>
-                  <span className="mode-symbol" aria-hidden="true">✧</span>
-                  <span className="mode-copy"><strong>VERA GOLD</strong><small>Copilot y Planner integrados</small></span>
-                  {selectedMode === "gold" && <span className="mode-state">Activo</span>}
-                </button>
-                <button type="button" className={"vera-mode-option agent" + (selectedMode === "agent" ? " active" : "")} aria-pressed={selectedMode === "agent"} onClick={() => { setSelectedMode("agent"); setShowGoldModeMenu(false); }}>
+              {showGoldModeMenu && <div className="vera-mode-menu" id="vera-main-mode-menu" role="listbox" aria-label="Elegir modo de VERA">{!isPlus ? "<button type=\"button\" className=\"vera-mode-option active\" aria-pressed=\"true\" onClick={() => { setSelectedMode(\"gold\"); setShowGoldModeMenu(false); }}><span className=\"mode-symbol\" aria-hidden=\"true\">✧</span><span className=\"mode-copy\"><strong>VERA</strong><small>Asistente financiero</small></span><span className=\"mode-state\">Activo</span></button>" : <>{goldButton}<button type="button" className={"vera-mode-option agent" + (selectedMode === "agent" ? " active" : "")} aria-pressed={selectedMode === "agent"} onClick={() => { setSelectedMode("agent"); setShowGoldModeMenu(false); }}>
                   <span className="mode-symbol" aria-hidden="true">◇</span>
                   <span className="mode-copy"><strong>AGENT</strong><small>Prepara acciones para tu aprobación</small></span>
                   {selectedMode === "agent" && <span className="mode-state">Activo</span>}
-                </button>
-              </div>}
+                </button></>}</div>}
             </div>
           </div>
           {usage && <div aria-live="polite" style={{ padding: "0 18px 8px", textAlign: "right", fontSize: "11px", color: "#b9a8d7" }}>{usage.remaining} de {usage.maxCredits} mensajes disponibles · {usage.plan === "plus" ? "FINANCE PLUS" : "FREE"}</div>}
