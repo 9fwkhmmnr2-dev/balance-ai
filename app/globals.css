@@ -473,8 +473,14 @@ a {
 
 .onboarding-income {
   display: grid;
-  grid-template-columns: 1fr 105px;
-  gap: 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 105px);
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+.onboarding-income > * {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .onboarding-options {
