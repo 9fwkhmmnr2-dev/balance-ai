@@ -523,12 +523,7 @@ export default function OnboardingGate({
         <h1>{mode === "edit" ? "Actualizá tu perfil financiero." : "Conozcamos tu economía."}</h1>
         <p className="onboarding-description">Completá tu información poco a poco. Podés volver a cada etapa y modificarla cuando quieras.</p>
 
-        <div style={{ display: "flex", justifyContent: "space-between", gap: 12, margin: "22px 0 9px", color: "#B7B5BC", fontSize: 12 }}>
-          <span>Etapa {step + 1} de {steps.length}</span><strong style={{ color: "#C8A96B" }}>{completion}% completo</strong>
-        </div>
-        <div role="progressbar" aria-label="Completitud del perfil financiero" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completion} style={{ height: 7, borderRadius: 20, background: "#30323A", overflow: "hidden" }}>
-          <div style={{ width: progressWidth + "%", height: "100%", borderRadius: 20, background: "linear-gradient(90deg,#8F72C5,#C8A96B)", transition: "width .25s ease" }} />
-        </div>
+        <p className="onboarding-step" style={{ margin: "22px 0 9px", color: "#C8A96B" }}>Etapa {step + 1} de {steps.length}</p>
 
         <div style={{ display: "flex", gap: 6, margin: "18px 0 24px" }}>
           {steps.map((item, index) => (
