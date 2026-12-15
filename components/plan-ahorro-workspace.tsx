@@ -415,7 +415,7 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
         {!isPlus && <p className={styles.helper}>Free: {baskets.length}/2 canastas guardadas.</p>}
       </section>}
 
-      {activeSection === "resumen" && <section className={`${styles.panel} ${styles.summaryPanel}`}>
+      {activeSection === "resumen" && <section className={`${styles.panel} ${styles.summaryPanel}`} data-tour-target="canasta-summary">
         <div className={styles.panelHeading}>
           <div><p className={styles.eyebrow}>CONTROL DE COMPRA</p><h2>Tu compra, bajo control</h2></div>
           <span className={styles.counter}>{items.length} productos</span>
