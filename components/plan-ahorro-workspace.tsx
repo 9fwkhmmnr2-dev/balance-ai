@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import styles from "./plan-ahorro.module.css";
 import { supabase } from "@/lib/supabase";
 import PlanAhorroMarket from "./plan-ahorro-market";
+import CanastaGuidedTour from "./canasta-guided-tour";
 
 type ShoppingItem = {
   id: number;
@@ -343,6 +344,7 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
 
   return (
     <>
+      <CanastaGuidedTour />
       <nav className={styles.sectionNav} aria-label="Secciones de Canasta">
         {([["resumen","Resumen"],["comparador","Comparador"],["lista",`Mi lista (${items.length})`],["vera","VERA GOLD"]] as const).filter(([key]) => key !== "vera" || isPlus).map(([key,label]) => <button key={key} type="button" data-tour-target={key === "comparador" ? "canasta-comparator-tab" : key === "lista" ? "canasta-list-tab" : undefined} className={activeSection === key ? styles.sectionTabActive : styles.sectionTab} onClick={() => setActiveSection(key)} aria-current={activeSection === key ? "page" : undefined}>{label}</button>)}
       </nav>
