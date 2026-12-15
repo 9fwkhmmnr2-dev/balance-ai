@@ -65,6 +65,15 @@ export default function CurrencyConverterView() {
   useEffect(() => {
     if (new URLSearchParams(window.location.search).get("section") === "cotizaciones") setActiveSection("quotes");
   }, []);
+  useEffect(() => {
+    const onTourStep = (event: Event) => {
+      const step = (event as CustomEvent<number>).detail;
+      if (step >= 4) setMode("advanced");
+      else setMode("quick");
+    };
+    window.addEventListener("finance:converter-tour-step", onTourStep);
+    return () => window.removeEventListener("finance:converter-tour-step", onTourStep);
+  }, []);
   const [to, setTo] = useState("USD");
   const [usdSource, setUsdSource] = useState<"oficial" | "mep" | "blue">("oficial");
   const [selectedSources, setSelectedSources] = useState<string[]>(["oficial", "mep", "blue"]);
@@ -249,7 +258,7 @@ export default function CurrencyConverterView() {
         </div>
         {activeSection === "converter" ? (
           <>
-        <div className="converter-mode-switch" role="tablist" aria-label="Modalidad de conversión">
+        <div data-tour-target="converter-mode-switch" className="converter-mode-switch" role="tablist" aria-label="Modalidad de conversión">
           <button type="button" role="tab" aria-selected={mode === "quick"} className={mode === "quick" ? "selected" : ""} onClick={() => setMode("quick")}>
             <span aria-hidden="true">⇄</span>
             <span><strong>Conversión rápida</strong><small>Una equivalencia directa</small></span>
@@ -267,12 +276,12 @@ export default function CurrencyConverterView() {
               <span className={"converter-live-label " + (activeSourceLoading ? "pending" : activeSourceError ? "failed" : "connected")}><i /> {activeSourceLoading ? "Actualizando" : activeSourceError ? "Sin conexión" : "Fuente conectada"}</span>
             </div>
 
-            <label className="converter-amount-field">
+            <label data-tour-target="converter-amount" className="converter-amount-field">
               <span>Importe</span>
               <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Ingresá un importe" />
             </label>
 
-            <div className="converter-currency-row">
+            <div data-tour-target="converter-currencies" className="converter-currency-row">
               <label><span>De</span><CurrencyPicker value={from} onChange={setFrom} label="Moneda de origen" /></label>
               <button className="converter-swap" type="button" onClick={swapCurrencies} aria-label="Intercambiar monedas">⇄</button>
               <label><span>A</span><CurrencyPicker value={to} onChange={setTo} label="Moneda de destino" /></label>
@@ -290,7 +299,7 @@ export default function CurrencyConverterView() {
               </label>
             )}
 
-            <div className="converter-result-placeholder">
+            <div data-tour-target="converter-result" className="converter-result-placeholder">
               <span>Resultado de la conversión</span>
               {isStandardCurrencyPair ? (
                 loading ? <strong>Consultando cotizaciones…</strong> :
@@ -347,7 +356,7 @@ export default function CurrencyConverterView() {
               <input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="Ingresá un importe" />
             </label>
             <div className="converter-comparison-heading"><div><strong>Fuentes a comparar</strong><p>Elegí qué referencias querés incluir.</p></div><span>{selectedSources.length} seleccionadas</span></div>
-            <div className="converter-source-list">
+            <div data-tour-target="converter-advanced-sources" className="converter-source-list">
               {comparisonSources.map((source) => (
                 <label className={"converter-source-option " + (selectedSources.includes(source.id) ? "active" : "")} key={source.id}>
                   <input type="checkbox" checked={selectedSources.includes(source.id)} onChange={() => toggleSource(source.id)} />
