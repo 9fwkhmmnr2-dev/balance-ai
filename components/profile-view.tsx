@@ -7,6 +7,7 @@ import AccountSetupReminder from "./account-setup-reminder";
 import LogoutButton from "./logout-button";
 import LegalConsentSettings from "./legal-consent-settings";
 import NotificationPreferences from "./notification-preferences";
+import PwaInstall from "./pwa-install";
 
 type Profile = {
   pay_frequency: string;
@@ -350,6 +351,7 @@ export default function ProfileView() {
         </p>
       </section>
 
+      <PwaInstall />
       <section className="card" id="configuracion" style={{ marginBottom: 20 }}>
         <h2 className="section-title" style={{ color: "#F5F3EF" }}>Configuración</h2>
         <p className="card-note">Administrá tu cuenta, preferencias y condiciones de uso desde un solo lugar.</p>
