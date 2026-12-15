@@ -279,7 +279,7 @@ export default function OrganizerWorkspace() {
   if (loading) return <div className="organizer-state">Preparando tu espacio de organización…</div>;
 
   return <div className="organizer-workspace">
-    <section className="organizer-workspace-switcher" id="organizer-spaces">
+    <section className="organizer-workspace-switcher" id="organizer-spaces" data-tour-target="organizer-spaces">
       <div className="organizer-workspace-switcher-controls">
         <label className="organizer-workspace-select-label"><span>Espacio</span>
           <select value={activeWorkspaceId} onChange={event => void selectWorkspace(event.target.value)} aria-label="Cambiar espacio activo">
@@ -311,18 +311,18 @@ export default function OrganizerWorkspace() {
     {error && <p className="organizer-message organizer-error" role="alert">{error}</p>}
     {notice && <p className="organizer-message organizer-success" role="status">{notice}</p>}
     <section className="organizer-dashboard-section">
-      <div className="organizer-section-heading" id="organizer-dashboard"><div><h3>Tu panel</h3><p>Elegí una herramienta para abrirla.</p></div><div className="organizer-dashboard-heading-actions"><button className="organizer-text-button" type="button" onClick={() => { if (!editing && !customized) setOrder(recommendedOrder); setEditing(value => !value); }}>{editing ? "Cerrar edición" : "Personalizar"}</button><span className="organizer-plan-label">FREE + PLUS</span></div></div>
-      <div className="organizer-tool-filters">
+      <div className="organizer-section-heading" id="organizer-dashboard" data-tour-target="organizer-panel-heading"><div><h3>Tu panel</h3><p>Elegí una herramienta para abrirla.</p></div><div className="organizer-dashboard-heading-actions"><button data-tour-target="organizer-personalize" className="organizer-text-button" type="button" onClick={() => { if (!editing && !customized) setOrder(recommendedOrder); setEditing(value => !value); }}>{editing ? "Cerrar edición" : "Personalizar"}</button><span className="organizer-plan-label">FREE + PLUS</span></div></div>
+      <div className="organizer-tool-filters" data-tour-target="organizer-tool-filters">
         <div className="organizer-filter-chips" role="group" aria-label="Filtrar herramientas">
           {([{id:"all",label:"Todo"},{id:"finance",label:"Finanzas"},{id:"activity",label:"Actividad"},{id:"productivity",label:"Productividad"},{id:"favorites",label:"Favoritos"}] as const).map(item => <button key={item.id} type="button" className={filter===item.id?"active":""} aria-pressed={filter===item.id} onClick={() => setFilter(item.id)}>{item.label}{item.id==="favorites" ? " · " + favorites.length : ""}</button>)}
         </div>
       </div>
       {filteredWidgets.length ? <div className="organizer-widget-grid">
-        {filteredWidgets.map(id => {
+        {filteredWidgets.map((id, index) => {
           const item = widgetDefinitions.find(widget => widget.id === id)!;
           const expanded = activeSection === id;
           return <div className={"organizer-widget-item" + (expanded ? " expanded" : "")} key={id}>
-            <button type="button" className={"organizer-widget-card" + (expanded ? " active" : "")} onClick={() => setActiveSection(current => current === id ? null : id)} aria-expanded={expanded}>
+            <button data-tour-target={index === 0 ? "organizer-first-tool" : undefined} type="button" className={"organizer-widget-card" + (expanded ? " active" : "")} onClick={() => setActiveSection(current => current === id ? null : id)} aria-expanded={expanded}>
               <span className="organizer-widget-topline"><span className="organizer-widget-title-group"><span className="organizer-widget-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{widgetIconPaths[id].map((path,index)=><path key={index} d={path}/>)}</svg></span><span>{item.title}</span></span><span className="organizer-widget-chevron" aria-hidden="true">{expanded ? "−" : "›"}</span></span>
               <span className="organizer-widget-preview">{previews[id] ?? "Consultando datos…"}</span>
               <span className="organizer-widget-description">{item.description}</span>
