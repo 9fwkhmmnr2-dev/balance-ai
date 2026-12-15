@@ -109,23 +109,23 @@ export default function NotificationsCenter() {
       <div><p style={{ color: gold, letterSpacing: 2, fontSize: 11, margin: 0 }}>FINANCE.TRACK · CENTRO DE AVISOS</p><h1 style={{ margin: "7px 0" }}>Notificaciones</h1><p style={{ ...muted, margin: 0 }}>Alertas, vencimientos y recordatorios relevantes de tus módulos.</p></div>
       <button style={button} onClick={() => void load()} disabled={loading}>Actualizar</button>
     </header>
-    <section style={{ ...panel, marginTop: 20, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+    <section data-tour-target="notifications-summary" style={{ ...panel, marginTop: 20, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
       <div><strong style={{ fontSize: 22 }}>{unreadCount}</strong><span style={{ ...muted, marginLeft: 9 }}>sin leer</span><p style={{ ...muted, margin: "5px 0 0", fontSize: 12 }}>Se muestran hasta 100 notificaciones recientes.</p></div>
 
     </section>
     {error && <p role="alert" style={{ color: "#e6a2a2" }}>{error}</p>}
     {!preferences.in_app_enabled && <p style={muted}>Las notificaciones dentro de la app están desactivadas. Podés volver a activarlas desde <a href="/configuracion" style={{ color: gold }}>Configuración</a>.</p>}
     <section style={{ ...panel, marginTop: 12 }}>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
+      <div data-tour-target="notifications-status-filters" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 14 }}>
         {[{ value: "all", label: "Todas" }, { value: "unread", label: "Sin leer" }, { value: "read", label: "Leídas" }, { value: "archived", label: "Archivadas" }].map(option => <button key={option.value} onClick={() => setFilter(option.value)} style={{ ...button, borderColor: filter === option.value ? gold : "#383840", color: filter === option.value ? gold : "#eee" }}>{option.label}</button>)}
       </div>
-      <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 14 }}>
+      <div data-tour-target="notifications-module-filter" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap", marginBottom: 14 }}>
         <label htmlFor="notification-module-filter" style={{ ...muted, fontSize: 13 }}>Módulo</label>
         <select id="notification-module-filter" value={moduleFilter} onChange={event => setModuleFilter(event.target.value)} style={{ background: "#09090c", color: "#eee", border: "1px solid #383840", borderRadius: 8, padding: "9px 12px" }}>
           <option value="all">Todos los módulos</option>{moduleOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </div>
-      {loading ? <p style={muted}>Cargando notificaciones…</p> : visible.length === 0 ? <p style={muted}>No hay notificaciones en esta categoría.</p> : visible.map(item => <article key={item.id} style={{ borderTop: `1px solid ${item.status === "unread" ? (isPlus ? "rgba(197,173,120,.55)" : "rgba(169,112,239,.55)") : "#303038"}`, padding: "14px 0" }}>
+      {loading ? <p data-tour-target="notifications-list" style={muted}>Cargando notificaciones…</p> : visible.length === 0 ? <p data-tour-target="notifications-list" style={muted}>No hay notificaciones en esta categoría.</p> : visible.map(item => <article data-tour-target="notifications-list" key={item.id} style={{ borderTop: `1px solid ${item.status === "unread" ? (isPlus ? "rgba(197,173,120,.55)" : "rgba(169,112,239,.55)") : "#303038"}`, padding: "14px 0" }}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
           <strong style={{ display: "inline-flex", alignItems: "center", gap: 9 }}>{item.status === "unread" && <span aria-label="Sin leer" title="Sin leer" style={{ width: 9, height: 9, borderRadius: "50%", background: isPlus ? gold : "#a970ef", display: "inline-block", flex: "0 0 9px" }} />}{item.title}</strong>
           <small style={muted}>{new Date(item.created_at).toLocaleString("es-AR")}</small>
