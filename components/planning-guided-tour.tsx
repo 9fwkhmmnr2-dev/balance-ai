@@ -61,18 +61,24 @@ export default function PlanningGuidedTour() {
     };
   }, [visible]);
 
-  // Reposition the spotlight around the current real dashboard element.
+  // Reposition the spotlight and wait for async content (such as saved goals) to appear.
   useEffect(() => {
     if (!visible) return;
-    const target = document.querySelector<HTMLElement>(`[data-tour-target="${current.target}"]`);
-    if (!target) {
-      setRect(null);
-      return;
-    }
-
-    target.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+    let target: HTMLElement | null = null;
     let timeout = 0;
+    const resizeObserver = new ResizeObserver(update);
     const update = () => {
+      const nextTarget = document.querySelector<HTMLElement>(`[data-tour-target="${current.target}"]`);
+      if (!nextTarget) {
+        setRect(null);
+        return;
+      }
+      if (target !== nextTarget) {
+        if (target) resizeObserver.unobserve(target);
+        target = nextTarget;
+        resizeObserver.observe(target);
+        target.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
+      }
       const bounds = target.getBoundingClientRect();
       setRect({
         top: Math.max(0, bounds.top - 5),
@@ -83,14 +89,15 @@ export default function PlanningGuidedTour() {
         height: bounds.height + 10,
       });
     };
-    timeout = window.setTimeout(update, 320);
-    const observer = new ResizeObserver(update);
-    observer.observe(target);
+    timeout = window.setTimeout(update, 120);
+    const mutationObserver = new MutationObserver(update);
+    mutationObserver.observe(document.body, { childList: true, subtree: true });
     window.addEventListener("resize", update);
     window.addEventListener("scroll", update, true);
     return () => {
       window.clearTimeout(timeout);
-      observer.disconnect();
+      mutationObserver.disconnect();
+      resizeObserver.disconnect();
       window.removeEventListener("resize", update);
       window.removeEventListener("scroll", update, true);
     };
