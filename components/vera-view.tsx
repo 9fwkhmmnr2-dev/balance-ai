@@ -981,12 +981,12 @@ export default function VeraView() {
               </button>
               {messages.length > 0 && <div className="vera-brand-copy"><strong>VERA</strong><small>Entendé tu dinero</small></div>}
             </div>
-            <div className="vera-head-actions">
+            <div className="vera-head-actions" data-tour-target="vera-history-tour">
               <button className="vera-history-toggle" type="button" aria-label="Abrir historial y filtros" title="Historial y filtros" onClick={() => { setShowHistory(true); void loadHistory(); }}>☰</button>
               <button className="vera-new-chat" type="button" onClick={newConversation}>＋</button>
             </div>
           </header>
-          <div className="vera-mode-wrap vera-mode-switch" aria-label="Elegir espacio de VERA">
+          <div data-tour-target="vera-mode-tour" className="vera-mode-wrap vera-mode-switch" aria-label="Elegir espacio de VERA">
             <div className="vera-mode-family">
               <button
                 type="button"
@@ -1049,7 +1049,7 @@ export default function VeraView() {
                 </section>}{message.financialSummary && (() => { const summary = message.financialSummary; const comparison = getFinancialComparison(summary); return <div className="vera-financial-card" aria-label="Comparación de ingresos y gastos del período"><div className="vera-financial-card-head"><span className="vera-financial-card-title">Tu período en cifras</span><span className="vera-financial-card-period">{periodLabels[summary.period]}</span></div><div className="vera-financial-grid"><div className="vera-financial-metric"><span>Ingresos</span><strong>{formatFinancialAmount(summary.income, summary.currency)}</strong></div><div className="vera-financial-metric"><span>Gastos</span><strong>{formatFinancialAmount(summary.expenses, summary.currency)}</strong></div><div className="vera-financial-metric net"><span>Balance neto</span><strong>{formatFinancialAmount(summary.netBalance, summary.currency)}</strong></div></div><div className="vera-financial-comparison"><div className="vera-financial-comparison-head"><strong>Ingresos vs. gastos</strong><span>{comparison.expenseRatio === null ? "Sin ingresos para comparar" : `${comparison.expenseRatio.toLocaleString("es-AR",{maximumFractionDigits:1})}% de los ingresos`}</span></div><div className="vera-financial-bar-row"><span className="vera-financial-bar-label">Ingresos</span><div className="vera-financial-track"><div className="vera-financial-fill income" style={{width:`${comparison.incomeWidth}%`}} /></div></div><div className="vera-financial-bar-row"><span className="vera-financial-bar-label">Gastos</span><div className="vera-financial-track"><div className="vera-financial-fill expenses" style={{width:`${comparison.expensesWidth}%`}} /></div></div><div className="vera-financial-insight"><strong>{comparison.outcome}.</strong> {comparison.difference > 0 ? `${summary.netBalance > 0 ? "Quedaron" : "Faltaron"} ${formatFinancialAmount(comparison.difference,summary.currency)} en el período.` : "El total de ingresos y gastos fue el mismo."}</div></div><div className="vera-financial-foot">{summary.movementsCount} movimientos registrados · {summary.currency}</div></div>; })()}</> : message.content}</div>)}
             {sending && <div className="vera-thinking" role="status"><span className="vera-mini-coin" aria-hidden="true" /><span>VERA está pensando</span><span className="vera-dots" aria-hidden="true"><i /><i /><i /></span></div>}
           </div>
-          {messages.length === 0 && <div className="vera-starters"><div className="vera-starters-label">Algunas ideas para empezar</div>{starters.map((starter) => <button className="vera-starter" key={starter} type="button" disabled={sending} onClick={() => void sendMessage(starter)}>{starter}</button>)}</div>}
+          {messages.length === 0 && <div className="vera-starters" data-tour-target="vera-starters-tour"><div className="vera-starters-label">Algunas ideas para empezar</div>{starters.map((starter) => <button className="vera-starter" key={starter} type="button" disabled={sending} onClick={() => void sendMessage(starter)}>{starter}</button>)}</div>}
           {error && <div className="vera-error" role="alert">{error}</div>}
           {selectedAttachment && <section aria-label="Información adicional del archivo" style={{ margin: "0 16px 12px", padding: "14px", border: "1px solid rgba(196,181,253,.28)", borderRadius: "16px", background: "rgba(24,18,36,.92)" }}>
             {attachmentPreviewUrl && <img src={attachmentPreviewUrl} alt="Vista previa del documento seleccionado" style={{ display: "block", width: "100%", maxHeight: "220px", objectFit: "contain", borderRadius: "10px", marginBottom: "10px", background: "#100d17" }} />}
@@ -1062,7 +1062,7 @@ export default function VeraView() {
             <p style={{ color: "#a9a1b8", fontSize: "11px", margin: "6px 0 10px" }}>Podés indicar período, tipo de documento, moneda o qué querés que revise. VERA distinguirá tu explicación de los datos leídos.</p>
             <button type="button" onClick={() => void analyzeSelectedAttachment()} disabled={attachmentBusy} style={{ width: "100%", border: 0, borderRadius: "10px", padding: "11px", background: "#8b5cf6", color: "white", fontWeight: 700, opacity: attachmentBusy ? .65 : 1 }}>{attachmentBusy ? "Analizando archivo…" : "Analizar archivo con VERA"}</button>
           </section>}
-          <div className="vera-compose">
+          <div className="vera-compose" data-tour-target="vera-composer-tour">
             <input ref={attachmentRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.jpg,.jpeg,.png,.webp,.pdf" style={{ display: "none" }} onChange={(event) => {
               const file = event.target.files?.[0]; event.target.value = "";
               if (!file || attachmentBusy) return;
@@ -1092,7 +1092,7 @@ export default function VeraView() {
               <button className={`vera-send${draft.trim() ? " ready" : ""}`} type="submit" aria-label="Enviar mensaje" disabled={sending || !draft.trim()}><span className="vera-send-arrow">↑</span></button>
             </form>
             {listening && <p className="vera-listening-label" role="status">Escuchando… hablá con claridad. Tocá el micrófono para terminar.</p>}
-            <p className="vera-privacy">{attachmentBusy ? "VERA está analizando tu archivo…" : "VERA analiza los movimientos registrados en FINANCETRACK. No realiza operaciones ni modifica tus cuentas."}</p>
+            <p className="vera-privacy" data-tour-target="vera-privacy-tour">{attachmentBusy ? "VERA está analizando tu archivo…" : "VERA analiza los movimientos registrados en FINANCETRACK. No realiza operaciones ni modifica tus cuentas."}</p>
           </div>
         </section>
       </section>
