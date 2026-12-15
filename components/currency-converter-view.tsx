@@ -68,8 +68,9 @@ export default function CurrencyConverterView() {
   useEffect(() => {
     const onTourStep = (event: Event) => {
       const step = (event as CustomEvent<number>).detail;
-      if (step >= 4) setMode("advanced");
-      else setMode("quick");
+      setActiveSection(step >= 5 ? "quotes" : "converter");
+      if (step === 4) setMode("advanced");
+      else if (step < 4) setMode("quick");
     };
     window.addEventListener("finance:converter-tour-step", onTourStep);
     return () => window.removeEventListener("finance:converter-tour-step", onTourStep);
@@ -254,7 +255,7 @@ export default function CurrencyConverterView() {
 
         <div className="currency-tool-tabs" role="tablist" aria-label="Secciones del conversor">
           <button type="button" role="tab" aria-selected={activeSection === "converter"} className={activeSection === "converter" ? "active" : ""} onClick={() => setActiveSection("converter")}>Conversor</button>
-          <button type="button" role="tab" aria-selected={activeSection === "quotes"} className={activeSection === "quotes" ? "active" : ""} onClick={() => setActiveSection("quotes")}>Cotizaciones</button>
+          <button type="button" role="tab" aria-selected={activeSection === "quotes"} className={activeSection === "quotes" ? "active" : ""} data-tour-target="converter-quotes-tab" onClick={() => setActiveSection("quotes")}>Cotizaciones</button>
         </div>
         {activeSection === "converter" ? (
           <>
@@ -396,7 +397,7 @@ export default function CurrencyConverterView() {
 
           </>
         ) : (
-          <CurrencyQuotesView />
+          <div data-tour-target="converter-quotes-content"><CurrencyQuotesView /></div>
         )}
         <p className="converter-disclaimer">Las conversiones son informativas y no modifican los saldos de tus cuentas ni registran movimientos. Las cotizaciones pueden variar según la fuente y el momento de consulta.</p>
       </main>
