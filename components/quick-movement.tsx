@@ -131,7 +131,7 @@ export default function QuickMovement({ showButton = true }: { showButton?: bool
 
   return (
     <>
-      {showButton && <button id="registrar-movimiento" className={`quick-add-button${compactButton ? " is-compact" : ""}`} aria-label="Registrar movimiento" title="Registrar movimiento" onClick={() => void openModal()}>
+      {showButton && <button id="registrar-movimiento" data-tour-target="movement" className={`quick-add-button${compactButton ? " is-compact" : ""}`} aria-label="Registrar movimiento" title="Registrar movimiento" onClick={() => void openModal()}>
         <span className="quick-add-icon" aria-hidden="true">＋</span><span className="quick-add-label">Registrar movimiento</span>
       </button>}
       {open && (
