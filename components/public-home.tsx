@@ -53,18 +53,54 @@ export default function PublicHomeGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (!active) return;
-      setAuthenticated(Boolean(session));
-      setReady(true);
+    const welcomeSeenKey = "finance-track-public-welcome-seen-v1";
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (!active || event === "INITIAL_SESSION") return;
+
+      if (session) {
+        setAuthenticated(true);
+        setReady(true);
+        return;
+      }
+
+      if (event === "SIGNED_OUT" && window.location.pathname === "/") {
+        window.location.replace("/login");
+      }
     });
+
     void supabase.auth.getSession().then(({ data }) => {
       if (!active) return;
-      setAuthenticated(Boolean(data.session));
+
+      if (data.session) {
+        setAuthenticated(true);
+        setReady(true);
+        return;
+      }
+
+      let hasSeenWelcome = false;
+      try {
+        hasSeenWelcome = window.localStorage.getItem(welcomeSeenKey) === "1";
+      } catch {
+        // Si el navegador bloquea el almacenamiento, priorizamos mostrar el acceso público.
+      }
+
+      if (hasSeenWelcome) {
+        window.location.replace("/login");
+        return;
+      }
+
+      try {
+        window.localStorage.setItem(welcomeSeenKey, "1");
+      } catch {
+        // La bienvenida seguirá funcionando aunque no se pueda persistir la visita.
+      }
+
       setReady(true);
     }).catch(() => {
       if (active) setReady(true);
     });
+
     return () => {
       active = false;
       subscription.unsubscribe();
