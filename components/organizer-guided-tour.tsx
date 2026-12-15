@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useGuidedTour } from "../lib/use-guided-tour";
 
 const steps = [
   {
@@ -40,14 +41,11 @@ type Rect = { top: number; left: number; right: number; bottom: number; width: n
 export default function OrganizerGuidedTour() {
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
-  const [visible, setVisible] = useState(false);
+  const [visible, setVisible] = useGuidedTour("organizer");
   const [typedTitle, setTypedTitle] = useState("");
   const [typedBody, setTypedBody] = useState("");
   const current = steps[step];
 
-  useEffect(() => {
-    setVisible(true);
-  }, []);
 
   // Keep the page still while the tour is open, restoring its previous behavior on close.
   useEffect(() => {
