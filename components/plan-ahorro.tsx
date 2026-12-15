@@ -154,7 +154,7 @@ export default function PlanAhorro() {
   return (
     <div className={styles.page}>
       <main className={styles.main}>
-        <section className={styles.hero}>
+        <section className={styles.hero} data-tour-target="canasta-hero">
           <p className={styles.eyebrow}>AHORRO FAMILIAR · COMPRAS INTELIGENTES</p>
           <h1>Canasta</h1>
           <p>Organizá las compras del hogar, compará precios disponibles y entendé cuánto podrías ahorrar. La primera vez, configurá tu hogar para personalizar la lista.</p>
