@@ -284,7 +284,7 @@ export function OperationsContent({ embedded = false }: { embedded?: boolean }) 
               </>}
             </section>
 
-            <section className="sim-builder">
+            <section className="sim-builder" data-tour-target="planning-simulator-builder">
               <div className="operations-section-heading">
                 <div><p className="operations-eyebrow">NUEVA SIMULACIÓN</p><h2>Construí una operación hipotética</h2></div>
                 <span>{scenarios.length}/3 escenarios</span>
