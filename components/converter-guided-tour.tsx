@@ -32,6 +32,12 @@ const steps = [
     "eyebrow": "05 · COMPARACIÓN",
     "title": "Elegí qué fuentes incluir",
     "body": "Activá o desactivá las referencias disponibles y compará sus equivalencias estimadas para el mismo importe."
+  },
+  {
+    "target": "converter-quotes-tab",
+    "eyebrow": "06 · COTIZACIONES",
+    "title": "Consultá el seguimiento de monedas",
+    "body": "En Cotizaciones podés revisar los valores y variaciones disponibles sin iniciar una conversión. Son referencias informativas y no modifican tus cuentas."
   }
 ];
 
