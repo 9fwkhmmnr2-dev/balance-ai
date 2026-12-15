@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useGuidedTour } from "../lib/use-guided-tour";
 
 const steps = [
   {
@@ -43,7 +44,7 @@ type Rect = { top: number; left: number; right: number; bottom: number; width: n
 export default function CanastaGuidedTour() {
   const [step, setStep] = useState(0);
   const [rect, setRect] = useState<Rect | null>(null);
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useGuidedTour("canasta");
   const [typedTitle, setTypedTitle] = useState("");
   const [typedBody, setTypedBody] = useState("");
   const current = steps[step];
