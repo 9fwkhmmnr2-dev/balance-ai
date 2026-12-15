@@ -122,6 +122,15 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
   const [activeSection, setActiveSection] = useState<"resumen" | "comparador" | "lista" | "vera">("resumen");
 
   useEffect(() => {
+    const handleTourSection = (event: Event) => {
+      const section = (event as CustomEvent<{ section?: string }>).detail?.section;
+      if (section === "resumen" || section === "comparador" || section === "lista") setActiveSection(section);
+    };
+    window.addEventListener("finance:canasta-tour-section", handleTourSection);
+    return () => window.removeEventListener("finance:canasta-tour-section", handleTourSection);
+  }, []);
+
+  useEffect(() => {
     let active = true;
     const save = async () => {
       const {data}=await supabase.auth.getSession(); const token=data.session?.access_token;
@@ -335,7 +344,7 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
   return (
     <>
       <nav className={styles.sectionNav} aria-label="Secciones de Canasta">
-        {([["resumen","Resumen"],["comparador","Comparador"],["lista",`Mi lista (${items.length})`],["vera","VERA GOLD"]] as const).filter(([key]) => key !== "vera" || isPlus).map(([key,label]) => <button key={key} type="button" className={activeSection === key ? styles.sectionTabActive : styles.sectionTab} onClick={() => setActiveSection(key)} aria-current={activeSection === key ? "page" : undefined}>{label}</button>)}
+        {([["resumen","Resumen"],["comparador","Comparador"],["lista",`Mi lista (${items.length})`],["vera","VERA GOLD"]] as const).filter(([key]) => key !== "vera" || isPlus).map(([key,label]) => <button key={key} type="button" data-tour-target={key === "comparador" ? "canasta-comparator-tab" : key === "lista" ? "canasta-list-tab" : undefined} className={activeSection === key ? styles.sectionTabActive : styles.sectionTab} onClick={() => setActiveSection(key)} aria-current={activeSection === key ? "page" : undefined}>{label}</button>)}
       </nav>
       {activeSection === "comparador" && <PlanAhorroMarket categories={categories} currency={currency} postalCode={postalCode} country={country} region={region} onAddToBasket={addMarketProduct} />}
       {activeSection === "vera" && isPlus && <section className={styles.panel}>
@@ -364,7 +373,7 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
         </form>
       </section>}
 
-      {activeSection === "lista" && <section className={styles.panel}>
+      {activeSection === "lista" && <section className={styles.panel} data-tour-target="canasta-list-content">
         <div className={styles.panelHeading}>
           <div><p className={styles.eyebrow}>LISTA DE COMPRAS</p><h2>Lo que necesitás comprar</h2></div>
           <span className={styles.counter}>{items.filter((item) => item.checked).length}/{items.length} comprados</span>
