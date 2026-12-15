@@ -13,6 +13,8 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#09090B",
     theme_color: "#09090B",
     lang: "es",
-    icons: [{ src: "/finance-track-logo.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }]
+    icons: [
+      { src: "/finance-track-logo.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }
+    ]
   };
 }
