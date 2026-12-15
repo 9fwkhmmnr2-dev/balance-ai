@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import MobileMenu from "./mobile-menu";
 import HomeQuickAccess from "./home-quick-access";
+import HomeGuidedTour from "./home-guided-tour";
 import type { ReactNode } from "react";
 
 type Movement = {
@@ -375,9 +376,10 @@ export default function DashboardHomeCards({ currency, movements, accounts, work
         {workspaceSelector}
       </header>
       <HomeQuickAccess />
+      <HomeGuidedTour />
 
       <section className="ft-home-grid" aria-label="Resumen financiero">
-        <article className="ft-home-card ft-home-health">
+        <article className="ft-home-card ft-home-health" data-tour-target="health">
           <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">INICIO · DIAGNÓSTICO</span><h2>Salud Financiera</h2></div><a href="/movimientos">Ver movimientos</a></div>
           <div className="ft-home-health-layout">
             <div className={"ft-home-health-score " + healthTone}>
@@ -398,7 +400,7 @@ export default function DashboardHomeCards({ currency, movements, accounts, work
           </div>
         </article>
 
-        <article className="ft-home-card ft-home-liquidity">
+        <article className="ft-home-card ft-home-liquidity" data-tour-target="liquidity">
           <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">MIS CUENTAS</span><h2>Liquidez disponible</h2></div><a href="/cuentas">Cuentas</a></div>
           <div className="ft-home-liquidity-switch" role="group" aria-label="Período de liquidez">
             <button type="button" className={liquidityMode === "today" ? "active" : ""} aria-pressed={liquidityMode === "today"} onClick={() => setLiquidityMode("today")}>Hoy</button>
@@ -424,7 +426,7 @@ export default function DashboardHomeCards({ currency, movements, accounts, work
           <small className="ft-home-footnote">Podés cambiar tus cuentas destacadas desde <a href="/cuentas">Mis cuentas</a>.</small>
         </article>
 
-        <article className="ft-home-card ft-home-flow">
+        <article className="ft-home-card ft-home-flow" data-tour-target="flow">
           <div className="ft-home-card-head"><div><span className="ft-home-eyebrow">MOVIMIENTOS · MES ACTUAL</span><h2>Flujo mensual</h2></div><a href="/movimientos">Analizar</a></div>
           <div className="ft-home-flow-row"><span>Ingresos</span><strong className="is-positive">{money(income, currency)}</strong></div>
           <div className="ft-home-flow-bar"><i className="income" style={{ width: (income / Math.max(1, income, expenses) * 100) + "%" }} /></div>
