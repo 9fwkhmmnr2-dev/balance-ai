@@ -66,7 +66,7 @@ export default function PlanningGuidedTour() {
     if (!visible) return;
     let target: HTMLElement | null = null;
     let timeout = 0;
-    const resizeObserver = new ResizeObserver(update);
+    let resizeObserver: ResizeObserver;
     const update = () => {
       const nextTarget = document.querySelector<HTMLElement>(`[data-tour-target="${current.target}"]`);
       if (!nextTarget) {
@@ -89,6 +89,7 @@ export default function PlanningGuidedTour() {
         height: bounds.height + 10,
       });
     };
+    resizeObserver = new ResizeObserver(update);
     timeout = window.setTimeout(update, 120);
     const mutationObserver = new MutationObserver(update);
     mutationObserver.observe(document.body, { childList: true, subtree: true });
