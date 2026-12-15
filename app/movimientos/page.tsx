@@ -9,6 +9,7 @@ import TransferModal from "../../components/transfer-modal";
 import { supabase } from "../../lib/supabase";
 import { parseLocalizedAmount } from "../../lib/parse-localized-amount";
 import RecurringRulesPanel from "../../components/recurring-rules-panel";
+import MovementsGuidedTour from "../../components/movements-guided-tour";
 
 type Movement = {
   id: string;
@@ -259,6 +260,7 @@ function MovementsContent() {
 
   return (
     <div className="movements-page">
+      <MovementsGuidedTour />
       <MobileMenu />
       <header className="movements-desktop-nav">
         <a href="/" className="mobile-brand">FINANCE<span>.</span>TRACK</a>
@@ -276,12 +278,12 @@ function MovementsContent() {
           <RecurringRulesPanel />
         </details>
 
-        <section className="movements-summary" aria-label="Resumen de movimientos filtrados">
+        <section className="movements-summary" data-tour-target="movement-summary" aria-label="Resumen de movimientos filtrados">
           <div className="movements-summary-top"><div><p className="eyebrow">RESUMEN</p><h2>{filtered.length} {filtered.length === 1 ? "movimiento" : "movimientos"}</h2></div><span>Importes por moneda</span></div>
           {totals.length === 0 ? <p className="movements-empty-summary">Sin importes para estos filtros.</p> : <div className="movements-total-grid">{totals.map(([currency, values]) => <div className="movements-total-currency" key={currency}><span>{currency}</span><div><small>Ingresos operativos</small><strong className="amount-income">{formatMoney(values.income, currency)}</strong></div><div><small>Gastos</small><strong className="amount-expense">{formatMoney(values.expense, currency)}</strong></div><div><small>Aportes de capital</small><strong className="amount-income">{formatMoney(values.capital, currency)}</strong></div><div><small>Balance operativo</small><strong>{formatMoney(values.income - values.expense, currency)}</strong></div></div>)}</div>}
         </section>
 
-        <div className="movements-quick-tools">
+        <div className="movements-quick-tools" data-tour-target="movement-filters">
           <label className="movements-search-quick" aria-label="Buscar movimientos"><span>Buscar</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Descripción..." /></label>
           <div className="movements-quick-filters" role="group" aria-label="Filtros rápidos">
             <button type="button" className={typeFilter === "all" && periodFilter === "all" ? "active" : ""} onClick={() => { setTypeFilter("all"); setPeriodFilter("all"); }}>Todos</button>
@@ -310,7 +312,7 @@ function MovementsContent() {
 
       <div className="movements-fab-wrap">
         {actionMenuOpen && <div className="movements-fab-menu"><button type="button" onClick={() => { setActionMenuOpen(false); window.dispatchEvent(new Event("finance:open-quick-movement")); }}>Registrar movimiento</button><button type="button" onClick={() => { setActionMenuOpen(false); setTransferOpen(true); }}>Transferir</button></div>}
-        <button type="button" className="movements-fab" aria-label={actionMenuOpen ? "Cerrar acciones" : "Nuevo movimiento o transferencia"} aria-expanded={actionMenuOpen} onClick={() => setActionMenuOpen((value) => !value)}>{actionMenuOpen ? "×" : "+"}</button>
+        <button type="button" className="movements-fab" data-tour-target="movement-actions" aria-label={actionMenuOpen ? "Cerrar acciones" : "Nuevo movimiento o transferencia"} aria-expanded={actionMenuOpen} onClick={() => setActionMenuOpen((value) => !value)}>{actionMenuOpen ? "×" : "+"}</button>
       </div>
       <QuickMovement showButton={false} />
       <TransferModal open={transferOpen} onClose={() => setTransferOpen(false)} />
