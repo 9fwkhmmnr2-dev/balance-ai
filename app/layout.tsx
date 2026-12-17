@@ -11,8 +11,11 @@ export const metadata: Metadata = {
   themeColor: "#09090B",
   appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "FINANCE.TRACK" },
   icons: {
-    icon: [{ url: "/finance-track-logo.svg", type: "image/svg+xml", sizes: "any" }],
-    apple: [{ url: "/finance-track-logo.svg", type: "image/svg+xml" }]
+    icon: [
+      { url: "/finance-track-icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/finance-track-logo.svg", type: "image/svg+xml", sizes: "any" }
+    ],
+    apple: [{ url: "/apple-touch-icon.png", type: "image/png", sizes: "180x180" }]
   }
 };
 
@@ -23,6 +26,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="es">
+      <head><link rel="apple-touch-icon" href="/apple-touch-icon.png" /></head>
       <body><RecurringRulesProvider>{children}<NotificationPush /></RecurringRulesProvider></body>
     </html>
   );
