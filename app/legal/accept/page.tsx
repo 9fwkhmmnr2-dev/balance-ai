@@ -48,7 +48,7 @@ export default function LegalAcceptancePage() {
   return (
     <main style={{ minHeight: "100vh", background: "#090A0D", color: "#F2F0EB", display: "grid", placeItems: "center", padding: 20 }}>
       <form onSubmit={submit} style={{ width: "100%", maxWidth: 520, background: "#17191F", border: "1px solid #34363D", borderRadius: 18, padding: 26, boxShadow: "0 24px 80px rgba(0,0,0,.35)" }}>
-        <p style={{ color: "#C8A96B", fontSize: 11, letterSpacing: 2, fontWeight: 700 }}>FINANCE TRACK</p>
+        <p style={{ color: "#C8A96B", fontSize: 11, letterSpacing: 2, fontWeight: 700 }}>FinTrack&AI</p>
         <h1 style={{ fontSize: 25, margin: "8px 0" }}>Antes de empezar</h1>
         <p style={{ color: "#A7A7AD", fontSize: 13, lineHeight: 1.6, marginBottom: 22 }}>Revisá las condiciones de uso y privacidad para continuar. Podés organizar tus finanzas personales sin importar tu edad.</p>
 
