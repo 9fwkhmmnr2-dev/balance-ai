@@ -13,6 +13,6 @@
  <path d="M604 346l106-27-26 107" stroke="url(#gold)" stroke-width="20"/>
  <path d="M489 468l24 23c8 8 20 8 28-1l137-161" stroke="#ffe8a7" stroke-width="5" opacity=".8"/>
 </g>
-<text x="512" y="755" text-anchor="middle" fill="#f1dfb5" font-family="Arial, Helvetica, sans-serif" font-size="76" font-weight="700" letter-spacing="3">FINANCE.TRACK</text>
+<text x="512" y="755" text-anchor="middle" fill="#f1dfb5" font-family="Arial, Helvetica, sans-serif" font-size="76" font-weight="700" letter-spacing="3">FinTrack&amp;AI</text>
 <circle cx="521" cy="754" r="5" fill="url(#violet)"/>
 </svg>
