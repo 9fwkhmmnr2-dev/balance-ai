@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
     name: "FinTrack&AI",
-    short_name: "FinTrack&AI",
+    short_name: "FINTRACK",
     description: "Finanzas, ahorro y gestión inteligente.",
     start_url: "/",
     scope: "/",
