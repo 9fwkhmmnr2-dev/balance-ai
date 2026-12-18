@@ -3,9 +3,9 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "FINANCE.TRACK",
-    short_name: "FINANCE.TRACK",
-    description: "Entendé tu dinero.",
+    name: "FinTrack&AI",
+    short_name: "FinTrack&AI",
+    description: "Finanzas, ahorro y gestión inteligente.",
     start_url: "/",
     scope: "/",
     display: "standalone",
