@@ -5,11 +5,11 @@ import NotificationPush from "../components/notification-push";
 import { RecurringRulesProvider } from "../components/recurring-rules-provider";
 
 export const metadata: Metadata = {
-  title: "FINANCE.TRACK — Finanzas personales",
+  title: "FinTrack&AI — Finanzas personales",
   description: "Entendé tu dinero.",
   manifest: "/manifest.webmanifest",
   themeColor: "#09090B",
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "FINANCE.TRACK" },
+  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "FinTrack&AI" },
   icons: {
     icon: [
       { url: "/finance-track-icon-192.png", type: "image/png", sizes: "192x192" },
