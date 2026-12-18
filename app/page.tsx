@@ -15,7 +15,7 @@ export default function Home() {
       <OnboardingGate>
         <div className="dashboard">
           <aside className="sidebar">
-            <div className="brand"><LogoutButton />FinTrack<span>&amp;</span>AI</div>
+            <div className="brand"><LogoutButton />FinTrack</div>
             <div className="nav-label">MENÚ PRINCIPAL</div>
             <nav className="nav-list">
               {navigation.map((item) => <a key={item.href} href={item.href} className={`nav-item ${item.href === "/" ? "active" : ""}`}><NavigationIcon name={item.icon} className="nav-item-icon" /><span>{item.label}</span></a>)}
