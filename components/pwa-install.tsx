@@ -70,14 +70,14 @@ export default function PwaInstall() {
 
   return (
     <section className="card" style={{ marginBottom: 20 }}>
-      <h2 className="section-title">Instalar FINANCE.TRACK</h2>
+      <h2 className="section-title">Instalar FinTrack&AI</h2>
       <p className="card-note" style={{ marginBottom: 14 }}>
-        Agregá FINANCE.TRACK a la pantalla de inicio y abrilo como una aplicación.
+        Agregá FinTrack&AI a la pantalla de inicio y abrilo como una aplicación.
       </p>
 
       {installed ? (
         <p role="status" style={{ color: "#C8A96B", fontSize: 14, fontWeight: 600 }}>
-          FINANCE.TRACK ya está instalado en este dispositivo.
+          FinTrack&AI ya está instalado en este dispositivo.
         </p>
       ) : (
         <>
@@ -94,7 +94,7 @@ export default function PwaInstall() {
               borderRadius: 10
             }}
           >
-            Instalar FINANCE.TRACK
+            Instalar FinTrack&AI
           </button>
 
           {showInstructions && (
@@ -133,7 +133,7 @@ export default function PwaInstall() {
       )}
 
       <p className="card-note" style={{ marginTop: 12 }}>
-        El nombre FINANCE.TRACK ya está configurado. Tu cuenta y tus registros siguen sincronizados; la instalación no crea una copia separada de tus datos.
+        El nombre FinTrack&AI ya está configurado. Tu cuenta y tus registros siguen sincronizados; la instalación no crea una copia separada de tus datos.
       </p>
     </section>
   );
