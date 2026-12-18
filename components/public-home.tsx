@@ -13,7 +13,7 @@ function WelcomePage() {
       <style>{css}</style>
       <div className="welcome-shell">
         <header className="welcome-nav">
-          <img className="welcome-logo" src={logo} alt="FINANCE.TRACK" />
+          <img className="welcome-logo" src={logo} alt="FinTrack&AI" />
         </header>
 
         <section className="welcome-hero">
@@ -41,7 +41,7 @@ function WelcomePage() {
           </div>
         </section>
 
-        <footer className="welcome-footer">FINANCE.TRACK · Entendé tu dinero.</footer>
+        <footer className="welcome-footer">FinTrack&AI · Entendé tu dinero.</footer>
       </div>
     </main>
   );
@@ -107,6 +107,6 @@ export default function PublicHomeGate({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  if (!ready) return <div className="welcome-loading">FINANCE.TRACK</div>;
+  if (!ready) return <div className="welcome-loading">FinTrack&AI</div>;
   return authenticated ? <>{children}</> : <WelcomePage />;
 }
