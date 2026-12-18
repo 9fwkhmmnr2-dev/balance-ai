@@ -219,7 +219,7 @@ export default function ProfileView() {
         <div>
           <h1 className="page-title" style={{ color: "#F5F3EF" }}>Perfil y configuración</h1>
           <p className="page-subtitle">
-            Tu información, preferencias y cuenta de FINANCE.TRACK.
+            Tu información, preferencias y cuenta de FinTrack&AI.
           </p>
           <a className="profile-edit-action" href="/perfil/editar">
             Editar perfil financiero
@@ -359,12 +359,12 @@ export default function ProfileView() {
       <AccountSetupReminder />
       <section className="card" style={{ marginBottom: 20 }}>
         <h2 className="section-title" style={{ color: "#F5F3EF" }}>Cuenta y sesión</h2>
-        <p className="card-note" style={{ marginBottom: 14 }}>Cerrá tu sesión de FINANCE.TRACK desde acá.</p>
+        <p className="card-note" style={{ marginBottom: 14 }}>Cerrá tu sesión de FinTrack&AI desde acá.</p>
         <LogoutButton />
       </section>
       <section className="card" style={{ marginBottom: 20 }}>
         <h2 className="section-title" style={{ color: "#F5F3EF" }}>Notificaciones y comunicación</h2>
-        <p className="card-note" style={{ marginBottom: 14 }}>Elegí qué avisos querés recibir y cómo comunicarte con FINANCE.TRACK.</p>
+        <p className="card-note" style={{ marginBottom: 14 }}>Elegí qué avisos querés recibir y cómo comunicarte con FinTrack&AI.</p>
         <NotificationPreferences />
       </section>
       <LegalConsentSettings />
