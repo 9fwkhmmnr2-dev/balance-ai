@@ -1,4 +1,4 @@
-const CACHE_NAME = "finance-track-static-v3";
+const CACHE_NAME = "fintrack-static-v4";
 const STATIC_ASSETS = ["/finance-track-logo.svg", "/finance-track-icon-192.png", "/apple-touch-icon.png"];
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).then(() => self.skipWaiting()));
