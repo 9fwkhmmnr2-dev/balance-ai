@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "postbuild": "node scripts/paypal-preview-postbuild.mjs",
     "start": "next start",
     "validate:la-canasta": "node scripts/validate-la-canasta.mjs",
     "paypal:check-sandbox": "node scripts/paypal-check-sandbox.mjs"
