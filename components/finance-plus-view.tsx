@@ -5,24 +5,18 @@ import { supabase } from "@/lib/supabase";
 import styles from "./finance-plus.module.css";
 
 const features = [
-  ["Cuentas, movimientos y transferencias", true, true],
-  ["Presupuestos y objetivos esenciales", true, true],
-  ["VERA: consultas financieras básicas", true, true],
-  ["Mensajes de VERA por día", "20", "40"],
-  ["Contexto conversacional", "Hasta 12 mensajes", "Hasta 32 mensajes"],
-  ["Resumen mensual básico", true, true],
-  ["Notificaciones esenciales y de seguridad", true, true],
-  ["Comparador básico de productos y listas", true, true],
-  ["Listas y canastas guardadas", "Hasta 2", "Sin límite"],
-  ["Análisis avanzado de períodos, categorías y tendencias", false, true],
-  ["Simulador de compras, pagos y decisiones", false, true],
-  ["Planificación personalizada de objetivos", false, true],
-  ["Análisis de imágenes y documentos PDF con VERA", false, true],
-  ["Cierre mensual inteligente", false, true],
-  ["Análisis de canastas con VERA", false, true],
-  ["Notificaciones personalizadas y alertas avanzadas", false, "En desarrollo"],
-  ["Optimización avanzada de canastas y promociones verificadas", false, "En desarrollo"],
-  ["Análisis de archivos XLSX, CSV y DOCX", false, "En desarrollo"],
+  ["40 mensajes diarios de VERA (Free: 20)", "✓"],
+  ["Contexto conversacional ampliado", "✓"],
+  ["Guardado ilimitado de canastas (Free: hasta 2)", "✓"],
+  ["Análisis avanzado de períodos, categorías y tendencias", "✓"],
+  ["Simulador de compras, pagos y decisiones", "✓"],
+  ["Planificación personalizada de objetivos", "✓"],
+  ["Análisis de imágenes y documentos PDF con VERA", "✓"],
+  ["Cierre mensual inteligente", "✓"],
+  ["Análisis de canastas con VERA", "✓"],
+  ["Notificaciones personalizadas y alertas avanzadas", "En desarrollo"],
+  ["Optimización avanzada de canastas y promociones verificadas", "En desarrollo"],
+  ["Análisis de archivos XLSX, CSV y DOCX", "En desarrollo"],
 ] as const;
 
 export default function FinancePlusView() {
@@ -51,7 +45,7 @@ export default function FinancePlusView() {
     return () => { active = false; };
   }, []);
 
-  function renderFeature(value: boolean | string) {\n    if (value === true) return <span className={styles.check}>✓</span>;\n    if (value === false) return "—";\n    return value;\n  }\n\n  function requestPreviewAccess() {
+  function requestPreviewAccess() {
     if (!accountId) return;
     void navigator.clipboard?.writeText(accountId);
     setNotice("ID de cuenta copiado. Enviálo para habilitar FINTRACK PLUS temporalmente en esta Preview. No se realiza ningún cobro.");
@@ -81,10 +75,10 @@ export default function FinancePlusView() {
           <a className={styles.backToVera} href="/comparador" style={{display:"block",textAlign:"center",marginTop:12}}>Abrir Comparador inteligente · incluido en Free →</a>
         </section>
 
-        <section className={styles.checkout} aria-label="Comparar planes y elegir FINTRACK PLUS">
+        <section className={styles.checkout} aria-label="Beneficios exclusivos de Fintrack Plus">
           <div className={styles.sectionHeading}>
-            <div><span className={styles.eyebrow}>COMPARÁ LOS PLANES</span><h2>Compará Free y Plus</h2></div>
-            <span className={styles.goldPill}>FINANCE PLUS</span>
+            <div><span className={styles.eyebrow}>COMPARÁ LOS PLANES</span><h2>Todo lo que suma Plus</h2></div>
+            <span className={styles.goldPill}>FINTRACK PLUS</span>
           </div>
           <div className={styles.tableWrap}>
             <table className={styles.comparison}>
