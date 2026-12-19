@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "validate:la-canasta": "node scripts/validate-la-canasta.mjs"
+    "validate:la-canasta": "node scripts/validate-la-canasta.mjs",
+    "paypal:check-sandbox": "node scripts/paypal-check-sandbox.mjs"
   },
   "dependencies": {
     "next": "15.5.29",
