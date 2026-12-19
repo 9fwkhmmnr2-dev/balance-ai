@@ -20,7 +20,7 @@ export default function FinancePlusView() {
   return (
     <div className={styles.page}>
       <header className={styles.topbar}>
-        <a className={styles.back} href="/vera">← Volver a VERA</a>
+        <a className={styles.back} href="/">← Volver a Inicio</a>
         <span className={styles.topTag}>FINANCETRACK / PLANES</span>
       </header>
       <main className={styles.main}>
@@ -31,7 +31,7 @@ export default function FinancePlusView() {
           <p>FinanceTrack Free incluye las herramientas esenciales. FinanceTrack Plus suma más capacidad de VERA, análisis y herramientas avanzadas.</p>
         </section>
 
-        <section className={styles.checkout} aria-label="Beneficios exclusivos de Fintrack Plus">
+        <section className={styles.checkout} aria-label="Beneficios exclusivos de FinanceTrack Plus">
           <div className={styles.sectionHeading}>
             <div><span className={styles.eyebrow}>FINANCETRACK PLUS</span><h2>Todo lo que suma Plus</h2></div>
             
@@ -49,7 +49,7 @@ export default function FinancePlusView() {
             <article className={styles.priceCard}>
               <span>Plan mensual</span>
               <strong>USD 6,99<small>/mes</small></strong>
-              <p>Acceso a todas las ventajas de Fintrack Plus.</p>
+              <p>Acceso a todas las ventajas de FinanceTrack Plus.</p>
             </article>
             <article className={styles.priceCard}>
               <span>Plan anual</span>
@@ -58,7 +58,7 @@ export default function FinancePlusView() {
             </article>
           </div>
 
-          <a className={styles.backToVera} href="/vera">Volver a VERA</a>
+          <a className={styles.backToVera} href="/">Volver a Inicio</a>
         </section>
       </main>
     </div>
