@@ -26,7 +26,7 @@ export default function MobileMenu() {
     <div className="mobile-menu">
       <div className="mobile-menu-bar">
         <a className="mobile-brand" href="/" aria-label="Fintrack, ir al inicio">FINANCE<span>.</span>TRACK</a>
-        <a href="/finance-plus" aria-label="Conocer Fintrack Plus" style={{ marginLeft: "auto", padding: "8px 13px", borderRadius: 10, border: "1px solid rgba(200,169,107,.5)", background: "linear-gradient(135deg,#e0c58e,#b28b4e)", color: "#17130d", fontSize: 12, fontWeight: 800, textDecoration: "none", letterSpacing: ".04em" }}>Plus</a>
+        <a href="/finance-plus" aria-label="Conocer Fintrack Plus" title="Fintrack Plus" style={{ marginLeft: 8, width: 24, height: 24, display: "inline-flex", alignItems: "center", justifyContent: "center", flex: "0 0 24px", color: "#d8b66f", fontSize: 21, lineHeight: 1, textDecoration: "none" }}>✦</a>
         <button
           className="mobile-menu-button"
           onClick={() => setOpen(!open)}
