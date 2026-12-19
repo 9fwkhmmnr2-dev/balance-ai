@@ -6,24 +6,22 @@ import styles from "./finance-plus.module.css";
 
 const features = [
   ["Cuentas, movimientos y transferencias", true, true],
-  ["Presupuestos y objetivos básicos", true, true],
-  ["VERA: consultas básicas", true, true],
-  ["VERA FREE: 20 mensajes/día · hasta 40 créditos acumulados", true, false],
-  ["VERA PLUS: 100 mensajes/día · hasta 200 créditos acumulados", false, true],
-  ["Contexto conversacional de hasta 12 mensajes", true, false],
-  ["Contexto conversacional de hasta 32 mensajes", false, true],
+  ["Presupuestos y objetivos esenciales", true, true],
+  ["VERA: consultas financieras básicas", true, true],
+  ["Mensajes de VERA por día", "20", "40"],
+  ["Contexto conversacional", "Hasta 12 mensajes", "Hasta 32 mensajes"],
   ["Resumen mensual básico", true, true],
-  ["Notificaciones esenciales", true, true],
-  ["Mayor capacidad para conversar y contexto ampliado", false, true],
-  ["Comparación avanzada de períodos y tendencias", false, true],
+  ["Notificaciones esenciales y de seguridad", true, true],
+  ["Comparador básico de productos y listas", true, true],
+  ["Listas y canastas guardadas", "Hasta 2", "Sin límite"],
+  ["Análisis avanzado de períodos, categorías y tendencias", false, true],
   ["Simulador de compras, pagos y decisiones", false, true],
   ["Planificación personalizada de objetivos", false, true],
-  ["Lector de imágenes y PDF con contexto escrito", false, true],
-  ["Cierre mensual inteligente con VERA", false, true],
-  ["VERA: Modo Ahorro — lista y presupuesto inteligente", false, true],
-  ["Comparador básico de productos y listas", true, true],
-  ["Optimización avanzada de canastas y análisis con VERA", false, "En desarrollo"],
+  ["Análisis de imágenes y documentos PDF con VERA", false, true],
+  ["Cierre mensual inteligente", false, true],
+  ["Análisis de canastas con VERA", false, true],
   ["Notificaciones personalizadas y alertas avanzadas", false, "En desarrollo"],
+  ["Optimización avanzada de canastas y promociones verificadas", false, "En desarrollo"],
   ["Análisis de archivos XLSX, CSV y DOCX", false, "En desarrollo"],
 ] as const;
 
@@ -56,36 +54,36 @@ export default function FinancePlusView() {
   function requestPreviewAccess() {
     if (!accountId) return;
     void navigator.clipboard?.writeText(accountId);
-    setNotice("ID de cuenta copiado. Enviálo para habilitar FINANCE PLUS temporalmente en esta Preview. No se realiza ningún cobro.");
+    setNotice("ID de cuenta copiado. Enviálo para habilitar FINTRACK PLUS temporalmente en esta Preview. No se realiza ningún cobro.");
   }
 
   return (
     <div className={styles.page}>
       <header className={styles.topbar}>
         <a className={styles.back} href="/vera">← Volver a VERA</a>
-        <span className={styles.topTag}>FINANCETRACK / VERA</span>
+        <span className={styles.topTag}>FINTRACK / PLANES</span>
       </header>
       <main className={styles.main}>
         <section className={styles.intro}>
-          <p className={styles.eyebrow}>UNA VERA CON MÁS CAPACIDAD</p>
-          <div className={styles.wordmark}>VERA <span>FINANCE PLUS</span></div>
-          <h1>Más profundidad para entender tu dinero.</h1>
-          <p>La misma VERA que ya conocés, con más capacidad para sostener conversaciones y profundizar tus análisis.</p>
+          <p className={styles.eyebrow}>MÁS CAPACIDAD PARA TU GESTIÓN FINANCIERA</p>
+          <div className={styles.wordmark}>FINTRACK <span>PLUS</span></div>
+          <h1>Elegí el plan que acompaña tu forma de organizarte.</h1>
+          <p>Fintrack Free incluye las herramientas esenciales. Fintrack Plus suma más capacidad de VERA, análisis y herramientas avanzadas.</p>
         </section>
 
         <section className={styles.checkout}>
           <div className={styles.sectionHeading}>
-            <div><span className={styles.eyebrow}>NUEVO MÓDULO PLUS</span><h2>VERA: Modo Ahorro</h2></div>
+            <div><span className={styles.eyebrow}>CANASTA</span><h2>Canasta y análisis avanzado</h2></div>
             <span className={styles.goldPill}>EXCLUSIVO PLUS</span>
           </div>
-          <p className={styles.note}>Prepará tu lista, definí un presupuesto y organizá tus compras. El Comparador inteligente tiene una sección independiente y estará disponible en todos los planes cuando se conecten fuentes autorizadas.</p>
-          <a className={styles.buyButton} href="/finance-plus/ahorro" style={{display:"block",textAlign:"center",textDecoration:"none"}}>Abrir Modo Ahorro →</a>
+          <p className={styles.note}>Free permite organizar listas y guardar hasta 2 canastas. Plus amplía el guardado sin límite y suma análisis avanzado con VERA. El comparador básico sigue disponible en ambos planes.</p>
+          <a className={styles.buyButton} href="/plan-ahorro" style={{display:"block",textAlign:"center",textDecoration:"none"}}>Abrir Canasta →</a>
           <a className={styles.backToVera} href="/comparador" style={{display:"block",textAlign:"center",marginTop:12}}>Abrir Comparador inteligente · incluido en Free →</a>
         </section>
 
         <section className={styles.checkout} aria-label="Comparar planes y elegir FINANCE PLUS">
           <div className={styles.sectionHeading}>
-            <div><span className={styles.eyebrow}>COMPARÁ LOS PLANES</span><h2>Elegí tu experiencia</h2></div>
+            <div><span className={styles.eyebrow}>COMPARÁ LOS PLANES</span><h2>Compará Free y Plus</h2></div>
             <span className={styles.goldPill}>FINANCE PLUS</span>
           </div>
           <div className={styles.tableWrap}>
@@ -101,7 +99,7 @@ export default function FinancePlusView() {
             <article className={styles.priceCard}>
               <span>Mensual · precio objetivo orientativo</span>
               <strong>USD 6,99<small>/mes</small></strong>
-              <p>Suscripción mensual. Precio sujeto a validación y sin cobros habilitados.</p>
+              <p>Suscripción mensual. Precio orientativo; los cobros todavía no están habilitados.</p>
             </article>
             <article className={styles.priceCard}>
               <span>Anual · precio objetivo orientativo</span>
@@ -112,7 +110,7 @@ export default function FinancePlusView() {
 
           <div className={styles.payment}>
             <strong>Modalidades de suscripción y medios de pago</strong>
-            <p>Podrás elegir entre pago mensual o anual. Tarjeta y PayPal son medios previstos, sujetos a confirmar con el proveedor de cobro. La moneda final, impuestos, renovación automática, cancelación y reembolsos se informarán antes de contratar.</p>
+            <p>Podrás elegir entre pago mensual o anual. PayPal y tarjetas internacionales son medios previstos, sujetos a confirmar con el proveedor de cobro. La moneda final, impuestos, renovación automática, cancelación y reembolsos se informarán antes de contratar.</p>
             <p><strong>Precio beta en evaluación:</strong> USD 3,99 por mes o USD 29,99 por año. No está activo ni garantizado; sus condiciones y duración deberán definirse antes de ofrecerlo.</p>
           </div>
           {isPreview ? (
