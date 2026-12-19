@@ -51,7 +51,7 @@ export default function FinancePlusView() {
     return () => { active = false; };
   }, []);
 
-  function requestPreviewAccess() {
+  function renderFeature(value: boolean | string) {\n    if (value === true) return <span className={styles.check}>✓</span>;\n    if (value === false) return "—";\n    return value;\n  }\n\n  function requestPreviewAccess() {
     if (!accountId) return;
     void navigator.clipboard?.writeText(accountId);
     setNotice("ID de cuenta copiado. Enviálo para habilitar FINTRACK PLUS temporalmente en esta Preview. No se realiza ningún cobro.");
@@ -81,14 +81,14 @@ export default function FinancePlusView() {
           <a className={styles.backToVera} href="/comparador" style={{display:"block",textAlign:"center",marginTop:12}}>Abrir Comparador inteligente · incluido en Free →</a>
         </section>
 
-        <section className={styles.checkout} aria-label="Comparar planes y elegir FINANCE PLUS">
+        <section className={styles.checkout} aria-label="Comparar planes y elegir FINTRACK PLUS">
           <div className={styles.sectionHeading}>
             <div><span className={styles.eyebrow}>COMPARÁ LOS PLANES</span><h2>Compará Free y Plus</h2></div>
             <span className={styles.goldPill}>FINANCE PLUS</span>
           </div>
           <div className={styles.tableWrap}>
             <table className={styles.comparison}>
-              <thead><tr><th>Incluye</th><th>FINANCE FREE</th><th>FINANCE PLUS</th></tr></thead>
+              <thead><tr><th>Incluye</th><th>FINTRACK FREE</th><th>FINANCE PLUS</th></tr></thead>
               <tbody>{features.map(([name, free, plus]) => (
                 <tr key={name}><td>{name}</td><td>{free ? <span className={styles.check}>✓</span> : "—"}</td><td>{plus === true ? <span className={styles.check}>✓</span> : plus}</td></tr>
               ))}</tbody>
