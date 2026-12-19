@@ -1078,7 +1078,7 @@ export default function VeraView() {
                 {showTools && <div className="vera-tools-menu" role="group" aria-label="Herramientas de VERA">
                   <button className="vera-tools-close" type="button" aria-label="Cerrar opciones" onClick={() => setShowTools(false)}>×</button>
                   <strong className="vera-tools-title">HERRAMIENTAS GENERALES</strong>
-                  {!isPlus ? <div className="vera-tools-locked">Las herramientas avanzadas de VERA forman parte de FINANCE PLUS.</div> : <>
+                  {!isPlus ? <div className="vera-tools-locked">Las herramientas avanzadas de VERA forman parte de Fintrack Plus. <a href="/finance-plus" style={{ display: "inline-block", marginTop: 9, color: "#e4cf9e", fontWeight: 750, textDecoration: "underline", textUnderlineOffset: 3 }}>Comparar planes y conocer Plus →</a></div> : <>
                     <button className="vera-tools-action gold" type="button" onClick={() => { setShowTools(false); attachmentRef.current?.click(); }}><span className="vera-tool-icon" aria-hidden="true">▧</span><span>Analizar imagen o documento</span></button>
                     <button className="vera-tools-action" type="button" onClick={() => { setShowTools(false); void sendMessage("Prepará mi cierre de mes con los movimientos reales registrados. Resumí ingresos, gastos, balance por moneda, categorías principales, variaciones relevantes y pendientes. No modifiques ningún dato.", period, "gold"); }}><span className="vera-tool-icon" aria-hidden="true">▤</span><span>Cierre de mes</span></button>
                     <div className="vera-tools-group-title">HERRAMIENTAS DE VERA GOLD / AGENT</div>
