@@ -8,7 +8,8 @@
     "postbuild": "node scripts/paypal-preview-postbuild.mjs",
     "start": "next start",
     "validate:la-canasta": "node scripts/validate-la-canasta.mjs",
-    "paypal:check-sandbox": "node scripts/paypal-check-sandbox.mjs"
+    "paypal:check-sandbox": "node scripts/paypal-check-sandbox.mjs",
+    "paypal:setup-sandbox": "node scripts/paypal-setup-sandbox.mjs"
   },
   "dependencies": {
     "next": "15.5.29",
