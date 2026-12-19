@@ -14,42 +14,10 @@ const features = [
   ["Análisis de imágenes y documentos PDF con VERA", "✓"],
   ["Cierre mensual inteligente", "✓"],
   ["Análisis de canastas con VERA", "✓"],
-  ["Notificaciones personalizadas y alertas avanzadas", "En desarrollo"],
-  ["Optimización avanzada de canastas y promociones verificadas", "En desarrollo"],
-  ["Análisis de archivos XLSX, CSV y DOCX", "En desarrollo"],
 ] as const;
 
 export default function FinancePlusView() {
-  const [isPreview, setIsPreview] = useState(false);
-  const [isPlus, setIsPlus] = useState(false);
-  const [accountId, setAccountId] = useState("");
-  const [notice, setNotice] = useState("");
 
-  useEffect(() => {
-    let active = true;
-    void (async () => {
-      const { data } = await supabase.auth.getSession();
-      const token = data.session?.access_token;
-      if (!token) return;
-      const response = await fetch("/api/vera/entitlement", {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: "no-store",
-      });
-      if (!response.ok) return;
-      const result = await response.json() as { isPlus?: boolean; accountId?: string; previewOnly?: boolean };
-      if (!active) return;
-      setIsPreview(Boolean(result.previewOnly));
-      setIsPlus(Boolean(result.isPlus));
-      setAccountId(result.accountId ?? "");
-    })();
-    return () => { active = false; };
-  }, []);
-
-  function requestPreviewAccess() {
-    if (!accountId) return;
-    void navigator.clipboard?.writeText(accountId);
-    setNotice("ID de cuenta copiado. Enviálo para habilitar FINTRACK PLUS temporalmente en esta Preview. No se realiza ningún cobro.");
-  }
 
   return (
     <div className={styles.page}>
@@ -65,57 +33,33 @@ export default function FinancePlusView() {
           <p>Fintrack Free incluye las herramientas esenciales. Fintrack Plus suma más capacidad de VERA, análisis y herramientas avanzadas.</p>
         </section>
 
-        <section className={styles.checkout}>
-          <div className={styles.sectionHeading}>
-            <div><span className={styles.eyebrow}>CANASTA</span><h2>Canasta y análisis avanzado</h2></div>
-            <span className={styles.goldPill}>EXCLUSIVO PLUS</span>
-          </div>
-          <p className={styles.note}>Free permite organizar listas y guardar hasta 2 canastas. Plus amplía el guardado sin límite y suma análisis avanzado con VERA. El comparador básico sigue disponible en ambos planes.</p>
-          <a className={styles.buyButton} href="/plan-ahorro" style={{display:"block",textAlign:"center",textDecoration:"none"}}>Abrir Canasta →</a>
-          <a className={styles.backToVera} href="/comparador" style={{display:"block",textAlign:"center",marginTop:12}}>Abrir Comparador inteligente · incluido en Free →</a>
-        </section>
-
         <section className={styles.checkout} aria-label="Beneficios exclusivos de Fintrack Plus">
           <div className={styles.sectionHeading}>
-            <div><span className={styles.eyebrow}>COMPARÁ LOS PLANES</span><h2>Todo lo que suma Plus</h2></div>
-            <span className={styles.goldPill}>FINTRACK PLUS</span>
+            <div><span className={styles.eyebrow}>FINTRACK PLUS</span><h2>Todo lo que suma Plus</h2></div>
+            
           </div>
           <div className={styles.tableWrap}>
             <table className={styles.comparison}>
-              <thead><tr><th>Incluye</th><th>FINTRACK FREE</th><th>FINANCE PLUS</th></tr></thead>
-              <tbody>{features.map(([name, free, plus]) => (
-                <tr key={name}><td>{name}</td><td>{renderFeature(free)}</td><td>{renderFeature(plus)}</td></tr>
+              <thead><tr><th>Beneficios exclusivos de Fintrack Plus</th><th>Incluido</th></tr></thead>
+              <tbody>{features.map(([name]) => (
+                <tr key={name}><td>{name}</td><td><span className={styles.check}>✓</span></td></tr>
               ))}</tbody>
             </table>
           </div>
 
           <div className={styles.prices}>
             <article className={styles.priceCard}>
-              <span>Mensual · precio objetivo orientativo</span>
+              <span>Plan mensual</span>
               <strong>USD 6,99<small>/mes</small></strong>
-              <p>Suscripción mensual. Precio orientativo; los cobros todavía no están habilitados.</p>
+              <p>Acceso a todas las ventajas de Fintrack Plus.</p>
             </article>
             <article className={styles.priceCard}>
-              <span>Anual · precio objetivo orientativo</span>
+              <span>Plan anual</span>
               <strong>USD 59,99<small>/año</small></strong>
-              <p>Equivale a USD 5,00 por mes; casi 30% menos que doce pagos mensuales al precio objetivo.</p>
+              <p>30% menos que 12 pagos mensuales.</p>
             </article>
           </div>
 
-          <div className={styles.payment}>
-            <strong>Modalidades de suscripción y medios de pago</strong>
-            <p>Podrás elegir entre pago mensual o anual. PayPal y tarjetas internacionales son medios previstos, sujetos a confirmar con el proveedor de cobro. La moneda final, impuestos, renovación automática, cancelación y reembolsos se informarán antes de contratar.</p>
-            <p><strong>Precio beta en evaluación:</strong> USD 3,99 por mes o USD 29,99 por año. No está activo ni garantizado; sus condiciones y duración deberán definirse antes de ofrecerlo.</p>
-          </div>
-          {isPreview ? (
-            <button className={styles.buyButton} type="button" onClick={requestPreviewAccess} disabled={isPlus || !accountId}>
-              {isPlus ? "FINANCE PLUS de prueba activo" : "Solicitar acceso FINANCE PLUS de prueba"}
-            </button>
-          ) : (
-            <button className={styles.buyButton} type="button" disabled aria-disabled="true">Comprar FINANCE PLUS · Próximamente</button>
-          )}
-          {notice && <p role="status" className={styles.note}>{notice}</p>}
-          <p className={styles.note}>Todavía no se realizan cobros ni se solicitan tarjetas. La comparación está disponible también para cuentas FREE. En Preview, el acceso especial de prueba se habilita individualmente y no equivale a una suscripción paga. Los precios son orientativos y las funciones marcadas “En desarrollo” aún no están disponibles. Las alertas esenciales, la seguridad y los controles de privacidad no dependen de PLUS.</p>
           <a className={styles.backToVera} href="/vera">Volver a VERA</a>
         </section>
       </main>
