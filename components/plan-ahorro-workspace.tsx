@@ -414,7 +414,7 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
         <div className={styles.basketDraftTotal}><span>Total de esta canasta</span><strong>{money(draftTotal, currency)}</strong></div>
         {error && <p className={styles.errorMessage} role="alert">{error}</p>}
         <button type="button" className={styles.primaryButton} onClick={saveBasket} disabled={!draftComplete || (!isPlus && baskets.length >= 2)}>Guardar canasta</button>
-        {!isPlus && <p className={styles.helper}>Free: {baskets.length}/2 canastas guardadas.</p>}
+        {!isPlus && <div className={styles.helper}>Free: {baskets.length}/2 canastas guardadas. <a href="/finance-plus" style={{ color: "#e4cf9e", fontWeight: 750, textDecoration: "underline", textUnderlineOffset: 3 }}>Conocé Plus para guardar sin límite.</a></div>}
       </section>}
 
       {activeSection === "resumen" && <section className={`${styles.panel} ${styles.summaryPanel}`} data-tour-target="canasta-summary">
