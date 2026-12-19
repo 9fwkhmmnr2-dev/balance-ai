@@ -89,6 +89,9 @@ async function getOrCreateProduct(token) {
     throw new Error("Hay más de un producto FinanceTrack Plus en Sandbox. Revisá el catálogo antes de continuar.");
   }
   if (matches.length === 1) {
+    if (matches[0].type !== "DIGITAL" || matches[0].category !== "SOFTWARE") {
+      throw new Error("El producto FinanceTrack Plus existente no tiene el tipo/categoría esperados. Revisá el catálogo antes de continuar.");
+    }
     console.log("Producto FinanceTrack Plus: ya existía; se reutiliza.");
     return matches[0].id;
   }
@@ -100,7 +103,7 @@ async function getOrCreateProduct(token) {
     body: {
       name: PRODUCT_NAME,
       description: "Suscripción digital a las funciones FinanceTrack Plus.",
-      type: "SERVICE",
+      type: "DIGITAL",
       category: "SOFTWARE",
     },
   });
@@ -114,6 +117,7 @@ function hasExpectedPricing(plan, config) {
   const frequency = cycle?.frequency;
   const price = cycle?.pricing_scheme?.fixed_price;
   return (
+    plan.status === "ACTIVE" &&
     frequency?.interval_unit === config.intervalUnit &&
     Number(frequency?.interval_count) === config.intervalCount &&
     price?.currency_code === "USD" &&
