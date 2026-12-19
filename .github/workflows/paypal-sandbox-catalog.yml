@@ -1,0 +1,44 @@
+name: PayPal Sandbox catalog setup
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_sandbox:
+        description: "Confirm that this run must use PayPal Sandbox only"
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  setup-sandbox-catalog:
+    if: github.ref == 'refs/heads/feature/paypal-on-b26765b' && inputs.confirm_sandbox == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the approved branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/paypal-on-b26765b
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Create or reuse FinanceTrack Plus catalog in Sandbox
+        env:
+          PAYPAL_CLIENT_ID: ${{ secrets.PAYPAL_CLIENT_ID }}
+          PAYPAL_CLIENT_SECRET: ${{ secrets.PAYPAL_CLIENT_SECRET }}
+        run: |
+          if [ -z "$PAYPAL_CLIENT_ID" ] || [ -z "$PAYPAL_CLIENT_SECRET" ]; then
+            echo "::error::Missing GitHub Actions secrets PAYPAL_CLIENT_ID or PAYPAL_CLIENT_SECRET."
+            exit 1
+          fi
+          npm run paypal:setup-sandbox
