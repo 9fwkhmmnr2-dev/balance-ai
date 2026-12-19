@@ -348,6 +348,11 @@ export default function PlanAhorroWorkspace({ initialItems, initialBaskets, hous
       <nav className={styles.sectionNav} aria-label="Secciones de Canasta">
         {([["resumen","Resumen"],["comparador","Comparador"],["lista",`Mi lista (${items.length})`],["vera","VERA GOLD"]] as const).filter(([key]) => key !== "vera" || isPlus).map(([key,label]) => <button key={key} type="button" data-tour-target={key === "comparador" ? "canasta-comparator-tab" : key === "lista" ? "canasta-list-tab" : undefined} className={activeSection === key ? styles.sectionTabActive : styles.sectionTab} onClick={() => setActiveSection(key)} aria-current={activeSection === key ? "page" : undefined}>{label}</button>)}
       </nav>
+      {!isPlus && <section className={styles.panel} style={{ marginBottom: 14, borderColor: "rgba(200,169,107,.32)", background: "linear-gradient(135deg,rgba(200,169,107,.09),rgba(17,17,21,.96))" }}>
+        <div className={styles.panelHeading}><div><p className={styles.eyebrow}>FINTRACK PLUS</p><h2>Más espacio para planificar tus compras</h2></div></div>
+        <p className={styles.helper}>Con Free podés guardar hasta 2 canastas. Plus amplía el guardado sin límite y suma análisis avanzado con VERA.</p>
+        <a href="/finance-plus" className={styles.primaryButton} style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", textDecoration: "none" }}>Comparar planes</a>
+      </section>}
       {activeSection === "comparador" && <PlanAhorroMarket categories={categories} currency={currency} postalCode={postalCode} country={country} region={region} onAddToBasket={addMarketProduct} />}
       {activeSection === "vera" && isPlus && <section className={styles.panel}>
         <div className={styles.panelHeading}><div><p className={styles.eyebrow}>VERA GOLD · MODO AHORRO</p><h2>Analizá este plan con VERA</h2></div><span className={styles.counter}>GOLD</span></div>
