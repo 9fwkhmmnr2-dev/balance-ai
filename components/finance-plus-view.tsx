@@ -3,9 +3,9 @@
 import styles from "./finance-plus.module.css";
 
 const features = [
-  ["40 mensajes diarios de VERA (Free: 20)", "✓"],
+  ["40 mensajes diarios de VERA", "✓"],
   ["Contexto conversacional ampliado", "✓"],
-  ["Guardado ilimitado de canastas (Free: hasta 2)", "✓"],
+  ["Guardado ilimitado de canastas", "✓"],
   ["Análisis avanzado de períodos, categorías y tendencias", "✓"],
   ["Simulador de compras, pagos y decisiones", "✓"],
   ["Planificación personalizada de objetivos", "✓"],
@@ -21,26 +21,26 @@ export default function FinancePlusView() {
     <div className={styles.page}>
       <header className={styles.topbar}>
         <a className={styles.back} href="/vera">← Volver a VERA</a>
-        <span className={styles.topTag}>FINTRACK / PLANES</span>
+        <span className={styles.topTag}>FINANCETRACK / PLANES</span>
       </header>
       <main className={styles.main}>
         <section className={styles.intro}>
           <p className={styles.eyebrow}>MÁS CAPACIDAD PARA TU GESTIÓN FINANCIERA</p>
-          <div className={styles.wordmark}>FINTRACK <span>PLUS</span></div>
+          <div className={styles.wordmark}>FINANCETRACK <span>PLUS</span></div>
           <h1>Elegí el plan que acompaña tu forma de organizarte.</h1>
-          <p>Fintrack Free incluye las herramientas esenciales. Fintrack Plus suma más capacidad de VERA, análisis y herramientas avanzadas.</p>
+          <p>FinanceTrack Free incluye las herramientas esenciales. FinanceTrack Plus suma más capacidad de VERA, análisis y herramientas avanzadas.</p>
         </section>
 
         <section className={styles.checkout} aria-label="Beneficios exclusivos de Fintrack Plus">
           <div className={styles.sectionHeading}>
-            <div><span className={styles.eyebrow}>FINTRACK PLUS</span><h2>Todo lo que suma Plus</h2></div>
+            <div><span className={styles.eyebrow}>FINANCETRACK PLUS</span><h2>Todo lo que suma Plus</h2></div>
             
           </div>
           <div className={styles.tableWrap}>
             <table className={styles.comparison}>
-              <thead><tr><th>Beneficios exclusivos de Fintrack Plus</th><th>Incluido</th></tr></thead>
+              <thead><tr><th>Beneficio</th><th>FREE</th><th>FINANCETRACK PLUS</th></tr></thead>
               <tbody>{features.map(([name]) => (
-                <tr key={name}><td>{name}</td><td><span className={styles.check}>✓</span></td></tr>
+                <tr key={name}><td>{name}</td><td><span className={styles.dash}>—</span></td><td><span className={styles.check}>✓</span></td></tr>
               ))}</tbody>
             </table>
           </div>
