@@ -90,7 +90,7 @@ export default function FinancePlusView() {
             <table className={styles.comparison}>
               <thead><tr><th>Incluye</th><th>FINTRACK FREE</th><th>FINANCE PLUS</th></tr></thead>
               <tbody>{features.map(([name, free, plus]) => (
-                <tr key={name}><td>{name}</td><td>{free ? <span className={styles.check}>✓</span> : "—"}</td><td>{plus === true ? <span className={styles.check}>✓</span> : plus}</td></tr>
+                <tr key={name}><td>{name}</td><td>{renderFeature(free)}</td><td>{renderFeature(plus)}</td></tr>
               ))}</tbody>
             </table>
           </div>
