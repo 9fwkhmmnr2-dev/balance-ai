@@ -1,43 +1,61 @@
-# PayPal Sandbox — diagnóstico inicial
+# PayPal Sandbox — checkout y suscripciones
 
-FinanceTrack integra PayPal por etapas. Este primer paso **solo verifica** que la aplicación Sandbox pueda autenticarse y consultar la API de suscripciones.
+FinanceTrack usa exclusivamente el host `https://api-m.sandbox.paypal.com` en esta implementación. No hay endpoints de producción ni se habilita Plus por una redirección del navegador sin consultar primero el estado real de la suscripción en PayPal.
 
-## Requisitos
+## Estado del catálogo Sandbox
 
-- La persona adulta titular de la cuenta PayPal debe administrar la cuenta de vendedor y autorizar su uso.
-- Crear/usar una aplicación **Sandbox** en PayPal Developer.
-- Guardar el Client ID y Client Secret únicamente en el entorno local seguro del proyecto.
-- No enviar credenciales por chat, correo ni issues; no subirlas al repositorio.
+Producto: `PROD-4JP381565D557160T`
 
-## Variables locales
+- Mensual USD 6.99: `P-5RN073745W945844ANMVM32Y`
+- Anual USD 59.99: `P-8B313845AE1681406NMVM33A`
 
-Agregar a `.env.local` (archivo ignorado por Git):
+Estos identificadores corresponden únicamente a Sandbox.
 
-```dotenv
-PAYPAL_CLIENT_ID=...
-PAYPAL_CLIENT_SECRET=...
-```
+## Variables de Vercel — Preview solamente
 
-Usar únicamente credenciales Sandbox. El script fija el host `api-m.sandbox.paypal.com`; no permite operar contra producción.
+La persona adulta titular de la cuenta PayPal debe administrar la cuenta y autorizar cualquier configuración de vendedor. No colocar credenciales en el repositorio, código del navegador, issues ni chats.
 
-## Ejecutar
+Configurar en el proyecto Vercel, ámbito **Preview** y para la rama `feature/paypal-sandbox-checkout`:
 
-```bash
-npm run paypal:check-sandbox
-```
+- `PAYPAL_CLIENT_ID` — Client ID de la app Sandbox.
+- `PAYPAL_CLIENT_SECRET` — Client Secret de la app Sandbox (secreto).
+- `PAYPAL_PLAN_ID_MONTHLY` — `P-5RN073745W945844ANMVM32Y`.
+- `PAYPAL_PLAN_ID_ANNUAL` — `P-8B313845AE1681406NMVM33A`.
+- `SUPABASE_SERVICE_ROLE_KEY` — clave administrativa secreta de Supabase; nunca usar una clave pública.
+- `NEXT_PUBLIC_APP_URL` — URL HTTPS exacta del deployment Preview.
+- `NEXT_PUBLIC_PAYPAL_SANDBOX_ENABLED` — `true`.
+- `PAYPAL_WEBHOOK_ID` — se obtiene al registrar el webhook Sandbox, después de desplegar el endpoint.
 
-El script:
-1. Solicita un token OAuth con Client Credentials.
-2. Consulta `GET /v1/billing/plans?page_size=1`.
-3. Informa si la autenticación y el acceso de lectura funcionan.
+No copiar ni enviar los valores secretos por chat.
 
-No crea productos ni planes, no crea suscripciones y no realiza cobros.
+## Endpoint webhook
 
-## Qué sigue
+Registrar en la aplicación REST **Sandbox** esta URL:
 
-- Si OAuth falla: revisar que ambas credenciales pertenezcan a la misma app Sandbox.
-- Si OAuth funciona pero la consulta de planes falla: revisar permisos/acceso de Subscriptions API de la app y la elegibilidad/onboarding de la cuenta vendedora.
-- Solo después de confirmar el acceso, preparar la creación idempotente del producto FinanceTrack Plus y sus dos planes (USD 6.99 mensual y USD 59.99 anual), y el checkout Sandbox.
-- Antes de producción, la titular adulta debe confirmar que PayPal habilita suscripciones para la cuenta y el país, y revisar requisitos comerciales, fiscales y de cobro.
+`https://TU-URL-PREVIEW/api/paypal/webhook`
 
-La concesión de FINANCE PLUS nunca debe depender únicamente del retorno del navegador: requiere verificación del estado mediante PayPal y notificaciones/webhooks autenticados.
+Seleccionar estos eventos:
+
+- `BILLING.SUBSCRIPTION.ACTIVATED`
+- `BILLING.SUBSCRIPTION.UPDATED`
+- `BILLING.SUBSCRIPTION.CANCELLED`
+- `BILLING.SUBSCRIPTION.SUSPENDED`
+- `BILLING.SUBSCRIPTION.EXPIRED`
+
+Guardar el ID del webhook en `PAYPAL_WEBHOOK_ID`, dentro del ámbito Preview. El endpoint valida la firma consultando a PayPal antes de procesar un evento.
+
+## Flujo implementado
+
+1. La persona inicia sesión en FinanceTrack y elige mensual o anual.
+2. El servidor crea una suscripción con el plan Sandbox correspondiente y guarda la relación entre usuario y suscripción.
+3. El comprador aprueba en PayPal Sandbox y vuelve a `/finance-plus/return`.
+4. El servidor consulta directamente la suscripción en PayPal y compara el usuario y el plan antes de actualizar el estado Plus.
+5. Los webhooks autenticados mantienen el estado cuando la suscripción cambia.
+
+La app no recibe ni almacena datos de tarjetas. La base de datos bloquea escrituras directas de usuarios en las tablas de suscripciones PayPal; solo el servidor confiable las modifica.
+
+## Pruebas
+
+Usar exclusivamente cuentas de comprador Sandbox y con supervisión de la persona adulta titular de la cuenta comercial. Una prueba de Sandbox no es una compra real. No configurar credenciales Live ni desplegar este flujo como producción.
+
+Antes de cualquier lanzamiento real, la titular adulta debe revisar elegibilidad de PayPal para el país, condiciones comerciales, impuestos, cancelaciones, reembolsos y soporte.
