@@ -38,11 +38,12 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "PayPal informó un estado que requiere revisión." }, { status: 409 });
     }
 
-    await admin.from("paypal_subscription_records").update({
+    const { error: recordUpdateError } = await admin.from("paypal_subscription_records").update({
       status,
       next_billing_time: nextBilling,
       updated_at: new Date().toISOString(),
     }).eq("paypal_subscription_id", subscriptionId).eq("user_id", user.id);
+    if (recordUpdateError) throw recordUpdateError;
 
     if (status === "ACTIVE") {
       const { error } = await admin.from("user_plan_subscriptions").upsert({
